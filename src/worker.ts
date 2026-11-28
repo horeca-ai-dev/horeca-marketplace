@@ -12,6 +12,7 @@ import { assertEnv } from "@/env.core";
 import { closeDb } from "@/server/db/client";
 import { closeEmail } from "@/server/email/send";
 import { createWorkerBoss } from "@/server/jobs/boss";
+import { processCsvImport } from "@/server/jobs/csv-import";
 import { processEmailSend } from "@/server/jobs/email-send";
 import { processImageResize } from "@/server/jobs/image-resize";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
@@ -55,6 +56,12 @@ async function main() {
 
   await handle("image.resize", (data, job) =>
     processImageResize(data, {
+      isLastAttempt: job.retryCount >= job.retryLimit,
+    }),
+  );
+
+  await handle("csv.import", (data, job) =>
+    processCsvImport(data, {
       isLastAttempt: job.retryCount >= job.retryLimit,
     }),
   );

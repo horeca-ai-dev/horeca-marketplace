@@ -28,6 +28,15 @@ export const queues = {
    * the processor re-reads the row, so the payload is only the id.
    */
   "image.resize": z.object({ imageId: z.uuid() }),
+  /**
+   * One phase of a supplier's CSV import (D6-B2): `validate` reads the file and writes the report, `import` (D6-B2b)
+   * upserts the valid rows. It acts FOR the supplier: the processor reads the import row by id and builds the actor
+   * from it (user + organization), re-checked against `member` — the payload carries no actor.
+   */
+  "csv.import": z.object({
+    importId: z.uuid(),
+    phase: z.enum(["validate", "import"]),
+  }),
 } as const;
 
 export type QueueName = keyof typeof queues;

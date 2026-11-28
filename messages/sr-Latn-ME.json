@@ -269,7 +269,9 @@
         "DEFAULT_LOCATION_ARCHIVE": "Prvo postavite drugu podrazumijevanu lokaciju, pa tek onda arhivirajte ovu.",
         "SKU_TAKEN": "Već imate proizvod sa ovom šifrom (SKU).",
         "SUPPLIER_SUSPENDED": "Vaša firma je suspendovana, pa katalog trenutno nije moguće mijenjati.",
-        "PRODUCT_STATUS_INVALID": "Proizvod je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo."
+        "PRODUCT_STATUS_INVALID": "Proizvod je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
+        "CSV_IMPORT_IN_PROGRESS": "Već imate uvoz u toku. Sačekajte da završi ili ga otkažite.",
+        "CSV_IMPORT_STATE_INVALID": "Uvoz je u međuvremenu promijenio stanje. Osvježite stranicu i pokušajte ponovo."
       }
     },
     "validation": {
@@ -651,6 +653,45 @@
       "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
       "validity": "Link važi jedan sat i može se iskoristiti samo jednom.",
       "ignore": "Ako niste vi tražili promjenu lozinke, slobodno zanemarite ovu poruku. Vaša lozinka ostaje ista."
+    }
+  },
+  "csv": {
+    "file": {
+      "notUtf8": "Fajl nije u UTF-8 kodiranju. U Excel-u ga sačuvajte kao „CSV UTF-8“.",
+      "empty": "Fajl je prazan.",
+      "noRows": "Fajl nema nijedan red sa podacima.",
+      "tooManyRows": "Fajl ima više od {max} redova sa podacima.",
+      "parse": "Fajl nije ispravan CSV (problem u redu {line}).",
+      "missingColumn": "Nedostaje kolona „{column}“.",
+      "unknownColumn": "Kolona „{column}“ ne postoji u šablonu ove kategorije.",
+      "duplicateColumn": "Kolona „{column}“ se ponavlja u zaglavlju.",
+      "categoryGone": "Kategorija više nije dostupna za uvoz. Izaberite aktivnu kategoriju bez podkategorija.",
+      "missing": "Fajl više nije dostupan. Otpremite ga ponovo.",
+      "timeout": "Uvoz nije završen u roku od {minutes} minuta i zaustavljen je.",
+      "failed": "Obrada fajla nije uspjela. Pokušajte ponovo za nekoliko minuta."
+    },
+    "row": {
+      "cellCount": "Red ima {found} polja, a očekuje se {expected}.",
+      "required": "{column} je obavezno polje.",
+      "duplicateSku": "Šifra (SKU) se ponavlja u fajlu (red {first}).",
+      "sku": "Šifra (SKU): 1–64 znaka, samo slova, cifre i . _ - /",
+      "text": "{column}: najviše {max} znakova.",
+      "gtin": "GTIN mora imati 8, 12, 13 ili 14 cifara.",
+      "unit": "Jedinica mora biti jedna od vrijednosti: {values}.",
+      "integer": "{column} mora biti cijeli broj između {min} i {max}.",
+      "price": "Cijena mora biti pozitivan iznos u eurima, sa najviše 2 decimale.",
+      "decimalComma": "Decimalni zarez je dozvoljen samo u fajlovima sa razdvajačem „;“. Koristite tačku.",
+      "vat": "PDV stopa mora biti jedna od vrijednosti: {values} (bazni poeni).",
+      "quantity": "Minimalna količina mora biti višekratnik koraka narudžbe.",
+      "status": "Status mora biti „draft“ ili „active“.",
+      "number": "{column} mora biti broj.",
+      "numberUnit": "{column} mora biti broj ({unit}).",
+      "numberBetween": "{column} mora biti između {min} i {max}.",
+      "numberAtLeast": "{column} mora biti najmanje {min}.",
+      "numberAtMost": "{column} mora biti najviše {max}.",
+      "enum": "{column} mora biti jedna od vrijednosti: {values}.",
+      "boolean": "{column} mora biti true/false, yes/no ili 1/0.",
+      "invalid": "{column}: vrijednost nije ispravna."
     }
   }
 }
