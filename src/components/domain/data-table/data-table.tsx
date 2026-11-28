@@ -5,12 +5,15 @@
  *
  * - Rows 56 px (`comfortable`, buyer) or 40 px (`compact`, supplier / admin); header on `--surface`,
  *   sticky inside the scroll wrapper; 1 px row separators, hover `--surface`, open row `--selected`.
- * - Amount columns: `meta.align = "end"` and a <MoneyText tabular /> cell.
+ * - Amount columns: `meta.align = "end"` and a <MoneyText tabular /> cell. Every `end` column (dates,
+ *   quantities too) gets tabular figures here, so cells never write `tabular-nums` themselves.
  * - Sort, page and the open row are links that change the URL (table-url.ts); the Server Component
  *   page reads them, queries, and passes the rows back in. No client-side fetching or sorting.
  * - Opening a row: the title cell is a real link (Tab + Enter), and a click anywhere on the row does
  *   the same. The page renders the detail in a <SidePanel> when `?open=` is set. Opening pushes ONE
  *   history entry (Back closes the panel), switching rows replaces it (use-panel-navigation.ts).
+ * - Or `rowHref`: the row opens its own PAGE instead (a long form does not belong in a panel —
+ *   DESIGN.md "no modals for long forms"). Same title link and row click, just a plain navigation.
  * - One visible text action per row (`rowAction`) and the rest in a "⋯" menu (`rowMenu`, a list of
  *   DropdownMenuItems) whose accessible name includes the row (`rowLabel`).
  * - `loading`: skeleton rows of the same height. No rows: the designed `empty` state instead.
@@ -19,7 +22,7 @@
 import { useTable, type RowData } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown, Ellipsis } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 import { ROW_HEIGHT, type Density } from "@/components/domain/page-skeleton";
@@ -59,6 +62,8 @@ export type DataTableProps<TData extends RowData> = {
   density?: Density;
   /** Rows open in a side panel through `?open=<id>`. */
   openable?: boolean;
+  /** Rows open this page instead (a detail too long for the side panel). Not together with `openable`. */
+  rowHref?: (row: TData) => string;
   rowAction?: (row: TData) => ReactNode;
   /** The row's "⋯" menu items; null / undefined = no menu for this row. */
   rowMenu?: (row: TData) => ReactNode;
@@ -92,6 +97,7 @@ export function DataTable<TData extends RowData>({
   rowLabel,
   density = "compact",
   openable = false,
+  rowHref,
   rowAction,
   rowMenu,
   loading = false,
@@ -100,6 +106,7 @@ export function DataTable<TData extends RowData>({
 }: DataTableProps<TData>) {
   const t = useTranslations("table");
   const tCommon = useTranslations("common");
+  const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams().toString();
   const sort = readSort(query);
@@ -123,10 +130,12 @@ export function DataTable<TData extends RowData>({
 
   if (!loading && rows.length === 0) return <>{empty}</>;
 
-  const onRowClick = (event: MouseEvent, id: string) => {
-    if (!openable || isInteractive(event.target)) return;
-    panel.open(id);
+  const onRowClick = (event: MouseEvent, row: TData, id: string) => {
+    if (isInteractive(event.target)) return;
+    if (rowHref) router.push(rowHref(row));
+    else if (openable) panel.open(id);
   };
+  const clickable = openable || Boolean(rowHref);
 
   const menu = (row: TData) => {
     // A row with no menu items (e.g. an archived record) gets no "⋯" button at all.
@@ -156,8 +165,15 @@ export function DataTable<TData extends RowData>({
   );
 
   /** The title cell's content, made the row's link when rows open. */
-  const titleLink = (id: string, content: ReactNode) =>
-    openable ? (
+  const titleLink = (row: TData, id: string, content: ReactNode) =>
+    rowHref ? (
+      <Link
+        href={rowHref(row)}
+        className="rounded-md font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        {content}
+      </Link>
+    ) : openable ? (
       <Link
         {...panel.linkProps(id)}
         data-row-link={id}
@@ -254,11 +270,11 @@ export function DataTable<TData extends RowData>({
                 <TableRow
                   key={row.id}
                   data-state={row.id === openId ? "selected" : undefined}
-                  onClick={(e) => onRowClick(e, row.id)}
+                  onClick={(e) => onRowClick(e, row.original, row.id)}
                   className={cn(
                     ROW_HEIGHT[density],
                     "hover:bg-surface data-[state=selected]:bg-selected",
-                    openable && "cursor-pointer",
+                    clickable && "cursor-pointer",
                   )}
                 >
                   {row.getAllCells().map((cell) => {
@@ -267,10 +283,13 @@ export function DataTable<TData extends RowData>({
                     return (
                       <TableCell
                         key={cell.id}
-                        className={cn(meta.align === "end" && "text-right")}
+                        // Right-aligned columns are amounts, quantities, dates: tabular figures (DESIGN.md).
+                        className={cn(
+                          meta.align === "end" && "text-right tabular-nums",
+                        )}
                       >
                         {cell.column.id === titleColumnId
-                          ? titleLink(row.id, content)
+                          ? titleLink(row.original, row.id, content)
                           : content}
                       </TableCell>
                     );
@@ -310,14 +329,18 @@ export function DataTable<TData extends RowData>({
                 <li
                   key={row.id}
                   data-state={row.id === openId ? "selected" : undefined}
-                  onClick={(e) => onRowClick(e, row.id)}
+                  onClick={(e) => onRowClick(e, row.original, row.id)}
                   className="flex flex-col gap-2 border-b border-border px-1 py-3 data-[state=selected]:bg-selected"
                 >
                   {/* Title line, with the "⋯" menu at its end so a row without a visible action stays two lines. */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 pt-2 text-base">
                       {title
-                        ? titleLink(row.id, <table.FlexRender cell={title} />)
+                        ? titleLink(
+                            row.original,
+                            row.id,
+                            <table.FlexRender cell={title} />,
+                          )
                         : null}
                     </div>
                     {menu(row.original)}
