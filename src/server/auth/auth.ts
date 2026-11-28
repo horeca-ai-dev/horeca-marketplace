@@ -17,6 +17,9 @@
  *     address (it trusts X-Forwarded-For only from the friend's proxy) — never the raw
  *     X-Forwarded-For, whose first entry the client can forge
  *   - a new session starts in the user's organization (databaseHooks.session.create)
+ *   - password reset (D6-B3): `sendResetPassword` only ENQUEUES an `email.send` job with the user id (the token
+ *     stays in Better Auth's `verification` table; the worker reads it and sends the mail), and a successful reset
+ *     signs the user out everywhere (`revokeSessionsOnPasswordReset`)
  *
  * Built on first use (getAuth()), not at import: `next build` and the Docker build run without any
  * environment variables, and reading BETTER_AUTH_URL at import would fail them.
@@ -30,6 +33,8 @@ import { env } from "@/env.core";
 import { appDb } from "@/server/db/client";
 import { defaultOrganizationId } from "@/server/db/queries/membership";
 import * as schema from "@/server/db/schema";
+import { withUserTx } from "@/server/db/tx";
+import { enqueue } from "@/server/jobs/enqueue";
 import { getLogger } from "@/server/logger";
 
 /** The only organization endpoints reachable at all: read your own organization, switch between your own. */
@@ -68,7 +73,22 @@ export function createAuth(options: { rateLimit?: boolean } = {}) {
     secret: env.BETTER_AUTH_SECRET,
     // Better Auth's tables have no RLS; it connects with the app login (grants from migration 0001).
     database: drizzleAdapter(appDb(), { provider: "pg", schema }),
-    emailAndPassword: { enabled: true },
+    emailAndPassword: {
+      enabled: true,
+      // A reset ends every session of the user: whoever knew the old password (or held a stolen session) is out.
+      revokeSessionsOnPasswordReset: true,
+      // Called only for an EXISTING account, after Better Auth wrote the token. Nothing slow happens here: no
+      // SMTP (the web app has no SMTP_URL), just one INSERT into the queue — so the answer takes about as long as
+      // for an unknown address, and no token or address leaves the database through the payload (rule 11).
+      sendResetPassword: async ({ user }) => {
+        await withUserTx(user.id, (tx) =>
+          enqueue(tx, "email.send", {
+            template: "password-reset",
+            id: user.id,
+          }),
+        );
+      },
+    },
     trustedOrigins: [
       "https://horeca.bogdandelic.online",
       "https://staging.horeca.bogdandelic.online",

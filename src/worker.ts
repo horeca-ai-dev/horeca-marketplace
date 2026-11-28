@@ -12,6 +12,7 @@ import { assertEnv } from "@/env.core";
 import { closeDb } from "@/server/db/client";
 import { closeEmail } from "@/server/email/send";
 import { createWorkerBoss } from "@/server/jobs/boss";
+import { processEmailSend } from "@/server/jobs/email-send";
 import { processImageResize } from "@/server/jobs/image-resize";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
 import { getLogger } from "@/server/logger";
@@ -50,14 +51,7 @@ async function handle<Q extends QueueName>(
 async function main() {
   await boss.start();
 
-  await handle("email.send", async (data, job) => {
-    // sendEmail() (src/server/email/send.ts) is ready; the templates that turn (template, id) into
-    // recipient + subject + body arrive with D6-B3 (React Email). Until then the job is only logged.
-    log.info(
-      { template: data.template, id: data.id, jobId: job.id },
-      "email.send — not sent yet",
-    );
-  });
+  await handle("email.send", (data) => processEmailSend(data));
 
   await handle("image.resize", (data, job) =>
     processImageResize(data, {

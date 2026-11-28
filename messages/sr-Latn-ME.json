@@ -392,5 +392,21 @@
         "invalid": "IBAN nije ispravan: unesite crnogorski IBAN (ME i 20 cifara) sa ispravnim kontrolnim brojem."
       }
     }
+  },
+  "email": {
+    "layout": {
+      "brand": "HoReCa Marketplace",
+      "footer": "Ovu poruku automatski šalje HoReCa Marketplace. Na nju nije potrebno odgovarati."
+    },
+    "passwordReset": {
+      "subject": "Postavite novu lozinku",
+      "preview": "Link za postavljanje nove lozinke važi jedan sat.",
+      "greeting": "Zdravo, {name},",
+      "intro": "primili smo zahtjev da postavite novu lozinku za vaš nalog na HoReCa Marketplace-u.",
+      "button": "Postavite novu lozinku",
+      "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
+      "validity": "Link važi jedan sat i može se iskoristiti samo jednom.",
+      "ignore": "Ako niste vi tražili promjenu lozinke, slobodno zanemarite ovu poruku. Vaša lozinka ostaje ista."
+    }
   }
 }
