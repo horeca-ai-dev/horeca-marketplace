@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import messages from "../../../messages/sr-Latn-ME.json";
-import { MAX_IMAGE_BYTES } from "@/lib/schemas/product-image";
-import { precheckImage, uploadFailureKey } from "./image-upload";
+import {
+  addProductImageSchema,
+  MAX_IMAGE_ALT_LENGTH,
+  MAX_IMAGE_BYTES,
+} from "@/lib/schemas/product-image";
+import { precheckImage, uploadAltText, uploadFailureKey } from "./image-upload";
 
 describe("precheckImage", () => {
   it.each(["image/jpeg", "image/png", "image/webp"])("accepts %s", (type) => {
@@ -30,6 +34,19 @@ describe("precheckImage", () => {
     expect(precheckImage({ type: "image/png", size: 0 })).toBe(
       "products.images.errors.type",
     );
+  });
+});
+
+describe("uploadAltText", () => {
+  it("is the product's name, trimmed", () => {
+    expect(uploadAltText("  Frižider 100 l ")).toBe("Frižider 100 l");
+  });
+
+  it("never exceeds what the server's schema accepts", () => {
+    const alt = uploadAltText(`${"x".repeat(MAX_IMAGE_ALT_LENGTH - 1)} yyy`);
+    expect(alt.length).toBeLessThanOrEqual(MAX_IMAGE_ALT_LENGTH);
+    expect(alt).toBe(alt.trim());
+    expect(addProductImageSchema.shape.alt.safeParse(alt).success).toBe(true);
   });
 });
 

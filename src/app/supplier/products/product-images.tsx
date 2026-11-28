@@ -8,6 +8,8 @@
  *   for it and one would be refused (409). Each file has its own progress bar and its own error.
  * - Before sending: type (JPEG / PNG / WebP), size (5 MB) and free places (8 per product) are checked
  *   here, so a wrong file fails at once. The server checks again (by the file's first bytes).
+ * - Alt text: every upload carries one — the product's name — and each photo is drawn with its stored
+ *   alt (images uploaded before this get "<name> — slika N"). There is no field to change it yet.
  * - An image is saved the moment it is uploaded — independent of the form's save button.
  * - Processing: a new image is `pending` until the worker has written its three sizes. While any image
  *   is pending this component POLLS — `router.refresh()` every 2 s re-reads the page through the domain
@@ -27,6 +29,7 @@ import { Icon } from "@/components/ui/icon";
 import { loadPage } from "@/lib/auth/load-page";
 import {
   precheckImage,
+  uploadAltText,
   uploadFailureKey,
   uploadProductImage,
   type UploadErrorKey,
@@ -98,8 +101,11 @@ export function ProductImages({
       const next = queue.current.shift();
       if (!next) break;
       patch(next.key, { status: "uploading", progress: 0 });
-      const result = await uploadProductImage(productId, next.file, (p) =>
-        patch(next.key, { progress: p }),
+      const result = await uploadProductImage(
+        productId,
+        next.file,
+        uploadAltText(productName),
+        (p) => patch(next.key, { progress: p }),
       );
       if (result.ok) {
         patch(next.key, { status: "done", imageId: result.imageId });

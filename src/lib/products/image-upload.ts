@@ -3,11 +3,13 @@
  *
  * - `precheckImage`: refuses an obviously wrong file BEFORE sending 5 MB — by the type and size the
  *   browser reports. A convenience only: the server decides from the file's first bytes.
- * - `uploadProductImage`: XMLHttpRequest, because `fetch` cannot report upload progress.
+ * - `uploadProductImage`: XMLHttpRequest, because `fetch` cannot report upload progress. Sends the
+ *   file and its alt text (`uploadAltText`: the product's name by default).
  * - `uploadFailureKey`: the server's answer (problem+json, English) → a catalogue key.
  */
 import {
   IMAGE_CONTENT_TYPES,
+  MAX_IMAGE_ALT_LENGTH,
   MAX_IMAGE_BYTES,
 } from "@/lib/schemas/product-image";
 
@@ -77,10 +79,19 @@ const parseJson = (text: string): unknown => {
   }
 };
 
-/** Sends one file; `onProgress` gets 0–100 as the bytes leave the browser. Never rejects. */
+/**
+ * The alt text sent with an upload: what the photo shows, for people who do not see it. The default is the
+ * product's name — trimmed and cut to the server's limit, so a long name can never fail the upload.
+ */
+export function uploadAltText(productName: string): string {
+  return productName.trim().slice(0, MAX_IMAGE_ALT_LENGTH).trim();
+}
+
+/** Sends one file with its alt text; `onProgress` gets 0–100 as the bytes leave the browser. Never rejects. */
 export function uploadProductImage(
   productId: string,
   file: File,
+  alt: string,
   onProgress: (percent: number) => void,
 ): Promise<UploadResult> {
   return new Promise((resolve) => {
@@ -105,6 +116,8 @@ export function uploadProductImage(
     request.onabort = () => resolve({ ok: false, status: 0, body: null });
     const form = new FormData();
     form.set("file", file);
+    // An empty alt is stored as "none" by the server; the page then falls back to its own text.
+    form.set("alt", alt);
     request.send(form);
   });
 }
