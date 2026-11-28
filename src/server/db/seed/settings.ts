@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
     tax_id: platform.taxId,
     vat_number: null,
     address: `${platform.addressLine}, ${platform.postalCode} ${platform.city}`,
-    // Not a valid IBAN (wrong check digits on purpose) — format: verify.
+    // Made up, but the check digits are correct (mod-97).
     iban: "ME25000000000000000001",
     bank_name: "Demo banka a.d.",
   },
