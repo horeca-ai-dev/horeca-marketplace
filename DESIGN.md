@@ -104,7 +104,7 @@ Staging shows a thin full-width banner at the top in the attention tone: "STAGIN
 ## Spacing, shape, borders, shadows, motion
 - **Spacing:** 4-px grid; steps 4, 8, 12, 16, 24, 32, 48. Sections of a page are 32 px apart; fields in a form 16 px; inside a tile or card 12–16 px.
 - **Radius: 6 px everywhere** (buttons, inputs, tiles, panels, badges, dialogs). The only exception is a full circle (badge dot, radio, spinner, avatar).
-- **Separation by 1 px `--border` and spacing**, not by boxes: a section does not sit in a card unless it is a repeated item (tile, supplier group, radio option).
+- **Separation by 1 px `--border` and spacing**, not by boxes: a section does not sit in a card unless it is a repeated item (tile, supplier group, radio option). The one exception is a **table's frame** (Operations mode → Tables).
 - **Shadow: one (`shadow-float`), only on floating layers** — cart drawer, side panel, dialogs, menus, popovers, toasts. Nothing in the page flow has a shadow.
 - **Control height 40 px** (44 px on touch devices, set by `--control-h`); table rows 56 px (buyer) / 40 px (supplier, admin).
 - **Motion:** 120 ms (`--motion-fast`: hover, focus, colour) and 200 ms (`--motion-base`: drawer, sheet, panel, dialog), ease-out. **Nothing is slower than 200 ms**; nothing moves on hover (no lift, no scale); nothing animates by itself except a loading spinner. `prefers-reduced-motion: reduce` switches all transitions and animations off (global rule in `globals.css`).
@@ -127,6 +127,8 @@ Staging shows a thin full-width banner at the top in the attention tone: "STAGIN
 
 ### Operations mode (orders, contracts, invoices, ledger; all supplier and admin screens)
 - **Tables** (`DataTable`): row height **56 px for buyers, 40 px for supplier / admin**; **5–6 visible columns by default** (admin may show more; everything else lives in the side panel); **amounts right-aligned in tabular figures**; header on `--surface`, 14 px medium; rows separated by 1 px, hover `--surface`; no zebra stripes. The scroll wrapper is `position: relative`.
+- **One frame per table** (`TABLE_FRAME`): 1 px `--border`, 6 px radius, **no shadow**; it holds the header, the rows (stacked rows on mobile) and a **footer bar** on `--surface` with the range („1–25 od 61") and the page buttons — never loose elements under the rows. The **empty state and the loading skeleton use the same frame** (and the skeleton draws the filter bar above it), so a table keeps its shape and position whether it is loading, empty or full.
+- **Sort, page and filter changes replace the history entry** (the URL still holds the state — shareable, reload-safe): one Back leaves the page. Opening a row's side panel is the one change that adds an entry, so Back closes the panel.
 - **Row → side panel:** clicking a row (or Enter on it) opens the detail in a panel on the right (≈ 480 px, floating shadow), the selected row gets `--selected`, **the list stays in view**. Esc closes it and returns focus to the row. The panel's state is in the URL.
 - **One visible action per row** (a text button), the rest in a "⋯" menu with an accessible name.
 - **Purchase mode per supplier group** (`CartSupplierGroup`): **radio options that state the consequence in plain words** — title + one sentence saying what happens to the money. If direct is unavailable the option stays visible, disabled, **says why**, and offers **"Zatražite ugovor"** in the same place; while a request is pending it shows the request's status instead.
