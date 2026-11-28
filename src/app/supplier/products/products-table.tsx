@@ -42,7 +42,7 @@ export type ProductRow = {
   thumbnailId: string | null;
   name: string;
   sku: string;
-  /** The leaf's readable path; null if the category is no longer listed. */
+  /** The leaf category's own name (not its path); null if the category is no longer listed. */
   category: string | null;
   basePriceCents: bigint;
   status: ProductStatusValue;
