@@ -4,8 +4,8 @@
  * Two readers:
  *   - `mock-services` (src/mock-services.ts) loads it into memory on start: it plays the suppliers' own
  *     stock systems and never reads our database (decision 012 §7–§8);
- *   - the generated product seed (D8-A3) creates the products with these SKUs, so the catalogue and the
- *     mock agree.
+ *   - the generated product seed (D8-A3, product-data.ts + products.ts) creates one product per SKU listed
+ *     here — a unit test keeps the two lists identical — so the catalogue and the mock agree.
  *
  * Pure data: this file (like demo-data.ts) must not import the database client — it is bundled into
  * the mock-services entry.
@@ -17,12 +17,12 @@ import { DEMO_ORGS, demoOrgSlug } from "./demo-data";
 
 export type StockSeedLine = {
   sku: string;
-  /** Units available when mock-services starts. 0 = out of stock from the start. */
+  /** Units available when mock-services starts. 0 = out of stock from the start (one per supplier). */
   startingQty: number;
 };
 
 export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
-  // Gastro Oprema — kitchen equipment: few pieces of expensive items.
+  // Gastro Oprema — kitchen, refrigeration and bar equipment: few pieces of expensive items.
   "supplier-a": [
     { sku: "GO-1001", startingQty: 4 },
     { sku: "GO-1002", startingQty: 2 },
@@ -30,8 +30,26 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "GO-1004", startingQty: 25 },
     { sku: "GO-1005", startingQty: 8 },
     { sku: "GO-1006", startingQty: 0 },
+    { sku: "GO-1007", startingQty: 3 },
+    { sku: "GO-1008", startingQty: 6 },
+    { sku: "GO-1009", startingQty: 5 },
+    { sku: "GO-1010", startingQty: 18 },
+    { sku: "GO-1011", startingQty: 14 },
+    { sku: "GO-1012", startingQty: 6 },
+    { sku: "GO-1013", startingQty: 5 },
+    { sku: "GO-1014", startingQty: 7 },
+    { sku: "GO-1015", startingQty: 4 },
+    { sku: "GO-1016", startingQty: 3 },
+    { sku: "GO-1017", startingQty: 2 },
+    { sku: "GO-1018", startingQty: 5 },
+    { sku: "GO-1019", startingQty: 3 },
+    { sku: "GO-1020", startingQty: 9 },
+    { sku: "GO-1021", startingQty: 20 },
+    { sku: "GO-1022", startingQty: 15 },
+    { sku: "GO-1023", startingQty: 6 },
+    { sku: "GO-1024", startingQty: 4 },
   ],
-  // Stolni Servis — tableware: large quantities.
+  // Stolni Servis — tableware and dishwasher detergents: large quantities.
   "supplier-b": [
     { sku: "SS-2001", startingQty: 480 },
     { sku: "SS-2002", startingQty: 360 },
@@ -39,8 +57,22 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "SS-2004", startingQty: 96 },
     { sku: "SS-2005", startingQty: 3 },
     { sku: "SS-2006", startingQty: 0 },
+    { sku: "SS-2007", startingQty: 240 },
+    { sku: "SS-2008", startingQty: 300 },
+    { sku: "SS-2009", startingQty: 120 },
+    { sku: "SS-2010", startingQty: 60 },
+    { sku: "SS-2011", startingQty: 180 },
+    { sku: "SS-2012", startingQty: 144 },
+    { sku: "SS-2013", startingQty: 72 },
+    { sku: "SS-2014", startingQty: 600 },
+    { sku: "SS-2015", startingQty: 600 },
+    { sku: "SS-2016", startingQty: 540 },
+    { sku: "SS-2017", startingQty: 400 },
+    { sku: "SS-2018", startingQty: 85 },
+    { sku: "SS-2019", startingQty: 64 },
+    { sku: "SS-2020", startingQty: 48 },
   ],
-  // Hotel Tekstil — textiles.
+  // Hotel Tekstil — textiles and hotel amenities.
   "supplier-c": [
     { sku: "HT-3001", startingQty: 150 },
     { sku: "HT-3002", startingQty: 200 },
@@ -48,10 +80,29 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "HT-3004", startingQty: 40 },
     { sku: "HT-3005", startingQty: 5 },
     { sku: "HT-3006", startingQty: 0 },
+    { sku: "HT-3007", startingQty: 90 },
+    { sku: "HT-3008", startingQty: 70 },
+    { sku: "HT-3009", startingQty: 320 },
+    { sku: "HT-3010", startingQty: 25 },
+    { sku: "HT-3011", startingQty: 260 },
+    { sku: "HT-3012", startingQty: 45 },
+    { sku: "HT-3013", startingQty: 45 },
+    { sku: "HT-3014", startingQty: 80 },
+    { sku: "HT-3015", startingQty: 30 },
+    { sku: "HT-3016", startingQty: 55 },
+    { sku: "HT-3017", startingQty: 900 },
+    { sku: "HT-3018", startingQty: 850 },
+    { sku: "HT-3019", startingQty: 1200 },
+    { sku: "HT-3020", startingQty: 400 },
   ],
+  // Multi Trade — a small mixed range (the same leaf categories as the others: two suppliers per leaf).
   "multi-supplier": [
     { sku: "MT-4001", startingQty: 30 },
     { sku: "MT-4002", startingQty: 10 },
+    { sku: "MT-4003", startingQty: 150 },
+    { sku: "MT-4004", startingQty: 75 },
+    { sku: "MT-4005", startingQty: 20 },
+    { sku: "MT-4006", startingQty: 0 },
   ],
 };
 
