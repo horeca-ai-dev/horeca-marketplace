@@ -7,11 +7,12 @@
  * Every processor: parse the payload with its Zod schema (untrusted!), re-read rows by id, re-check
  * state, be idempotent (pg-boss may deliver a job twice after a crash).
  */
-import type { Job } from "pg-boss";
+import type { JobWithMetadata } from "pg-boss";
 import { assertEnv } from "@/env.core";
 import { closeDb } from "@/server/db/client";
 import { closeEmail } from "@/server/email/send";
 import { createWorkerBoss } from "@/server/jobs/boss";
+import { processImageResize } from "@/server/jobs/image-resize";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
 import { getLogger } from "@/server/logger";
 
@@ -34,9 +35,10 @@ boss.on("error", (err) => log.error({ err }, "pg-boss error"));
  */
 async function handle<Q extends QueueName>(
   queue: Q,
-  processor: (data: Payload<Q>, job: Job<unknown>) => Promise<void>,
+  processor: (data: Payload<Q>, job: JobWithMetadata<unknown>) => Promise<void>,
 ) {
-  await boss.work(queue, async ([job]) => {
+  // includeMetadata: a processor may need `retryCount` / `retryLimit` (the image job marks its row failed on the last try).
+  await boss.work(queue, { includeMetadata: true }, async ([job]) => {
     if (!job) return;
     const parsed = queues[queue].safeParse(job.data);
     if (!parsed.success)
@@ -56,6 +58,12 @@ async function main() {
       "email.send — not sent yet",
     );
   });
+
+  await handle("image.resize", (data, job) =>
+    processImageResize(data, {
+      isLastAttempt: job.retryCount >= job.retryLimit,
+    }),
+  );
 
   log.info("started");
 }

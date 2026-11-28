@@ -502,6 +502,7 @@ Full ADRs: [`docs/decisions/`](docs/decisions/).
 - Buyers cannot be suspended; only suppliers.
 - E-mails go only to the Mailpit inbox (no real delivery).
 - Product image upload (`POST /api/products/{id}/images`) stores the original **before** the database row (no storage call inside a transaction). A crash between the two leaves an orphaned object in the bucket; nothing sweeps those yet. The 60-uploads-per-hour limit of the permission matrix is not implemented (no Redis).
+- The image job (`image.resize`, sharp) does not enlarge a small original: a 400 px picture gives a 320 px file and then `640.webp` / `1280.webp` that are also 400 px wide (the row's `width` / `height` hold the original's size). Pictures over 40 megapixels or that sharp cannot read become `failed`; there is no "try again" action — the supplier uploads the picture again.
 - The generated seed products have no photos yet (dummy images per category: D10-A4).
 - The pro-forma covers only the platform part; direct sub-orders are invoiced by the supplier outside the platform. After a cancellation the stored PDF keeps the original total; the order page shows the amount due.
 - The public proxy (friend's server) terminates HTTPS and could see traffic; fine for a demo with fake data, not for real customers. If that server is down, the site is down.
