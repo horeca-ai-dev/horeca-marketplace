@@ -68,7 +68,9 @@ export default async function SupplierProductsPage({
   }
 
   const readOnly = profile.status === "suspended";
-  const categoryLabel = new Map(categories.map((c) => [c.id, c.label]));
+  // The column shows the leaf's own name ("Vertikalni frižideri"): the full path wraps to three lines
+  // in a narrow table. The path stays in the category filter and on the product's edit page.
+  const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const thumbnail = new Map(mainImages.map((i) => [i.productId, i.imageId]));
   const rows: ProductRow[] = page.items.map((p) => ({
     id: p.id,
@@ -76,7 +78,7 @@ export default async function SupplierProductsPage({
     name: p.name,
     sku: p.sku,
     // A product on a category that was deactivated later keeps it; the label is then simply unknown.
-    category: categoryLabel.get(p.categoryId) ?? null,
+    category: categoryName.get(p.categoryId) ?? null,
     basePriceCents: BigInt(p.basePriceCents),
     status: p.status,
     updated: formatDate(p.updatedAt),
