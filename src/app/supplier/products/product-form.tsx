@@ -73,10 +73,9 @@ import {
 } from "@/server/actions/products";
 import type { AttributeDefinition } from "@/server/domain/attributes";
 import { attributeFieldId, AttributeFields } from "./attribute-fields";
-import { editProductHref } from "./hrefs";
+import { CATEGORY_PARAM, editProductHref } from "./hrefs";
 
 const PRODUCTS_HREF = "/supplier/products";
-export const CATEGORY_PARAM = "category";
 
 /** The fixed fields, in the order they appear (the error summary lists them in this order). */
 const BASE_FIELDS = [
