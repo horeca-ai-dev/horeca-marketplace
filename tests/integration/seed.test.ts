@@ -1,7 +1,8 @@
 /**
  * The seed against a real, migrated database (D3-B1): what it creates, that every demo user can really
- * sign in with the seed password, that a second run changes nothing, that it works with registration
- * closed, and that production refuses a missing password before touching anything.
+ * sign in with the seed password, that the demo products exist (D8-A3), that a second run changes nothing,
+ * that it works with registration closed, and that production refuses a missing password before touching
+ * anything.
  */
 import { randomBytes } from "node:crypto";
 import { count, eq, like, sql } from "drizzle-orm";
@@ -14,6 +15,10 @@ import { closeDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { DEMO_ORGS, demoUsers } from "@/server/db/seed/demo-data";
 import { ensureDemoUser } from "@/server/db/seed/demo";
+import {
+  DEMO_PRODUCTS,
+  demoProductStatus,
+} from "@/server/db/seed/product-data";
 import { runSeed } from "@/server/db/seed/run";
 
 const {
@@ -47,6 +52,17 @@ const orgBySlug = async (key: string) => {
     .where(eq(organization.slug, `demo-${key}`));
   return row!;
 };
+
+/** Products of one demo supplier as `SKU → status`, read as the owner (no RLS). */
+const demoProductsOf = async (key: string) => {
+  const rows = await owner
+    .select({ sku: schema.products.sku, status: schema.products.status })
+    .from(schema.products)
+    .where(eq(schema.products.supplierOrgId, (await orgBySlug(key)).id));
+  return Object.fromEntries(rows.map((r) => [r.sku, r.status]));
+};
+
+const demoProductTotal = Object.values(DEMO_PRODUCTS).flat().length;
 
 let first: Awaited<ReturnType<typeof runSeed>>;
 
@@ -183,6 +199,39 @@ describe("demo accounts", () => {
   });
 });
 
+describe("generated demo products (D8-A3)", () => {
+  it("creates every product of the data, once", () => {
+    expect(first.productsCreated).toBe(demoProductTotal);
+    expect(demoProductTotal).toBe(70);
+  });
+
+  it.each(Object.keys(DEMO_PRODUCTS))(
+    "%s has exactly its SKUs, each in its target status",
+    async (key) => {
+      expect(await demoProductsOf(key)).toEqual(
+        Object.fromEntries(
+          DEMO_PRODUCTS[key]!.map((p) => [p.sku, demoProductStatus(p)]),
+        ),
+      );
+    },
+  );
+
+  it("stores what the services validated: category, net price, VAT, attributes", async () => {
+    const [row] = await owner
+      .select()
+      .from(schema.products)
+      .where(eq(schema.products.sku, "SS-2004"));
+    expect(row).toMatchObject({
+      supplierOrgId: (await orgBySlug("supplier-b")).id,
+      name: "Čaša za crno vino Morača Staklo Vranac 450 ml, kutija 6 kom",
+      unit: "box",
+      basePriceCents: 1680,
+      vatRateBps: 2100,
+      attributes: { material: "glass", volume_ml: 450, glass_type: "wine" },
+    });
+  });
+});
+
 describe("running the seed again", () => {
   it("adds nothing, and never resets a password", async () => {
     const before = [
@@ -199,12 +248,19 @@ describe("running the seed again", () => {
       settingsInserted: 0,
       usersCreated: 0,
       organizationsCreated: 0,
+      productsCreated: 0,
     });
     const after = [
       await demoUserCount(),
       (await owner.select({ n: count() }).from(organization))[0]!.n,
     ];
     expect(after).toEqual(before);
+    // No duplicate products: still exactly the SKUs of the data.
+    for (const key of Object.keys(DEMO_PRODUCTS)) {
+      expect(Object.keys(await demoProductsOf(key))).toHaveLength(
+        DEMO_PRODUCTS[key]!.length,
+      );
+    }
     // The first password still works — the second run did not touch existing users.
     await getAuth().api.signInEmail({
       body: { email: "buyer-hotel@demo.local", password: PASSWORD },

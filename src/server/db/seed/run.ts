@@ -1,5 +1,6 @@
 /**
- * The whole seed (D3-B1): catalogue reference data, then the demo users and organizations.
+ * The whole seed (D3-B1): catalogue reference data, the demo users and organizations, then the demo
+ * products (D8-A3 — through the product services, as each supplier).
  * Called by the seed entry point (src/seed.ts) and by tests.
  *
  * The password rule is checked FIRST, before any connection is opened — so a refused production
@@ -11,6 +12,7 @@ import { env } from "@/env.core";
 import * as schema from "../schema";
 import { seedCatalogue, type CatalogueSeedResult } from "./catalogue";
 import { seedDemo, type DemoSeedResult } from "./demo";
+import { seedProducts, type ProductSeedResult } from "./products";
 import { seedSettings, type SettingsSeedResult } from "./settings";
 import { resolveSeedPassword } from "./password";
 
@@ -22,7 +24,8 @@ export type SeedOptions = {
 
 export type SeedResult = CatalogueSeedResult &
   SettingsSeedResult &
-  DemoSeedResult;
+  DemoSeedResult &
+  ProductSeedResult;
 
 export async function runSeed(options: SeedOptions): Promise<SeedResult> {
   const password = resolveSeedPassword(options.appEnv, options.password);
@@ -38,7 +41,9 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     const catalogue = await db.transaction((tx) => seedCatalogue(tx));
     const settings = await db.transaction((tx) => seedSettings(tx));
     const demo = await seedDemo(db, password);
-    return { ...catalogue, ...settings, ...demo };
+    // Not as the owner: each supplier's owner creates its products through the app login (withTx).
+    const products = await seedProducts(db);
+    return { ...catalogue, ...settings, ...demo, ...products };
   } finally {
     await pool.end();
   }

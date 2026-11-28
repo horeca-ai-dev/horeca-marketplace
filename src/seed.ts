@@ -3,7 +3,8 @@
  * Like src/migrate.ts: exits with code 1 on any failure. Safe to run again (it only adds what is missing).
  *
  * Creates the category tree and attribute definitions, the platform settings, the platform organization with its admin,
- * three approved demo suppliers, two buyers and the multi-organization user (README → Demo accounts).
+ * three approved demo suppliers, two buyers and the multi-organization user (README → Demo accounts), and
+ * the suppliers' generated demo products (D8-A3; fictional — the same on every environment).
  * Production refuses to run without a real SEED_DEMO_PASSWORD.
  */
 import { assertEnv, env } from "@/env.core";
