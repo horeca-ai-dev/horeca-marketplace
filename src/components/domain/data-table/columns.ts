@@ -26,7 +26,14 @@ export type DataTableColumnMeta = {
   /** The `sort` URL value; set it to make the header a sort link. The page allow-lists these keys. */
   sortKey?: string;
   /**
-   * Below `md` the table becomes stacked rows: `title` is the first line (and the link that opens the
+   * How long the column stays when the TABLE gets narrower (its own width, not the screen's — see
+   * RESPONSIVE in data-table.tsx). `high` (default): always shown. `medium`: hidden below 896 px.
+   * `low`: hidden below 1024 px — the first to go. Give `low` to what the row can do without (a date
+   * of change, a category) so the table never has to scroll sideways.
+   */
+  priority?: "high" | "medium" | "low";
+  /**
+   * In a narrow table (below 768 px of its own width) the table becomes stacked rows: `title` is the first line (and the link that opens the
    * row — one column), `meta` columns share the second line, `hidden` ones are left out. Default: hidden.
    */
   mobile?: "title" | "meta" | "hidden";

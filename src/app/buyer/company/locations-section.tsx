@@ -107,7 +107,7 @@ export function LocationsSection({
         [row.original.contactName, row.original.contactPhone]
           .filter(Boolean)
           .join(" · "),
-      meta: { mobile: "hidden" },
+      meta: { mobile: "hidden", priority: "low" },
     }),
     col.display({
       id: "state",

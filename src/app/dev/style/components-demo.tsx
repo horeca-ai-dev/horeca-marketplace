@@ -69,12 +69,16 @@ export function DemoSubOrdersTable({
         cell: (c) => <span className="whitespace-nowrap">{c.getValue()}</span>,
         meta: { mobile: "title", sortKey: "number" },
       }),
-      col.accessor("buyer", { header: "Kupac", meta: { sortKey: "buyer" } }),
+      col.accessor("buyer", {
+        header: "Kupac",
+        meta: { sortKey: "buyer", priority: "medium" },
+      }),
       col.accessor("placedAt", {
         header: "Datum",
         // Tabular figures come from DataTable (align: "end").
         cell: (c) => formatDate(c.getValue()),
-        meta: { align: "end", sortKey: "placedAt" },
+        // The first column to go when the table narrows.
+        meta: { align: "end", sortKey: "placedAt", priority: "low" },
       }),
       col.accessor("mode", {
         header: "Način",
