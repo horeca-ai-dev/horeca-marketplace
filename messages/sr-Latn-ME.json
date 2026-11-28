@@ -451,7 +451,69 @@
       "generic": "Promjena nije uspjela. Pokušajte ponovo."
     },
     "newTitle": "Novi proizvod",
-    "editTitle": "Izmjena proizvoda"
+    "editTitle": "Izmjena proizvoda",
+    "form": {
+      "errors": {
+        "form": {
+          "validation": "Proizvod nije sačuvan. Provjerite označena polja.",
+          "changed": "Proizvod je u međuvremenu promijenjen ili arhiviran. Osvježite stranicu i pokušajte ponovo.",
+          "generic": "Proizvod nije sačuvan. Pokušajte ponovo."
+        },
+        "sku": {
+          "required": "Unesite šifru (SKU).",
+          "invalid": "Šifra može imati najviše 64 znaka: slova, cifre i . _ - / bez razmaka, a počinje slovom ili cifrom."
+        },
+        "name": {
+          "required": "Unesite naziv proizvoda.",
+          "tooLong": "Naziv može imati najviše 200 znakova."
+        },
+        "description": {
+          "tooLong": "Opis može imati najviše 5000 znakova."
+        },
+        "brand": {
+          "tooLong": "Brend može imati najviše 100 znakova."
+        },
+        "mpn": {
+          "tooLong": "Šifra proizvođača može imati najviše 100 znakova."
+        },
+        "gtin": {
+          "invalid": "GTIN ima 8, 12, 13 ili 14 cifara, bez razmaka."
+        },
+        "unit": {
+          "required": "Izaberite jedinicu mjere."
+        },
+        "quantity": {
+          "invalid": "Unesite cijeli broj od 1 do 100.000."
+        },
+        "minOrderQty": {
+          "multiple": "Minimalna količina mora biti umnožak koraka poručivanja."
+        },
+        "price": {
+          "required": "Unesite cijenu bez PDV-a.",
+          "invalid": "Unesite iznos sa decimalnim zarezom, npr. 1.234,56.",
+          "range": "Cijena mora biti između 0,01 € i 1.000.000,00 €."
+        },
+        "vatRateBps": {
+          "required": "Izaberite jednu od ponuđenih stopa PDV-a."
+        },
+        "categoryId": {
+          "required": "Izaberite kategoriju.",
+          "unavailable": "Ova kategorija više nije dostupna. Izaberite drugu."
+        },
+        "field": {
+          "invalid": "Vrijednost nije ispravna."
+        },
+        "attribute": {
+          "required": "Ovaj atribut je obavezan za aktivan proizvod.",
+          "number": "Unesite broj sa decimalnim zarezom, npr. 12,5.",
+          "min": "Najmanja vrijednost je {min}{unit}.",
+          "max": "Najveća vrijednost je {max}{unit}.",
+          "choose": "Izaberite jednu od ponuđenih vrijednosti.",
+          "textLength": "Najviše 200 znakova.",
+          "invalid": "Vrijednost ovog atributa nije ispravna."
+        }
+      }
+    }
   },
   "email": {
     "layout": {
