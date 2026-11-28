@@ -136,7 +136,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 
 ### D6 · Sat 28.11 — Images, CSV import
 - [x] **D6-B0** (B · 1h) Image upload route handler (5 MB, magic bytes, random file names) — moved from D5-B3; used by D6-A2.
-- [ ] **D6-B1** (B · 2.5h) *(013 +0.5h)* Image job **via S3**: reads the original from the bucket, writes the 3 WebP sizes 320 / 640 / 1280 (sharp) back; media route handler streams from S3 (login required, `Cache-Control: private, max-age=…, immutable`).
+- [x] **D6-B1** (B · 2.5h) *(013 +0.5h)* Image job **via S3**: reads the original from the bucket, writes the 3 WebP sizes 320 / 640 / 1280 (sharp) back; media route handler streams from S3 (login required, `Cache-Control: private, max-age=…, immutable`).
 - [ ] **D6-B2** (B · 4h) CSV import job: streaming parse, row validation, report, confirm → upsert by (supplier, SKU); decimal comma only in `;` files; **stuck-import recovery** in the supplier's own context (the import job runs as `horeca_app` with the supplier actor and sets `failed` on error; a running import older than 30 min is treated as failed when the supplier opens imports or starts a new one; Cancel action).
 - [ ] **D6-B3** (B · 1h) React Email base layout + password-reset e-mail wired to Better Auth (the reset pages are D5-A2; test end to end in Mailpit). *(moved from D2-B4)*
 - [ ] **D6-A1** (A · 1.5h) Supplier "My products" table. *(Admin category management → D14-A3; categories come from the seed until then.)*
