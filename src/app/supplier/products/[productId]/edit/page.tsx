@@ -21,6 +21,7 @@ import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { NotFound } from "@/server/domain/errors";
 import { getOrgProfile } from "@/server/domain/org-profile";
+import { listProductImages } from "@/server/domain/product-images";
 import { getProduct } from "@/server/domain/products";
 import { loadPage } from "@/server/http/load-page";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/app/supplier/products/form-data";
 import { CATEGORY_PARAM } from "@/app/supplier/products/hrefs";
 import { ProductForm } from "@/app/supplier/products/product-form";
+import { ProductImages } from "@/app/supplier/products/product-images";
 
 export default async function EditProductPage({
   params,
@@ -48,11 +50,12 @@ export default async function EditProductPage({
         product,
         profile: await getOrgProfile(tx, actor),
         form: await loadFormCategories(tx, actor, chosen ?? product.categoryId),
+        images: await listProductImages(tx, actor, product.id),
       };
     }),
   );
   if (!result.ok) return <ForbiddenPage area="supplier" />;
-  const { product, profile, form } = result.data;
+  const { product, profile, form, images } = result.data;
 
   const readOnly =
     product.status === "archived"
@@ -85,6 +88,13 @@ export default async function EditProductPage({
           form.category?.id ?? "",
           form.category?.definitions ?? [],
         )}
+      />
+      <ProductImages
+        productId={product.id}
+        productName={product.name}
+        // Only what the section draws: id, alt, status.
+        images={images.map(({ id, alt, status }) => ({ id, alt, status }))}
+        readOnly={readOnly}
       />
     </>
   );
