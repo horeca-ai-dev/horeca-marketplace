@@ -17,7 +17,11 @@ import * as schema from "@/server/db/schema";
 import { withTx, type Tx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
 import { Conflict, NotFound, Validation } from "@/server/domain/errors";
-import { addProductImage } from "@/server/domain/product-images";
+import {
+  addProductImage,
+  listMainImages,
+  listProductImages,
+} from "@/server/domain/product-images";
 import { handleProductImageUpload } from "@/server/http/product-image-upload";
 import { stopWebBoss } from "@/server/jobs/boss";
 import { StorageError, storage } from "@/server/storage";
@@ -224,6 +228,157 @@ afterAll(async () => {
   await ownerPool.end();
   await stopWebBoss();
   await closeDb();
+});
+
+/** An image row written directly (as the owner), in the status a test needs. */
+async function seedImage(
+  productId: string,
+  position: number,
+  status: "pending" | "ready" | "failed",
+  over: Partial<typeof productImages.$inferInsert> = {},
+): Promise<string> {
+  const id = newId();
+  await owner.insert(productImages).values({
+    id,
+    productId,
+    supplierOrgId: supplierA,
+    position,
+    originalKey: productOriginalKey(id),
+    contentType: "image/jpeg",
+    sizeBytes: 1234,
+    status,
+    ...(status === "ready" ? { width: 800, height: 600 } : {}),
+    ...over,
+  });
+  return id;
+}
+
+// ───────────────────────── listProductImages / listMainImages (D6-A2) ─────────────────────────
+
+describe("listProductImages", () => {
+  it("returns every image of an own product in position order, with its status — and no object key", async () => {
+    const product = await seedProduct();
+    const second = await seedImage(product.id, 1, "pending");
+    const first = await seedImage(product.id, 0, "ready", { alt: "Sprijeda" });
+    const third = await seedImage(product.id, 2, "failed");
+
+    const images = await as(memberA, (tx) =>
+      listProductImages(tx, memberA, product.id),
+    );
+    expect(images).toEqual([
+      {
+        id: first,
+        position: 0,
+        alt: "Sprijeda",
+        status: "ready",
+        width: 800,
+        height: 600,
+      },
+      {
+        id: second,
+        position: 1,
+        alt: null,
+        status: "pending",
+        width: null,
+        height: null,
+      },
+      {
+        id: third,
+        position: 2,
+        alt: null,
+        status: "failed",
+        width: null,
+        height: null,
+      },
+    ]);
+  });
+
+  it("a product without images gives an empty list", async () => {
+    const product = await seedProduct();
+    expect(
+      await as(ownerA, (tx) => listProductImages(tx, ownerA, product.id)),
+    ).toEqual([]);
+  });
+
+  it("another supplier's product (even an active one), a missing product and a buyer all answer NotFound", async () => {
+    const product = await seedProduct({ status: "active" });
+    await seedImage(product.id, 0, "ready");
+    const foreign = await failure(
+      as(ownerB, (tx) => listProductImages(tx, ownerB, product.id)),
+    );
+    const missing = await failure(
+      as(ownerA, (tx) => listProductImages(tx, ownerA, randomUUID())),
+    );
+    const asBuyer = await failure(
+      as(buyerActor, (tx) => listProductImages(tx, buyerActor, product.id)),
+    );
+    for (const error of [foreign, missing, asBuyer]) {
+      expect(error).toBeInstanceOf(NotFound);
+    }
+  });
+
+  it("a malformed product id is a validation error, not a database error", async () => {
+    expect(
+      await failure(
+        as(ownerA, (tx) => listProductImages(tx, ownerA, "not-a-uuid")),
+      ),
+    ).toBeInstanceOf(Validation);
+  });
+});
+
+describe("listMainImages", () => {
+  it("gives each product its first READY image by position; products without one are left out", async () => {
+    const withMain = await seedProduct();
+    const main = await seedImage(withMain.id, 0, "ready", { alt: "Glavna" });
+    await seedImage(withMain.id, 1, "ready");
+
+    // The main image failed: the next ready one is the thumbnail.
+    const fallback = await seedProduct();
+    await seedImage(fallback.id, 0, "failed");
+    await seedImage(fallback.id, 1, "pending");
+    const third = await seedImage(fallback.id, 2, "ready");
+
+    const onlyPending = await seedProduct();
+    await seedImage(onlyPending.id, 0, "pending");
+    const none = await seedProduct();
+
+    const result = await as(memberA, (tx) =>
+      listMainImages(tx, memberA, [
+        withMain.id,
+        fallback.id,
+        onlyPending.id,
+        none.id,
+      ]),
+    );
+    expect(
+      [...result].sort((a, b) => a.productId.localeCompare(b.productId)),
+    ).toEqual(
+      [
+        { productId: withMain.id, imageId: main, alt: "Glavna" },
+        { productId: fallback.id, imageId: third, alt: null },
+      ].sort((a, b) => a.productId.localeCompare(b.productId)),
+    );
+  });
+
+  it("never returns another supplier's images, even for an active product's id", async () => {
+    const product = await seedProduct({ status: "active" });
+    await seedImage(product.id, 0, "ready");
+    expect(
+      await as(ownerB, (tx) => listMainImages(tx, ownerB, [product.id])),
+    ).toEqual([]);
+  });
+
+  it("no ids: an empty list without a query; a buyer: NotFound; a bad id: validation error", async () => {
+    expect(await as(ownerA, (tx) => listMainImages(tx, ownerA, []))).toEqual(
+      [],
+    );
+    expect(
+      await failure(as(buyerActor, (tx) => listMainImages(tx, buyerActor, []))),
+    ).toBeInstanceOf(NotFound);
+    expect(
+      await failure(as(ownerA, (tx) => listMainImages(tx, ownerA, ["x"]))),
+    ).toBeInstanceOf(Validation);
+  });
 });
 
 // ───────────────────────── addProductImage ─────────────────────────
