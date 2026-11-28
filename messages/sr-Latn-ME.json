@@ -394,5 +394,63 @@
         "invalid": "IBAN nije ispravan: unesite crnogorski IBAN (ME i 20 cifara) sa ispravnim kontrolnim brojem."
       }
     }
+  },
+  "products": {
+    "description": "Vaši proizvodi u katalogu. Kupci vide samo aktivne proizvode.",
+    "add": "Dodajte proizvod",
+    "caption": "Proizvodi",
+    "sku": "Šifra: {sku}",
+    "columns": {
+      "name": "Naziv i šifra",
+      "category": "Kategorija",
+      "price": "Cijena bez PDV-a",
+      "status": "Status",
+      "updated": "Izmijenjeno"
+    },
+    "filters": {
+      "search": "Naziv ili šifra (SKU)",
+      "submit": "Pretražite",
+      "status": "Status",
+      "allStatuses": "Svi statusi",
+      "category": "Kategorija",
+      "allCategories": "Sve kategorije",
+      "reset": "Poništite filtere"
+    },
+    "empty": {
+      "none": "Još nemate proizvoda. Dodajte ih jedan po jedan ili ih uvezite iz CSV fajla na stranici „Uvoz CSV-a“.",
+      "noneAction": "Dodajte prvi proizvod",
+      "noResults": "Nijedan proizvod ne odgovara izabranim filterima.",
+      "suspended": "Još nemate proizvoda."
+    },
+    "suspended": "Vaša firma je trenutno suspendovana. Proizvode možete pregledati, ali ih ne možete dodavati ni mijenjati. Za više informacija obratite se administratoru platforme.",
+    "events": {
+      "activate": "Aktivirajte",
+      "deactivate": "Deaktivirajte",
+      "archive": "Arhivirajte",
+      "restore": "Vratite iz arhive"
+    },
+    "done": {
+      "activate": "„{name}“ je aktivan — kupci ga sada vide.",
+      "deactivate": "„{name}“ je vraćen u nacrt — kupci ga više ne vide.",
+      "archive": "„{name}“ je arhiviran.",
+      "restore": "„{name}“ je vraćen iz arhive kao nacrt."
+    },
+    "saving": "Čuvamo…",
+    "archiveDialog": {
+      "title": "Arhivirajte „{name}“?",
+      "description": "Kupci ga više neće vidjeti. Arhivirani proizvod ne možete mijenjati, ali ga kasnije možete vratiti iz arhive kao nacrt.",
+      "confirm": "Arhivirajte",
+      "archiving": "Arhiviramo…",
+      "cancel": "Odustanite"
+    },
+    "errors": {
+      "incomplete": "Proizvod nije moguće aktivirati: popunite sve obavezne atribute u izmjeni proizvoda.",
+      "category": "Proizvod nije moguće aktivirati: njegova kategorija više nije dostupna. Izaberite drugu u izmjeni proizvoda.",
+      "notFound": "Ovaj proizvod više ne postoji. Osvježite stranicu.",
+      "forbidden": "Nemate dozvolu za ovu radnju.",
+      "generic": "Promjena nije uspjela. Pokušajte ponovo."
+    },
+    "newTitle": "Novi proizvod",
+    "editTitle": "Izmjena proizvoda"
   }
 }
