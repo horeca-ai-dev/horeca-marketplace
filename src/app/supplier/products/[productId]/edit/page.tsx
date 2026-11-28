@@ -27,10 +27,8 @@ import {
   loadFormCategories,
   readCategoryParam,
 } from "@/app/supplier/products/form-data";
-import {
-  CATEGORY_PARAM,
-  ProductForm,
-} from "@/app/supplier/products/product-form";
+import { CATEGORY_PARAM } from "@/app/supplier/products/hrefs";
+import { ProductForm } from "@/app/supplier/products/product-form";
 
 export default async function EditProductPage({
   params,
