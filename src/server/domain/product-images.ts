@@ -12,8 +12,13 @@
  *
  * If this throws, the handler deletes the object it stored; nothing here touches the bucket.
  * Not here: deleting and reordering images (their own tasks), the resize itself (D6-B1).
+ *
+ * Reads for the supplier's own screens (D6-A2; under `product.list` — supplier members, own products only):
+ * `listProductImages` (the edit page: every image with its status) and `listMainImages` (the product table:
+ * one thumbnail per row). Both return what the screens draw — never the object key.
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import {
   addProductImageSchema,
   MAX_PRODUCT_IMAGES,
@@ -133,6 +138,84 @@ export async function getReadyProductImage(
   const [image] = rows;
   if (!image || image.status !== "ready") throw new NotFound();
   return { id: image.id };
+}
+
+/** One image as the supplier's screens draw it. `width` / `height` are the original's, set once it is `ready`. */
+export type ProductImageView = Pick<
+  ProductImageRecord,
+  "id" | "position" | "alt" | "status" | "width" | "height"
+>;
+
+/**
+ * Every image of an OWN product, main image first, whatever its status (the edit page shows "processing" and
+ * "failed" too). Another supplier's product or a missing one is NotFound — never reveal that it exists.
+ */
+export async function listProductImages(
+  tx: Tx,
+  actor: Actor,
+  rawProductId: string,
+): Promise<ProductImageView[]> {
+  assertCan(actor, "product.list");
+  const productId = parseInput(z.uuid(), rawProductId);
+  const [product] = await tx
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(eq(products.id, productId), eq(products.supplierOrgId, actor.orgId)),
+    );
+  if (!product) throw new NotFound();
+
+  return tx
+    .select({
+      id: productImages.id,
+      position: productImages.position,
+      alt: productImages.alt,
+      status: productImages.status,
+      width: productImages.width,
+      height: productImages.height,
+    })
+    .from(productImages)
+    .where(
+      and(
+        eq(productImages.productId, productId),
+        eq(productImages.supplierOrgId, actor.orgId),
+      ),
+    )
+    .orderBy(asc(productImages.position));
+}
+
+/** As many ids as one page of the product list can hold (`listProductsSchema.pageSize`). */
+const mainImagesInput = z.array(z.uuid()).max(100);
+
+/**
+ * The thumbnail of each of the given OWN products: its first image (lowest position) that is `ready` — a
+ * pending or failed one has no sizes in the bucket to show. Products without such an image, and ids that are
+ * not the actor's products, are simply missing from the result.
+ */
+export async function listMainImages(
+  tx: Tx,
+  actor: Actor,
+  rawProductIds: readonly string[],
+): Promise<{ productId: string; imageId: string; alt: string | null }[]> {
+  assertCan(actor, "product.list");
+  const productIds = parseInput(mainImagesInput, [...rawProductIds]);
+  if (productIds.length === 0) return [];
+  // DISTINCT ON keeps the first row of each product in the ORDER BY: the lowest position.
+  return tx
+    .selectDistinctOn([productImages.productId], {
+      productId: productImages.productId,
+      imageId: productImages.id,
+      alt: productImages.alt,
+    })
+    .from(productImages)
+    .where(
+      and(
+        eq(productImages.supplierOrgId, actor.orgId),
+        inArray(productImages.productId, productIds),
+        eq(productImages.status, "ready"),
+      ),
+    )
+    .orderBy(asc(productImages.productId), asc(productImages.position));
 }
 
 /** Postgres unique_violation (23505) on the given constraint; Drizzle wraps the driver error in `cause`. */
