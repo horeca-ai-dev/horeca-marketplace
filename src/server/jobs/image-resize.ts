@@ -89,12 +89,25 @@ export async function processImageResize(
         contentType: "image/webp",
       });
     }
-    await withSystemTx((tx) =>
+    const marked = await withSystemTx((tx) =>
       tx
         .update(productImages)
         .set({ status: "ready", width, height })
-        .where(eq(productImages.id, image.id)),
+        .where(eq(productImages.id, image.id))
+        .returning({ id: productImages.id }),
     );
+    if (marked.length === 0) {
+      // The supplier deleted the image while this job was working (D6-B4). The purge job may have run BEFORE the sizes
+      // were written, so whoever finishes last cleans up: these three objects would be orphans.
+      for (const { targetWidth } of sizes) {
+        await storage.delete(productImageKey(image.id, targetWidth));
+      }
+      log.info(
+        { imageId: image.id },
+        "image was deleted meanwhile; sizes removed",
+      );
+      return;
+    }
     log.info({ imageId: image.id, width, height }, "image sizes written");
   } catch (error) {
     if (error instanceof UnusableImage) {

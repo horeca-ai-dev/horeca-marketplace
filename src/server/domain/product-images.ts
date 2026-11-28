@@ -1,5 +1,5 @@
 /**
- * Product image service (D6-B0; matrix: productImage.upload).
+ * Product image service (D6-B0 upload; D6-B4 delete and reorder; matrix: productImage.upload / .delete / .reorder).
  *
  * Records one uploaded image of an own product. The bytes are ALREADY in the bucket when this runs: the upload
  * handler stores the original first (an external call, never inside a transaction — rule 11) and only then opens
@@ -11,18 +11,30 @@
  *     exist together or not at all
  *
  * If this throws, the handler deletes the object it stored; nothing here touches the bucket.
- * Not here: deleting and reordering images (their own tasks), the resize itself (D6-B1).
+ * Not here: the resize itself (D6-B1), Server Actions and screens.
+ *
+ * Deleting and reordering (D6-B4) follow the same rules as uploading — an own image / product (another supplier's is
+ * NotFound), a product that is not archived, a supplier that is not suspended — and:
+ *   - `deleteProductImage` deletes the row and enqueues `image.purge` in the SAME transaction; the worker removes the
+ *     objects from the bucket (never here, rule 11). The positions of the other images are left alone: the main image
+ *     is simply the one with the lowest position.
+ *   - `reorderProductImages` takes the new order of ALL the images of a product and gives them positions 0, 1, 2 …;
+ *     migration 0008 made the uniqueness of (product, position) DEFERRABLE so that this works even with eight images.
  *
  * Reads for the supplier's own screens (D6-A2; under `product.list` — supplier members, own products only):
  * `listProductImages` (the edit page: every image with its status) and `listMainImages` (the product table:
  * one thumbnail per row). Both return what the screens draw — never the object key.
  */
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   addProductImageSchema,
+  deleteProductImageSchema,
   MAX_PRODUCT_IMAGES,
+  reorderProductImagesSchema,
   type AddProductImageInput,
+  type DeleteProductImageInput,
+  type ReorderProductImagesInput,
 } from "@/lib/schemas/product-image";
 import { warnIfEmptyRead } from "@/server/db/rls-debug";
 import { productImages, products } from "@/server/db/schema";
@@ -216,6 +228,133 @@ export async function listMainImages(
       ),
     )
     .orderBy(asc(productImages.productId), asc(productImages.position));
+}
+
+/**
+ * Deletes one image of an own product: the row now, its objects in the bucket by the `image.purge` job (enqueued in
+ * this transaction). Any status may be deleted — a failed or still pending image too. An image that is still being
+ * resized is safe: the resize job notices that its row is gone and removes what it wrote.
+ */
+export async function deleteProductImage(
+  tx: Tx,
+  actor: Actor,
+  rawInput: DeleteProductImageInput,
+): Promise<{ id: string; productId: string }> {
+  assertCan(actor, "productImage.delete");
+  const input = parseInput(deleteProductImageSchema, rawInput);
+
+  const [image] = await tx
+    .select({
+      id: productImages.id,
+      productId: productImages.productId,
+      productStatus: products.status,
+    })
+    .from(productImages)
+    .innerJoin(products, eq(products.id, productImages.productId))
+    .where(
+      and(
+        eq(productImages.id, input.imageId),
+        eq(productImages.supplierOrgId, actor.orgId),
+      ),
+    );
+  if (!image) throw new NotFound();
+  if (image.productStatus === "archived") {
+    throw new Conflict("The images of an archived product cannot be changed.");
+  }
+  await assertSupplierNotSuspended(tx, actor);
+
+  await tx
+    .delete(productImages)
+    .where(
+      and(
+        eq(productImages.id, image.id),
+        eq(productImages.supplierOrgId, actor.orgId),
+      ),
+    );
+  await enqueue(tx, "image.purge", { imageId: image.id });
+  return { id: image.id, productId: image.productId };
+}
+
+/**
+ * Gives the images of a product the order of `imageIds` (first = main image): positions 0, 1, 2 … with no gaps. The
+ * list must be EXACTLY the product's images — if one was added, deleted or is foreign, the answer is a 409
+ * (`IMAGES_CHANGED`) and the screen reloads. The positions are rewritten with the uniqueness check deferred to the end
+ * of the transaction (migration 0008), which is what lets eight images swap places.
+ */
+export async function reorderProductImages(
+  tx: Tx,
+  actor: Actor,
+  rawInput: ReorderProductImagesInput,
+): Promise<{ id: string; position: number }[]> {
+  assertCan(actor, "productImage.reorder");
+  const input = parseInput(reorderProductImagesSchema, rawInput);
+
+  const [product] = await tx
+    .select({ status: products.status })
+    .from(products)
+    .where(
+      and(
+        eq(products.id, input.productId),
+        eq(products.supplierOrgId, actor.orgId),
+      ),
+    );
+  if (!product) throw new NotFound();
+  if (product.status === "archived") {
+    throw new Conflict("The images of an archived product cannot be changed.");
+  }
+  await assertSupplierNotSuspended(tx, actor);
+
+  // Locked, so that two reorders (or a reorder and a delete) of the same product take turns.
+  const current = await tx
+    .select({ id: productImages.id, position: productImages.position })
+    .from(productImages)
+    .where(
+      and(
+        eq(productImages.productId, input.productId),
+        eq(productImages.supplierOrgId, actor.orgId),
+      ),
+    )
+    .orderBy(asc(productImages.position))
+    .for("update");
+  const positionOf = new Map(current.map((row) => [row.id, row.position]));
+  if (
+    current.length !== input.imageIds.length ||
+    !input.imageIds.every((id) => positionOf.has(id))
+  ) {
+    throw new Conflict(
+      "The images of this product have changed. Reload the page and try again.",
+      { reason: "IMAGES_CHANGED" },
+    );
+  }
+
+  try {
+    await tx.execute(sql`SET CONSTRAINTS ${sql.raw(POSITION_UNIQUE)} DEFERRED`);
+    for (const [position, id] of input.imageIds.entries()) {
+      if (positionOf.get(id) === position) continue;
+      await tx
+        .update(productImages)
+        .set({ position })
+        .where(
+          and(
+            eq(productImages.id, id),
+            eq(productImages.supplierOrgId, actor.orgId),
+          ),
+        );
+    }
+    // Check NOW, not at commit: a clash (an upload took a position meanwhile) belongs to this call.
+    await tx.execute(
+      sql`SET CONSTRAINTS ${sql.raw(POSITION_UNIQUE)} IMMEDIATE`,
+    );
+  } catch (error) {
+    if (isUniqueViolation(error, POSITION_UNIQUE)) {
+      throw new Conflict(
+        "The images of this product have changed. Reload the page and try again.",
+        { reason: "IMAGES_CHANGED" },
+      );
+    }
+    throw error;
+  }
+  return input.imageIds.map((id, position) => ({ id, position }));
 }
 
 /** Postgres unique_violation (23505) on the given constraint; Drizzle wraps the driver error in `cause`. */
