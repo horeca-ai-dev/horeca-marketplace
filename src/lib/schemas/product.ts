@@ -103,10 +103,26 @@ export const setProductStatusSchema = z.strictObject({
   event: z.enum(PRODUCT_EVENTS),
 });
 
+/** Columns the supplier's product list may be sorted by (an allow-list: the URL cannot name any column). */
+export const PRODUCT_SORT_KEYS = [
+  "name",
+  "sku",
+  "basePriceCents",
+  "status",
+  "updatedAt",
+] as const;
+export type ProductSortKey = (typeof PRODUCT_SORT_KEYS)[number];
+
 export const listProductsSchema = z.strictObject({
   status: z.enum(PRODUCT_STATUSES).optional(),
+  /** Products live on leaf categories only, so this is an exact match on a leaf. */
+  categoryId: z.uuid().optional(),
   /** Matches the SKU or the name (case-insensitive, anywhere in the text). */
   q: z.string().trim().max(100).optional(),
+  /** Without `sort`: the most recently changed first. Ties are always broken by id, so paging is stable. */
+  sort: z.enum(PRODUCT_SORT_KEYS).optional(),
+  /** Only used with `sort`; ascending when left out. */
+  dir: z.enum(["asc", "desc"]).optional(),
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(100).default(25),
 });

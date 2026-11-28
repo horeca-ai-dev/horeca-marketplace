@@ -170,4 +170,31 @@ describe("setProductStatusSchema / listProductsSchema", () => {
       false,
     );
   });
+
+  it("list: sort only by allow-listed columns, direction asc | desc, category by id", () => {
+    for (const sort of [
+      "name",
+      "sku",
+      "basePriceCents",
+      "status",
+      "updatedAt",
+    ]) {
+      expect(listProductsSchema.safeParse({ sort, dir: "desc" }).success).toBe(
+        true,
+      );
+    }
+    for (const bad of [
+      { sort: "supplierOrgId" },
+      { sort: "name; drop table products" },
+      { sort: "name", dir: "up" },
+      { categoryId: "not-a-uuid" },
+    ]) {
+      expect(listProductsSchema.safeParse(bad).success).toBe(false);
+    }
+    expect(
+      listProductsSchema.parse({
+        categoryId: "33333333-3333-4333-8333-333333333333",
+      }).categoryId,
+    ).toBe("33333333-3333-4333-8333-333333333333");
+  });
 });

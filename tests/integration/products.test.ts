@@ -541,11 +541,11 @@ describe("setProductStatus", () => {
     }
   });
 
-  it("an illegal change is a Conflict (archived → activate); the status is unchanged", async () => {
+  it("an illegal change is a Conflict PRODUCT_STATUS_INVALID (archived → activate); the status is unchanged", async () => {
     const p = await seedProduct({ status: "archived" });
-    expect(await failure(set(ownerA, p.id, "activate"))).toBeInstanceOf(
-      Conflict,
-    );
+    const error = await failure(set(ownerA, p.id, "activate"));
+    expect(error).toBeInstanceOf(Conflict);
+    expect((error as Conflict).reason).toBe("PRODUCT_STATUS_INVALID");
     expect((await dbProduct(p.id))?.status).toBe("archived");
   });
 
@@ -557,9 +557,10 @@ describe("setProductStatus", () => {
     expect((await dbProduct(p.id))?.status).toBe("active");
 
     const own = await seedProduct({ supplierOrgId: supplierS });
-    expect(await failure(set(suspended, own.id, "archive"))).toBeInstanceOf(
-      Conflict,
-    );
+    const error = await failure(set(suspended, own.id, "archive"));
+    expect(error).toBeInstanceOf(Conflict);
+    expect((error as Conflict).reason).toBe("SUPPLIER_SUSPENDED");
+    expect((await dbProduct(own.id))?.status).toBe("draft");
   });
 
   it("an unknown event is a validation error", async () => {
@@ -653,18 +654,27 @@ describe("listProducts (the supplier dashboard)", () => {
       name: string,
       status: "draft" | "active" | "archived",
       ageMs: number,
+      basePriceCents: number,
+      categoryId = leafId,
     ) =>
-      seedProduct({ supplierOrgId: supplierL, sku, name, status }).then((p) =>
+      seedProduct({
+        supplierOrgId: supplierL,
+        sku,
+        name,
+        status,
+        basePriceCents,
+        categoryId,
+      }).then((p) =>
         owner
           .update(products)
           .set({ updatedAt: new Date(Date.now() - ageMs) })
           .where(eq(products.id, p.id)),
       );
-    await mk("L-1", "Pećnica 8 l", "active", 1000);
-    await mk("L-2", "Frižider 150 l", "draft", 2000);
-    await mk("L-3", "Popust 50% na tanjire", "active", 3000);
-    await mk("L-4", "Popust 500 komada", "archived", 4000);
-    await mk("L-5", "Čaša", "draft", 5000);
+    await mk("L-1", "Pećnica 8 l", "active", 1000, 3000);
+    await mk("L-2", "Frižider 150 l", "draft", 2000, 1000);
+    await mk("L-3", "Popust 50% na tanjire", "active", 3000, 2000);
+    await mk("L-4", "Popust 500 komada", "archived", 4000, 1000); // same price as L-2
+    await mk("L-5", "Čaša", "draft", 5000, 5000, otherLeafId);
   });
 
   afterAll(async () => {
@@ -726,6 +736,70 @@ describe("listProducts (the supplier dashboard)", () => {
     expect(second.items.map((p) => p.sku)).toEqual(["L-3", "L-4"]);
     expect(last.items.map((p) => p.sku)).toEqual(["L-5"]);
     expect([first.total, second.total, last.total]).toEqual([5, 5, 5]);
+  });
+
+  it("filters by category (and combines it with the other filters)", async () => {
+    expect(
+      (await list({ categoryId: otherLeafId })).items.map((p) => p.sku),
+    ).toEqual(["L-5"]);
+    expect((await list({ categoryId: leafId })).total).toBe(4);
+    expect(
+      (await list({ categoryId: leafId, status: "draft" })).items.map(
+        (p) => p.sku,
+      ),
+    ).toEqual(["L-2"]);
+  });
+
+  it("sorts by an allow-listed column; without a direction ascending", async () => {
+    const skus = async (input: Parameters<typeof listProducts>[2]) =>
+      (await list(input)).items.map((p) => p.sku);
+    expect(await skus({ sort: "sku" })).toEqual([
+      "L-1",
+      "L-2",
+      "L-3",
+      "L-4",
+      "L-5",
+    ]);
+    expect(await skus({ sort: "sku", dir: "desc" })).toEqual([
+      "L-5",
+      "L-4",
+      "L-3",
+      "L-2",
+      "L-1",
+    ]);
+    expect(await skus({ sort: "updatedAt", dir: "asc" })).toEqual([
+      "L-5",
+      "L-4",
+      "L-3",
+      "L-2",
+      "L-1",
+    ]);
+    const byStatus = (await list({ sort: "status" })).items.map(
+      (p) => p.status,
+    );
+    expect(byStatus).toEqual([
+      "draft",
+      "draft",
+      "active",
+      "active",
+      "archived",
+    ]);
+  });
+
+  it("breaks ties by id, so paging through equal values shows every row exactly once", async () => {
+    const byPrice = await list({ sort: "basePriceCents", dir: "desc" });
+    expect(byPrice.items.map((p) => p.basePriceCents)).toEqual([
+      5000, 3000, 2000, 1000, 1000,
+    ]);
+    const [a, b] = byPrice.items.slice(3);
+    expect(a!.id < b!.id).toBe(true);
+
+    const seen: string[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const one = await list({ sort: "basePriceCents", pageSize: 1, page });
+      seen.push(one.items[0]!.sku);
+    }
+    expect(new Set(seen).size).toBe(5);
   });
 
   it("is for suppliers only: a buyer and the platform get NotFound", async () => {
