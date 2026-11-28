@@ -21,7 +21,11 @@
  * - One visible text action per row (`rowAction`) and the rest in a "⋯" menu (`rowMenu`, a list of
  *   DropdownMenuItems) whose accessible name includes the row (`rowLabel`).
  * - `loading`: skeleton rows of the same height. No rows: the designed `empty` state instead.
- * - Below `md`: stacked rows — title, then the `meta` columns, then the row action.
+ * - Responsive by the table's OWN width (CSS container queries on the frame), not the viewport's: a
+ *   table next to the supplier sidebar is narrower than the screen. As the frame narrows:
+ *     1. `meta.priority: "low"` columns go (below 1024 px), then `"medium"` ones (below 896 px);
+ *     2. below 768 px: stacked rows — title, then the `meta.mobile` columns, then the row action;
+ *     3. only if the remaining columns still do not fit, the wrapper scrolls sideways (last resort).
  */
 import { useTable, type RowData } from "@tanstack/react-table";
 import {
@@ -98,6 +102,29 @@ export type DataTableProps<TData extends RowData> = {
 };
 
 const SKELETON_ROWS = 5;
+
+/**
+ * The responsive steps, as container-query classes on the frame's width (`@container` on the frame).
+ * Written out in full: Tailwind only generates classes it can read as whole strings.
+ *
+ *   ≥ 1024 px  every column          896–1023 px  without `low`
+ *   768–895 px without `low`, `medium`           < 768 px     stacked rows
+ */
+const RESPONSIVE = {
+  /** The table itself: from 768 px of frame width. */
+  table: "hidden @min-[48rem]:block",
+  /** The stacked rows: below that. */
+  stacked: "@min-[48rem]:hidden",
+  /** A cell of a column with this priority. */
+  cell: {
+    high: undefined,
+    medium: "hidden @min-[56rem]:table-cell",
+    low: "hidden @min-[64rem]:table-cell",
+  },
+} as const;
+
+const priorityClass = (meta: DataTableColumnMeta) =>
+  RESPONSIVE.cell[meta.priority ?? "high"];
 
 function metaOf(column: { columnDef: { meta?: DataTableColumnMeta } }) {
   return column.columnDef.meta ?? {};
@@ -220,13 +247,15 @@ export function DataTable<TData extends RowData>({
     <div
       data-slot="data-table"
       aria-busy={loading || undefined}
-      className={TABLE_FRAME}
+      // The container whose width the RESPONSIVE classes below ask about.
+      className={cn(TABLE_FRAME, "@container")}
     >
       {loading ? <span className="sr-only">{tCommon("loading")}</span> : null}
 
-      {/* ≥ md: the table. The wrapper scrolls (both ways), so the sticky header stays in view. */}
+      {/* A frame of 768 px or more: the table. The wrapper scrolls down, so the sticky header stays in
+          view — and sideways only if the columns left after RESPONSIVE still do not fit. */}
       <Table
-        wrapperClassName="hidden max-h-[calc(100dvh-12rem)] md:block"
+        wrapperClassName={cn("max-h-[calc(100dvh-12rem)]", RESPONSIVE.table)}
         className="min-w-full"
       >
         <caption className="sr-only">{caption}</caption>
@@ -248,7 +277,10 @@ export function DataTable<TData extends RowData>({
                           : "none"
                         : undefined
                     }
-                    className={cn(meta.align === "end" && "text-right")}
+                    className={cn(
+                      meta.align === "end" && "text-right",
+                      priorityClass(meta),
+                    )}
                   >
                     {header.isPlaceholder ? null : meta.sortKey ? (
                       <Link
@@ -295,7 +327,7 @@ export function DataTable<TData extends RowData>({
             ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
                 <TableRow key={i} className={ROW_HEIGHT[density]}>
                   {leafColumns.map((c) => (
-                    <TableCell key={c.id}>
+                    <TableCell key={c.id} className={priorityClass(metaOf(c))}>
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
                   ))}
@@ -322,6 +354,7 @@ export function DataTable<TData extends RowData>({
                         // Right-aligned columns are amounts, quantities, dates: tabular figures (DESIGN.md).
                         className={cn(
                           meta.align === "end" && "text-right tabular-nums",
+                          priorityClass(meta),
                         )}
                       >
                         {cell.column.id === titleColumnId
@@ -340,8 +373,8 @@ export function DataTable<TData extends RowData>({
         </TableBody>
       </Table>
 
-      {/* < md: stacked rows. Same data, one list item per row. */}
-      <ul aria-label={caption} className="md:hidden">
+      {/* A narrower frame: stacked rows. Same data, one list item per row. */}
+      <ul aria-label={caption} className={RESPONSIVE.stacked}>
         {loading
           ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
               <li
