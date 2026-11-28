@@ -1,0 +1,115 @@
+/**
+ * Product image service (D6-B0; matrix: productImage.upload).
+ *
+ * Records one uploaded image of an own product. The bytes are ALREADY in the bucket when this runs: the upload
+ * handler stores the original first (an external call, never inside a transaction — rule 11) and only then opens
+ * the transaction that calls this. Here, inside that one transaction:
+ *   - the product is the actor's own (another supplier's product → NotFound, RLS agrees)
+ *   - the product is not archived, and the supplier is not suspended (409)
+ *   - there is a free position (0..7, so at most 8 images — also guaranteed by the table's CHECK and unique index)
+ *   - the `product_images` row is inserted as `pending` and the `image.resize` job is enqueued (rule 11): they
+ *     exist together or not at all
+ *
+ * If this throws, the handler deletes the object it stored; nothing here touches the bucket.
+ * Not here: deleting and reordering images (their own tasks), the resize itself (D6-B1).
+ */
+import { and, eq } from "drizzle-orm";
+import {
+  addProductImageSchema,
+  MAX_PRODUCT_IMAGES,
+  type AddProductImageInput,
+} from "@/lib/schemas/product-image";
+import { productImages, products } from "@/server/db/schema";
+import type { Tx } from "@/server/db/tx";
+import { enqueue } from "@/server/jobs/enqueue";
+import { productOriginalKey } from "@/server/storage/keys";
+import type { Actor } from "./actor";
+import { Conflict, NotFound } from "./errors";
+import { assertCan } from "./policy";
+import { assertSupplierNotSuspended } from "./products";
+import { parseInput } from "./validation";
+
+export type ProductImageRecord = typeof productImages.$inferSelect;
+
+const POSITION_UNIQUE = "product_images_product_position_uq";
+
+export async function addProductImage(
+  tx: Tx,
+  actor: Actor,
+  rawInput: AddProductImageInput,
+): Promise<ProductImageRecord> {
+  assertCan(actor, "productImage.upload");
+  const input = parseInput(addProductImageSchema, rawInput);
+
+  const [product] = await tx
+    .select({ status: products.status })
+    .from(products)
+    .where(
+      and(
+        eq(products.id, input.productId),
+        eq(products.supplierOrgId, actor.orgId),
+      ),
+    );
+  if (!product) throw new NotFound();
+  if (product.status === "archived") {
+    throw new Conflict("An archived product cannot get new images.");
+  }
+  await assertSupplierNotSuspended(tx, actor);
+
+  const taken = await tx
+    .select({ position: productImages.position })
+    .from(productImages)
+    .where(
+      and(
+        eq(productImages.productId, input.productId),
+        eq(productImages.supplierOrgId, actor.orgId),
+      ),
+    );
+  const used = new Set(taken.map((row) => row.position));
+  let position = 0;
+  while (used.has(position)) position += 1;
+  if (position >= MAX_PRODUCT_IMAGES) {
+    throw new Conflict(
+      `A product can have at most ${MAX_PRODUCT_IMAGES} images.`,
+    );
+  }
+
+  let created: ProductImageRecord;
+  try {
+    // Every column named explicitly — never spread input into an insert (rule 13).
+    const [row] = await tx
+      .insert(productImages)
+      .values({
+        id: input.imageId,
+        productId: input.productId,
+        supplierOrgId: actor.orgId,
+        position,
+        alt: input.alt ?? null,
+        originalKey: productOriginalKey(input.imageId),
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+        status: "pending",
+      })
+      .returning();
+    created = row!;
+  } catch (error) {
+    // Two uploads took the same free position at the same moment: the unique index lets one of them through.
+    if (isUniqueViolation(error, POSITION_UNIQUE)) {
+      throw new Conflict(
+        "Another image was added at the same time. Please try again.",
+      );
+    }
+    throw error;
+  }
+
+  await enqueue(tx, "image.resize", { imageId: created.id });
+  return created;
+}
+
+/** Postgres unique_violation (23505) on the given constraint; Drizzle wraps the driver error in `cause`. */
+function isUniqueViolation(error: unknown, constraint: string): boolean {
+  const cause = (
+    error as { cause?: { code?: string; constraint?: string } } | null
+  )?.cause;
+  return cause?.code === "23505" && cause.constraint === constraint;
+}

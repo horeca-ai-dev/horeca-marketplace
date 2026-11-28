@@ -501,6 +501,7 @@ Full ADRs: [`docs/decisions/`](docs/decisions/).
 - Buyer-specific prices (S1) are not filterable or sortable in search (the index holds the base price).
 - Buyers cannot be suspended; only suppliers.
 - E-mails go only to the Mailpit inbox (no real delivery).
+- Product image upload (`POST /api/products/{id}/images`) stores the original **before** the database row (no storage call inside a transaction). A crash between the two leaves an orphaned object in the bucket; nothing sweeps those yet. The 60-uploads-per-hour limit of the permission matrix is not implemented (no Redis).
 - The generated seed products have no photos yet (dummy images per category: D10-A4).
 - The pro-forma covers only the platform part; direct sub-orders are invoiced by the supplier outside the platform. After a cancellation the stored PDF keeps the original total; the order page shows the amount due.
 - The public proxy (friend's server) terminates HTTPS and could see traffic; fine for a demo with fake data, not for real customers. If that server is down, the site is down.

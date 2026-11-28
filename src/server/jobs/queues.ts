@@ -23,6 +23,11 @@ export const queues = {
     ]),
     id: z.string().min(1).max(64),
   }),
+  /**
+   * The three WebP sizes of one uploaded product image (D6-B1). Enqueued with the `product_images` row (D6-B0);
+   * the processor re-reads the row, so the payload is only the id.
+   */
+  "image.resize": z.object({ imageId: z.uuid() }),
 } as const;
 
 export type QueueName = keyof typeof queues;
