@@ -67,6 +67,8 @@ export const CONFLICT_REASONS = [
   "CSV_IMPORT_IN_PROGRESS",
   /** The CSV import is in a state that does not allow this (cancel a running import, confirm one not validated). */
   "CSV_IMPORT_STATE_INVALID",
+  /** The images of the product changed while the supplier was reordering them (an upload, a delete): reload. */
+  "IMAGES_CHANGED",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

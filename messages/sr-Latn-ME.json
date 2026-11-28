@@ -271,7 +271,8 @@
         "SUPPLIER_SUSPENDED": "Vaša firma je suspendovana, pa katalog trenutno nije moguće mijenjati.",
         "PRODUCT_STATUS_INVALID": "Proizvod je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
         "CSV_IMPORT_IN_PROGRESS": "Već imate uvoz u toku. Sačekajte da završi ili ga otkažite.",
-        "CSV_IMPORT_STATE_INVALID": "Uvoz je u međuvremenu promijenio stanje. Osvježite stranicu i pokušajte ponovo."
+        "CSV_IMPORT_STATE_INVALID": "Uvoz je u međuvremenu promijenio stanje. Osvježite stranicu i pokušajte ponovo.",
+        "IMAGES_CHANGED": "Slike ovog proizvoda su se u međuvremenu promijenile. Osvježite stranicu i pokušajte ponovo."
       }
     },
     "validation": {

@@ -315,6 +315,9 @@ export const productImages = pgTable(
       .defaultNow(),
   },
   (t) => [
+    // In the database this is a DEFERRABLE INITIALLY IMMEDIATE unique CONSTRAINT of the same name (migration 0008:
+    // the reorder service needs to check it at the end of its transaction). Drizzle cannot declare that, and
+    // changing this line would make `drizzle-kit generate` try to undo the migration — leave it.
     uniqueIndex("product_images_product_position_uq").on(
       t.productId,
       t.position,

@@ -39,3 +39,27 @@ export const addProductImageSchema = z.strictObject({
 });
 
 export type AddProductImageInput = z.input<typeof addProductImageSchema>;
+
+/** Delete one image of the actor's own product. */
+export const deleteProductImageSchema = z.strictObject({
+  imageId: z.uuid(),
+});
+export type DeleteProductImageInput = z.input<typeof deleteProductImageSchema>;
+
+/**
+ * The new order of ALL images of a product, main image first. The service checks that the list is exactly the
+ * product's images (nothing missing, nothing foreign); here only its shape: 1–8 ids, none twice.
+ */
+export const reorderProductImagesSchema = z.strictObject({
+  productId: z.uuid(),
+  imageIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(MAX_PRODUCT_IMAGES)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      error: "An image can appear in the list only once.",
+    }),
+});
+export type ReorderProductImagesInput = z.input<
+  typeof reorderProductImagesSchema
+>;

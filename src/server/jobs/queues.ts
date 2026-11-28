@@ -29,6 +29,11 @@ export const queues = {
    */
   "image.resize": z.object({ imageId: z.uuid() }),
   /**
+   * Removes the stored objects (original and sizes) of an image whose row was deleted (D6-B4). Enqueued in the same
+   * transaction as the delete; the processor refuses to touch an image whose row still exists.
+   */
+  "image.purge": z.object({ imageId: z.uuid() }),
+  /**
    * One phase of a supplier's CSV import (D6-B2): `validate` reads the file and writes the report, `import` (D6-B2b)
    * upserts the valid rows. It acts FOR the supplier: the processor reads the import row by id and builds the actor
    * from it (user + organization), re-checked against `member` — the payload carries no actor.
