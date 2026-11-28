@@ -13,6 +13,17 @@ import { cn } from "@/lib/utils";
 
 export type Density = "comfortable" | "compact";
 
+/**
+ * The frame around every table (DataTable, its empty state, this skeleton): 1 px border, 6 px radius,
+ * no shadow (DESIGN.md → Spacing, shape). `overflow-hidden` clips the header's tint to the corners.
+ */
+export const TABLE_FRAME =
+  "overflow-hidden rounded-md border border-border bg-background";
+
+/** The footer bar inside the frame: "1–25 od 61" and the page buttons. */
+export const TABLE_FOOTER =
+  "flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-surface px-4 py-2 text-sm";
+
 /** Row heights from globals.css: 56 px (buyer) / 40 px (supplier, admin). */
 export const ROW_HEIGHT: Record<Density, string> = {
   comfortable: "h-(--row-h-comfortable)",
@@ -23,10 +34,13 @@ export function PageSkeleton({
   density = "comfortable",
   rows = 8,
   withDescription = true,
+  withFooter = true,
 }: {
   density?: Density;
   rows?: number;
   withDescription?: boolean;
+  /** The table's footer bar (row count + page buttons) — on for paged tables. */
+  withFooter?: boolean;
 }) {
   const t = useTranslations("common");
   return (
@@ -37,20 +51,27 @@ export function PageSkeleton({
       {withDescription ? (
         <Skeleton className="mt-1 h-6 w-full max-w-96" />
       ) : null}
-      {/* The first section starts 32 px below the header; then the table header (40 px) and rows. */}
-      <div className="mt-8 border-t border-border">
-        <Skeleton className="h-10 rounded-none" />
+      {/* The first section starts 32 px below the header; then the framed table: header (40 px), rows, footer. */}
+      <div className={cn("mt-8", TABLE_FRAME)}>
+        <div className="h-10 border-b border-border bg-surface" />
         {Array.from({ length: rows }, (_, i) => (
           <div
             key={i}
             className={cn(
-              "flex items-center border-b border-border px-3",
+              "flex items-center px-4",
+              // A line between rows only; the footer (or the frame) closes the last one.
+              i < rows - 1 && "border-b border-border",
               ROW_HEIGHT[density],
             )}
           >
             <Skeleton className="h-4 w-full" />
           </div>
         ))}
+        {withFooter ? (
+          <div className={TABLE_FOOTER}>
+            <Skeleton className="h-4 w-24" />
+          </div>
+        ) : null}
       </div>
     </div>
   );

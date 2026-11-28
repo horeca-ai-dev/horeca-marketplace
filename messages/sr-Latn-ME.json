@@ -289,7 +289,7 @@
     "actions": "Radnje",
     "moreActions": "Još radnji: {row}",
     "pagination": "Stranice",
-    "pageOf": "Strana {page} od {count}",
+    "range": "{from}–{to} od {total}",
     "previous": "Prethodna",
     "next": "Sljedeća",
     "closePanel": "Zatvorite detalje"

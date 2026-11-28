@@ -4,6 +4,9 @@
  * selected row `--selected`; no zebra stripes. The scroll wrapper is `position: relative` and the
  * header cells are sticky, so the header stays in view while the wrapper scrolls.
  *
+ * Borders are on the CELLS of a `border-separate` table, not on the rows of a collapsed one: with
+ * collapsed borders the sticky header loses its bottom line as soon as the body scrolls under it.
+ *
  * Header cells get `scope="col"` by default. Amount columns are right-aligned by the caller (DataTable
  * does it from the column's meta).
  */
@@ -23,7 +26,7 @@ function Table({
       <table
         data-slot="table"
         className={cn(
-          "w-full caption-bottom border-collapse text-sm",
+          "w-full caption-bottom border-separate border-spacing-0 text-sm",
           className,
         )}
         {...props}
@@ -45,7 +48,7 @@ function TableRow({ className, ...props }: ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border transition-colors data-[state=selected]:bg-selected",
+        "transition-colors data-[state=selected]:bg-selected",
         className,
       )}
       {...props}
@@ -63,7 +66,7 @@ function TableHead({
       data-slot="table-head"
       scope={scope}
       className={cn(
-        "sticky top-0 z-10 h-10 border-b border-border bg-surface px-3 text-left align-middle font-medium whitespace-nowrap text-foreground",
+        "sticky top-0 z-10 h-10 border-b border-border bg-surface px-4 text-left align-middle font-medium whitespace-nowrap text-foreground",
         className,
       )}
       {...props}
@@ -75,7 +78,7 @@ function TableCell({ className, ...props }: ComponentProps<"td">) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("px-3 align-middle", className)}
+      className={cn("border-b border-border px-4 align-middle", className)}
       {...props}
     />
   );

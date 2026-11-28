@@ -69,7 +69,6 @@ export default async function SupplierProductsPage({
     status: p.status,
     updated: formatDate(p.updatedAt),
   }));
-  const pageCount = Math.max(1, Math.ceil(page.total / page.pageSize));
   // With no products at all the empty state carries the (one) primary action instead.
   const catalogueEmpty = page.total === 0 && !filtered;
 
@@ -105,7 +104,11 @@ export default async function SupplierProductsPage({
         rows={rows}
         readOnly={readOnly}
         filtered={filtered}
-        pagination={{ page: page.page, pageCount }}
+        pagination={{
+          page: page.page,
+          pageSize: page.pageSize,
+          total: page.total,
+        }}
       />
     </>
   );

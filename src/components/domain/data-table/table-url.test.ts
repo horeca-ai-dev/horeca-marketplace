@@ -6,6 +6,7 @@ import {
   navigateTable,
   openHref,
   pageHref,
+  pageRange,
   readSort,
   sortHref,
 } from "./table-url";
@@ -102,5 +103,35 @@ describe("history: table URL changes replace, never push", () => {
       { scroll: false },
     );
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("pageRange", () => {
+  it("first, middle and last page", () => {
+    expect(pageRange(1, 25, 61)).toEqual({
+      from: 1,
+      to: 25,
+      total: 61,
+      pageCount: 3,
+    });
+    expect(pageRange(2, 25, 61)).toMatchObject({ from: 26, to: 50 });
+    expect(pageRange(3, 25, 61)).toMatchObject({ from: 51, to: 61 });
+  });
+  it("one short page, and none at all", () => {
+    expect(pageRange(1, 25, 24)).toEqual({
+      from: 1,
+      to: 24,
+      total: 24,
+      pageCount: 1,
+    });
+    expect(pageRange(1, 25, 0)).toEqual({
+      from: 0,
+      to: 0,
+      total: 0,
+      pageCount: 1,
+    });
+  });
+  it("a page past the end never shows a from after the total", () => {
+    expect(pageRange(9, 25, 30)).toMatchObject({ from: 30, to: 30 });
   });
 });
