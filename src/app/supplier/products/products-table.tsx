@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
 import { DataTable } from "@/components/domain/data-table/data-table";
+import { TABLE_LINK } from "@/components/domain/data-table/table-url";
 import { EmptyState } from "@/components/domain/empty-state";
 import { MoneyText } from "@/components/domain/money-text";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
@@ -126,7 +127,9 @@ export function ProductsTable({
       message={t("products.empty.noResults")}
       action={
         <Button asChild variant="secondary">
-          <Link href={resetHref}>{t("products.filters.reset")}</Link>
+          <Link href={resetHref} {...TABLE_LINK}>
+            {t("products.filters.reset")}
+          </Link>
         </Button>
       }
     />
