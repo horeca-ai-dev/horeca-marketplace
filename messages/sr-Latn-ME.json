@@ -453,6 +453,94 @@
     "newTitle": "Novi proizvod",
     "editTitle": "Izmjena proizvoda",
     "form": {
+      "newDescription": "Proizvod se čuva kao nacrt. Slike dodajete poslije čuvanja, a kupci ga vide tek kada ga aktivirate.",
+      "statusHint": "Status mijenjate na listi proizvoda.",
+      "archivedNote": "Arhiviran proizvod nije moguće mijenjati. Vratite ga iz arhive na listi proizvoda, pa ga izmijenite.",
+      "categoryGone": "Kategorija ovog proizvoda više nije dostupna. Izaberite drugu.",
+      "optional": "{label} (opciono)",
+      "summaryItem": "{label}: {message}",
+      "vatOption": "{rate} %",
+      "submitCreate": "Sačuvajte kao nacrt",
+      "submitEdit": "Sačuvajte izmjene",
+      "cancel": "Odustanite",
+      "back": "Nazad na proizvode",
+      "created": "„{name}“ je sačuvan kao nacrt. Dodajte slike, pa ga aktivirajte na listi proizvoda.",
+      "updated": "Izmjene proizvoda „{name}“ su sačuvane.",
+      "sections": {
+        "basic": "Osnovni podaci",
+        "ordering": "Jedinica i količine",
+        "price": "Cijena",
+        "category": "Kategorija i atributi"
+      },
+      "fields": {
+        "sku": {
+          "label": "Šifra (SKU)",
+          "help": "Slova, cifre i . _ - / bez razmaka. Poslije čuvanja je nije moguće promijeniti.",
+          "locked": "Šifru nije moguće promijeniti."
+        },
+        "name": {
+          "label": "Naziv"
+        },
+        "description": {
+          "label": "Opis"
+        },
+        "brand": {
+          "label": "Brend"
+        },
+        "gtin": {
+          "label": "GTIN / EAN",
+          "help": "8, 12, 13 ili 14 cifara."
+        },
+        "mpn": {
+          "label": "Šifra proizvođača (MPN)"
+        },
+        "unit": {
+          "label": "Jedinica mjere"
+        },
+        "minOrderQty": {
+          "label": "Minimalna količina",
+          "help": "Najmanja količina koju kupac može poručiti."
+        },
+        "orderStep": {
+          "label": "Korak poručivanja",
+          "help": "Količina raste za ovaj broj. Minimalna količina mora biti njegov umnožak."
+        },
+        "price": {
+          "label": "Cijena bez PDV-a",
+          "help": "Po jedinici mjere, sa decimalnim zarezom, npr. 1.234,56."
+        },
+        "vatRateBps": {
+          "label": "Stopa PDV-a",
+          "help": "PDV se obračunava na cijenu pri poručivanju."
+        },
+        "categoryId": {
+          "label": "Kategorija",
+          "help": "Izaberite najužu kategoriju. Od nje zavise atributi ispod.",
+          "placeholder": "Izaberite kategoriju"
+        }
+      },
+      "units": {
+        "piece": "komad",
+        "box": "kutija",
+        "pack": "pakovanje",
+        "kg": "kilogram (kg)",
+        "l": "litar (l)",
+        "m": "metar (m)"
+      },
+      "attributes": {
+        "heading": "Atributi",
+        "choose": "Izaberite kategoriju da biste vidjeli njene atribute.",
+        "loading": "Učitavamo atribute izabrane kategorije…",
+        "wait": "Sačekajte da se učitaju atributi izabrane kategorije.",
+        "none": "Ova kategorija nema atribute.",
+        "draftNote": "Atribute označene sa „obavezno za aktiviranje“ možete ostaviti prazne dok je proizvod nacrt. Bez njih ga nije moguće aktivirati.",
+        "activeNote": "Proizvod je aktivan, pa atributi označeni sa „obavezno za aktiviranje“ moraju ostati popunjeni.",
+        "requiredLabel": "{label} (obavezno za aktiviranje)",
+        "range": "Od {min} do {max}{unit}.",
+        "min": "Najmanje {min}{unit}.",
+        "max": "Najviše {max}{unit}.",
+        "notSet": "Nije navedeno"
+      },
       "errors": {
         "form": {
           "validation": "Proizvod nije sačuvan. Provjerite označena polja.",
