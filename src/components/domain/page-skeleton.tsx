@@ -4,9 +4,13 @@
  *
  *   export default function Loading() { return <PageSkeleton density="compact" />; }
  *
+ * A page with filters above its table passes their skeleton as `toolbar` (FilterBarSkeleton), built
+ * from the same layout classes as the real filter bar (FILTER_BAR, FILTER_FIELD).
+ *
  * No spinner (spinners are only for pending buttons) and no pulse. The region is `aria-busy` with a
  * screen-reader-only "Učitavamo…", since the grey blocks themselves are hidden from assistive tech.
  */
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -24,6 +28,34 @@ export const TABLE_FRAME =
 export const TABLE_FOOTER =
   "flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-surface px-4 py-2 text-sm";
 
+/** A filter bar above a table: fields bottom-aligned, wrapping on narrow screens, 16 px above the table. */
+export const FILTER_BAR = "mb-4 flex flex-wrap items-end gap-4";
+
+/** One filter: its label (14 px / 20 px line) 4 px above the control. */
+export const FILTER_FIELD = "flex flex-col gap-1";
+
+/**
+ * The skeleton of a filter bar. `fields` are the controls' width classes, left to right; `label: false`
+ * for a control without its own label — the search button, which sits on the controls' line 8 px after
+ * its input (the search form's own gap), not 16 px.
+ */
+export function FilterBarSkeleton({
+  fields,
+}: {
+  fields: readonly { width: string; label?: boolean }[];
+}) {
+  return (
+    <div className={FILTER_BAR}>
+      {fields.map(({ width, label = true }, i) => (
+        <div key={i} className={cn(FILTER_FIELD, !label && "-ml-2")}>
+          {label ? <Skeleton className="h-5 w-20" /> : null}
+          <Skeleton className={cn("h-(--control-h)", width)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Row heights from globals.css: 56 px (buyer) / 40 px (supplier, admin). */
 export const ROW_HEIGHT: Record<Density, string> = {
   comfortable: "h-(--row-h-comfortable)",
@@ -35,24 +67,30 @@ export function PageSkeleton({
   rows = 8,
   withDescription = true,
   withFooter = true,
+  toolbar,
 }: {
   density?: Density;
   rows?: number;
   withDescription?: boolean;
   /** The table's footer bar (row count + page buttons) — on for paged tables. */
   withFooter?: boolean;
+  /** The filter bar between the header and the table (a FilterBarSkeleton). */
+  toolbar?: ReactNode;
 }) {
   const t = useTranslations("common");
   return (
     <div aria-busy="true" data-slot="page-skeleton">
       <span className="sr-only">{t("loading")}</span>
-      {/* PageHeader: H1 (36 px line) and the optional sentence under it (24 px line). */}
-      <Skeleton className="h-9 w-full max-w-64" />
-      {withDescription ? (
-        <Skeleton className="mt-1 h-6 w-full max-w-96" />
-      ) : null}
-      {/* The first section starts 32 px below the header; then the framed table: header (40 px), rows, footer. */}
-      <div className={cn("mt-8", TABLE_FRAME)}>
+      {/* PageHeader: 32 px above and below; H1 (36 px line) and the optional sentence under it (14 px, 20 px line). */}
+      <div className="pt-8 pb-8">
+        <Skeleton className="h-9 w-full max-w-64" />
+        {withDescription ? (
+          <Skeleton className="mt-1 h-5 w-full max-w-96" />
+        ) : null}
+      </div>
+      {toolbar}
+      {/* The framed table: header (40 px), rows, footer. */}
+      <div className={TABLE_FRAME}>
         <div className="h-10 border-b border-border bg-surface" />
         {Array.from({ length: rows }, (_, i) => (
           <div
