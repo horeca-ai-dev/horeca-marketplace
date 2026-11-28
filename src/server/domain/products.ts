@@ -26,6 +26,7 @@ import {
   updateProductSchema,
   type CreateProductInput,
   type ListProductsInput,
+  type ProductSortKey,
   type SetProductStatusInput,
   type UpdateProductInput,
 } from "@/lib/schemas/product";
@@ -75,6 +76,7 @@ export async function assertSupplierNotSuspended(tx: Tx, actor: Actor) {
   if (profile.status === "suspended") {
     throw new Conflict(
       "Your company is suspended, so the catalogue cannot be changed.",
+      { reason: "SUPPLIER_SUSPENDED" },
     );
   }
 }
@@ -332,7 +334,10 @@ export async function getProduct(
   return product;
 }
 
-/** The supplier dashboard list: own products only, newest change first. Reads Postgres, never Meilisearch (rule 12). */
+/**
+ * The supplier dashboard list: own products only, filtered by status / category / text, sorted by an
+ * allow-listed column (default: newest change first). Reads Postgres, never Meilisearch (rule 12).
+ */
 export async function listProducts(
   tx: Tx,
   actor: Actor,
@@ -345,6 +350,7 @@ export async function listProducts(
   const where = and(
     eq(products.supplierOrgId, actor.orgId),
     input.status ? eq(products.status, input.status) : undefined,
+    input.categoryId ? eq(products.categoryId, input.categoryId) : undefined,
     pattern
       ? or(ilike(products.sku, pattern), ilike(products.name, pattern))
       : undefined,
@@ -362,7 +368,7 @@ export async function listProducts(
       .select()
       .from(products)
       .where(where)
-      .orderBy(desc(products.updatedAt), asc(products.id))
+      .orderBy(...listOrder(input.sort, input.dir))
       .limit(input.pageSize)
       .offset((input.page - 1) * input.pageSize),
   );
@@ -375,6 +381,24 @@ export async function listProducts(
 }
 
 // ───────────────────────── helpers ─────────────────────────
+
+const SORT_COLUMNS = {
+  name: products.name,
+  sku: products.sku,
+  basePriceCents: products.basePriceCents,
+  status: products.status, // enum order: draft, active, archived
+  updatedAt: products.updatedAt,
+} satisfies Record<ProductSortKey, unknown>;
+
+/** The ORDER BY of the list: the chosen column (or the newest change), then the id so equal rows never swap pages. */
+function listOrder(
+  sort: ProductSortKey | undefined,
+  dir: "asc" | "desc" = "asc",
+) {
+  if (!sort) return [desc(products.updatedAt), asc(products.id)];
+  const column = SORT_COLUMNS[sort];
+  return [dir === "desc" ? desc(column) : asc(column), asc(products.id)];
+}
 
 /** `%`, `_` and `\` are wildcards / the escape character in LIKE: a search for "50%" must mean 50%. */
 export function escapeLike(text: string): string {

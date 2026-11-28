@@ -107,6 +107,7 @@ Domain functions `(tx, actor, input)` + thin Server Actions for the company page
 - A **suspended supplier gets a `Conflict` (409)** on create / update / status change — RLS would only answer "0 rows".
 - `getProduct` follows RLS visibility (own in any status; others' only when active and the supplier is approved); `listProducts` is the supplier dashboard (own products, status filter, SKU / name search with `%` and `_` escaped, paging) and reads Postgres only (rule 12).
 - **Not included:** the Meilisearch sync job (D7-B3 enqueues it in these transactions), Server Actions, screens, image upload (D6-B0).
+- **Added for D6-A1 (28.11, agreed with B):** `listProducts` filters by `categoryId` (exact leaf) and sorts by an allow-list (`name | sku | basePriceCents | status | updatedAt`, `asc | desc`, ties broken by `id`; default unchanged: newest change first); `Conflict` reasons **`SUPPLIER_SUSPENDED`** (every catalogue write of a suspended supplier, images included) and **`PRODUCT_STATUS_INVALID`** (illegal transition); Server Action `setProductStatusAction` (`src/server/actions/products.ts`).
 
 ### D6-B2 · stuck CSV imports
 The worker login has only SELECT on `csv_imports`, so status changes happen in the **supplier's context**: the import job runs as `horeca_app` with the supplier actor (captured at enqueue time) and sets `failed` on error; an import still "running" after 30 minutes is marked failed when the supplier opens the imports page or starts a new import; Cancel is a supplier action. CSV: decimal comma only in `;` files.

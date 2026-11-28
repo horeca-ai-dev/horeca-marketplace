@@ -59,6 +59,10 @@ export const CONFLICT_REASONS = [
   "ALREADY_HAS_COMPANY",
   "SKU_TAKEN",
   "DEFAULT_LOCATION_ARCHIVE",
+  /** The supplier is suspended: its catalogue is read-only (products, images, status changes). */
+  "SUPPLIER_SUSPENDED",
+  /** The product's current status does not allow this change (product-status.ts). */
+  "PRODUCT_STATUS_INVALID",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

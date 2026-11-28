@@ -36,7 +36,9 @@ export function transitionProduct(
 ): ProductStatusValue {
   const to = NEXT[from][event];
   if (!to) {
-    throw new Conflict(`A ${from} product cannot be ${DONE[event]}.`);
+    throw new Conflict(`A ${from} product cannot be ${DONE[event]}.`, {
+      reason: "PRODUCT_STATUS_INVALID",
+    });
   }
   return to;
 }

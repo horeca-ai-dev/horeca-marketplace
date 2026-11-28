@@ -35,9 +35,19 @@ describe("transitionProduct", () => {
     expect(illegal).toHaveLength(7);
   });
 
-  it.each(illegal)("%s --%s--> is a Conflict (409)", (from, event) => {
-    expect(() => transitionProduct(from, event)).toThrow(Conflict);
-  });
+  it.each(illegal)(
+    "%s --%s--> is a Conflict (409) with reason PRODUCT_STATUS_INVALID",
+    (from, event) => {
+      let error: unknown;
+      try {
+        transitionProduct(from, event);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(Conflict);
+      expect((error as Conflict).reason).toBe("PRODUCT_STATUS_INVALID");
+    },
+  );
 
   it("never restores straight to active", () => {
     expect(transitionProduct("archived", "restore")).toBe("draft");

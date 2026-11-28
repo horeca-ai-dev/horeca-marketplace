@@ -267,7 +267,9 @@
         "EMAIL_TAKEN": "Nalog sa ovom e-mail adresom već postoji.",
         "ALREADY_HAS_COMPANY": "Vaš nalog je već povezan sa firmom.",
         "DEFAULT_LOCATION_ARCHIVE": "Prvo postavite drugu podrazumijevanu lokaciju, pa tek onda arhivirajte ovu.",
-        "SKU_TAKEN": "Već imate proizvod sa ovom šifrom (SKU)."
+        "SKU_TAKEN": "Već imate proizvod sa ovom šifrom (SKU).",
+        "SUPPLIER_SUSPENDED": "Vaša firma je suspendovana, pa katalog trenutno nije moguće mijenjati.",
+        "PRODUCT_STATUS_INVALID": "Proizvod je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo."
       }
     },
     "validation": {
