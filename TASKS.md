@@ -202,7 +202,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - *A ≈ 8h, B ≈ 8h.*
 
 ### D13 · Sat 05.12 — Pro-forma PDF, admin · DoD on staging
-- [ ] **D13-B1** (B · 3.5h) Invoice render job **for the platform part only** (orders without a platform part get none) (Playwright in the worker, from `content_snapshot`, stored in S3 as `invoices/<order id>.pdf`, idempotent); download route handler (buyer + platform only) that **re-enqueues the job when the file is missing**; invoice link in the order e-mail and order detail.
+- [ ] **D13-B1** (B · 3.5h) Invoice render job **for the platform part only** (orders without a platform part get none) (Playwright in the worker, from `content_snapshot`, stored in S3 as `invoices/<order id>.pdf`, idempotent; **run the job with concurrency 1** — one Playwright render peaks at ~460 MB of the worker's 768 MB cgroup, two in parallel would exceed it); download route handler (buyer + platform only) that **re-enqueues the job when the file is missing**; invoice link in the order e-mail and order detail.
 - [ ] **D13-B2** (B · 1h) Tests: re-run job is a no-op, supplier cannot download (404).
 - [ ] **D13-B3** (B · 1.5h) E2E Definition-of-Done suite (incl. supplier B → supplier A's URL → not found).
 - [ ] **D13-A3** (A · 1h) Scraper finish (last hour of the 4h time-box): switch the seed to `.seed-private/`, run it locally, copy the data to the server by hand for the D14 production seed.
