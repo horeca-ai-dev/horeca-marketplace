@@ -668,7 +668,8 @@
       "categoryGone": "Kategorija više nije dostupna za uvoz. Izaberite aktivnu kategoriju bez podkategorija.",
       "missing": "Fajl više nije dostupan. Otpremite ga ponovo.",
       "timeout": "Uvoz nije završen u roku od {minutes} minuta i zaustavljen je.",
-      "failed": "Obrada fajla nije uspjela. Pokušajte ponovo za nekoliko minuta."
+      "failed": "Obrada fajla nije uspjela. Pokušajte ponovo za nekoliko minuta.",
+      "suspended": "Vaša firma je suspendovana, pa uvoz nije moguć."
     },
     "row": {
       "cellCount": "Red ima {found} polja, a očekuje se {expected}.",
@@ -691,7 +692,10 @@
       "numberAtMost": "{column} mora biti najviše {max}.",
       "enum": "{column} mora biti jedna od vrijednosti: {values}.",
       "boolean": "{column} mora biti true/false, yes/no ili 1/0.",
-      "invalid": "{column}: vrijednost nije ispravna."
+      "invalid": "{column}: vrijednost nije ispravna.",
+      "archivedProduct": "Proizvod sa ovom šifrom je arhiviran. Vratite ga iz arhive, pa ponovo uvezite fajl.",
+      "otherCategory": "Proizvod sa ovom šifrom je u drugoj kategoriji. Uvoz ne premješta proizvode između kategorija.",
+      "notImported": "Red nije uvezen. Provjerite vrijednosti u redu i pokušajte ponovo."
     }
   }
 }

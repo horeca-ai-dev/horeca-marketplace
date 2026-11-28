@@ -839,11 +839,11 @@ describe("processCsvImport: validate", () => {
     });
   });
 
-  it("an unknown import id ends quietly; the import phase is not built yet and must not look like a success", async () => {
+  it("an unknown import id ends quietly, in both phases", async () => {
     await expect(validate(randomUUID())).resolves.toBeUndefined();
     await expect(
       processCsvImport({ importId: randomUUID(), phase: "import" }),
-    ).rejects.toThrow("not built yet");
+    ).resolves.toBeUndefined();
   });
 });
 
