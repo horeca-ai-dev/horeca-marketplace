@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { closeHref, openHref, pageHref, readSort, sortHref } from "./table-url";
+import { describe, expect, it, vi } from "vitest";
+import {
+  TABLE_LINK,
+  closeHref,
+  filterHref,
+  navigateTable,
+  openHref,
+  pageHref,
+  readSort,
+  sortHref,
+} from "./table-url";
 
 const PATH = "/supplier/products";
 
@@ -59,5 +68,39 @@ describe("openHref / closeHref", () => {
   it("closes it again, back to the bare path when nothing is left", () => {
     expect(closeHref(PATH, "page=2&open=abc")).toBe(`${PATH}?page=2`);
     expect(closeHref(PATH, "open=abc")).toBe(PATH);
+  });
+});
+
+describe("filterHref", () => {
+  it("sets and removes filters, goes back to page 1, closes the panel, keeps the sort", () => {
+    expect(
+      filterHref(
+        PATH,
+        "q=kafa&status=draft&sort=name&dir=desc&page=3&open=p1",
+        {
+          status: "active",
+          q: "",
+          category: "c1",
+        },
+      ),
+    ).toBe(`${PATH}?status=active&sort=name&dir=desc&category=c1`);
+  });
+  it("removing the last parameter leaves the bare path", () => {
+    expect(filterHref(PATH, "q=kafa", { q: "" })).toBe(PATH);
+  });
+});
+
+describe("history: table URL changes replace, never push", () => {
+  it("TABLE_LINK makes a <Link> replace the entry and keep the scroll position", () => {
+    expect(TABLE_LINK).toEqual({ replace: true, scroll: false });
+  });
+  it("navigateTable calls router.replace with the href, and never push", () => {
+    const router = { replace: vi.fn(), push: vi.fn() };
+    navigateTable(router, `${PATH}?status=active`);
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+      `${PATH}?status=active`,
+      { scroll: false },
+    );
+    expect(router.push).not.toHaveBeenCalled();
   });
 });

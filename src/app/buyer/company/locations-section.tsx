@@ -23,6 +23,7 @@ import { useTranslations } from "next-intl";
 import { DataTable } from "@/components/domain/data-table/data-table";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
 import { SidePanel } from "@/components/domain/data-table/side-panel";
+import { TABLE_LINK } from "@/components/domain/data-table/table-url";
 import { usePanelNavigation } from "@/components/domain/data-table/use-panel-navigation";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ToneBadge } from "@/components/domain/status-badge/tone-badge";
@@ -147,7 +148,8 @@ export function LocationsSection({
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost">
-            <Link href={archivedToggle} scroll={false}>
+            {/* A filter of the table: replaces the history entry like the others (table-url.ts). */}
+            <Link href={archivedToggle} {...TABLE_LINK}>
               {includeArchived
                 ? t("company.locations.hideArchived")
                 : t("company.locations.showArchived")}

@@ -5,7 +5,13 @@
  *   ?sort=<column key>&dir=asc|desc   ?page=<n> (1-based)   ?open=<row id>
  *
  * Pure functions over the current query string: every link keeps the parameters it does not own
- * (filters, search). Changing the sort goes back to page 1; opening or closing a row keeps the page.
+ * (filters, search). Changing the sort or a filter goes back to page 1; opening or closing a row keeps
+ * the page.
+ *
+ * History: sort, page and filter changes REPLACE the current history entry (`TABLE_LINK`,
+ * `navigateTable`). The URL still holds the whole state — shareable, reload-safe — but Back leaves the
+ * page instead of replaying every filter. The one exception is the side panel (use-panel-navigation.ts):
+ * opening a row pushes one entry, so Back closes the panel.
  */
 export const TABLE_PARAMS = {
   sort: "sort",
@@ -18,6 +24,19 @@ export type SortDir = "asc" | "desc";
 export type SortState = { key: string; dir: SortDir } | null;
 
 type Query = string | URLSearchParams;
+
+/** Spread onto every <Link> that changes a table's sort, page or filters: no new history entry. */
+export const TABLE_LINK = { replace: true, scroll: false } as const;
+
+/** The part of Next's router a table needs (an interface, so a test can pass a fake). */
+export type TableRouter = {
+  replace: (href: string, options?: { scroll?: boolean }) => void;
+};
+
+/** The same from code (a select's onChange, a search form's submit): replace, never push. */
+export function navigateTable(router: TableRouter, href: string): void {
+  router.replace(href, { scroll: false });
+}
 
 function withParams(
   pathname: string,
@@ -73,4 +92,23 @@ export function openHref(
 
 export function closeHref(pathname: string, query: Query): string {
   return withParams(pathname, query, (p) => p.delete(TABLE_PARAMS.open));
+}
+
+/**
+ * Change filters: a non-empty value sets the parameter, an empty one removes it. Back to page 1 (the
+ * old page may not exist in the new result) and the panel closes; the sort stays.
+ */
+export function filterHref(
+  pathname: string,
+  query: Query,
+  changes: Record<string, string>,
+): string {
+  return withParams(pathname, query, (p) => {
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) p.set(key, value);
+      else p.delete(key);
+    }
+    p.delete(TABLE_PARAMS.page);
+    p.delete(TABLE_PARAMS.open);
+  });
 }

@@ -4,13 +4,18 @@
  * Filters above the product table (D6-A1): search (name / SKU), status, category. All state lives in
  * the URL (DESIGN.md → How UI talks to the server); the page reads it and re-queries. Changing a filter
  * goes back to page 1 and keeps the sort. Search submits like a form (Enter or the button), the two
- * selects apply on change.
+ * selects apply on change. Every change REPLACES the history entry (table-url.ts), so Back leaves the
+ * page instead of undoing filters one by one.
  */
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { TABLE_PARAMS } from "@/components/domain/data-table/table-url";
+import {
+  TABLE_LINK,
+  filterHref,
+  navigateTable,
+} from "@/components/domain/data-table/table-url";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,17 +38,17 @@ type FilterName = keyof typeof FILTER_PARAMS;
 function useFilterHref() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  return (changes: Partial<Record<FilterName, string>>) => {
-    const params = new URLSearchParams(query);
-    for (const [name, value] of Object.entries(changes)) {
-      const key = FILTER_PARAMS[name as FilterName];
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    params.delete(TABLE_PARAMS.page);
-    const search = params.toString();
-    return search ? `${pathname}?${search}` : pathname;
-  };
+  return (changes: Partial<Record<FilterName, string>>) =>
+    filterHref(
+      pathname,
+      query,
+      Object.fromEntries(
+        Object.entries(changes).map(([name, value]) => [
+          FILTER_PARAMS[name as FilterName],
+          value ?? "",
+        ]),
+      ),
+    );
 }
 
 /** The list without any filter (the sort stays). */
@@ -61,7 +66,7 @@ export function ProductsToolbar({
   const t = useTranslations();
   const router = useRouter();
   const params = useSearchParams();
-  const filterHref = useFilterHref();
+  const hrefWith = useFilterHref();
   const resetHref = useResetFiltersHref();
   const ids = { q: useId(), status: useId(), category: useId() };
 
@@ -82,7 +87,7 @@ export function ProductsToolbar({
   }
 
   const go = (changes: Partial<Record<FilterName, string>>) =>
-    router.push(filterHref(changes), { scroll: false });
+    navigateTable(router, hrefWith(changes));
 
   function search(event: FormEvent) {
     event.preventDefault();
@@ -159,7 +164,7 @@ export function ProductsToolbar({
 
       {filtered ? (
         <Button asChild variant="ghost">
-          <Link href={resetHref} scroll={false}>
+          <Link href={resetHref} {...TABLE_LINK}>
             {t("products.filters.reset")}
           </Link>
         </Button>

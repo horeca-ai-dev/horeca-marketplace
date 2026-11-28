@@ -8,7 +8,8 @@
  * - Amount columns: `meta.align = "end"` and a <MoneyText tabular /> cell. Every `end` column (dates,
  *   quantities too) gets tabular figures here, so cells never write `tabular-nums` themselves.
  * - Sort, page and the open row are links that change the URL (table-url.ts); the Server Component
- *   page reads them, queries, and passes the rows back in. No client-side fetching or sorting.
+ *   page reads them, queries, and passes the rows back in. No client-side fetching or sorting. Sort
+ *   and page links REPLACE the history entry (`TABLE_LINK`): one Back leaves the page.
  * - Opening a row: the title cell is a real link (Tab + Enter), and a click anywhere on the row does
  *   the same. The page renders the detail in a <SidePanel> when `?open=` is set. Opening pushes ONE
  *   history entry (Back closes the panel), switching rows replaces it (use-panel-navigation.ts).
@@ -48,7 +49,7 @@ import {
   type DataTableColumn,
   type DataTableColumnMeta,
 } from "./columns";
-import { pageHref, readSort, sortHref } from "./table-url";
+import { TABLE_LINK, pageHref, readSort, sortHref } from "./table-url";
 import { usePanelNavigation } from "./use-panel-navigation";
 
 export type DataTableProps<TData extends RowData> = {
@@ -218,7 +219,7 @@ export function DataTable<TData extends RowData>({
                     {header.isPlaceholder ? null : meta.sortKey ? (
                       <Link
                         href={sortHref(pathname, query, meta.sortKey)}
-                        scroll={false}
+                        {...TABLE_LINK}
                         className={cn(
                           // align-middle: in a reversed row the icon would set the baseline.
                           "inline-flex items-center gap-1 rounded-md align-middle hover:text-primary",
@@ -409,7 +410,9 @@ function PageLink({
     );
   return (
     <Button asChild>
-      <Link href={href}>{children}</Link>
+      <Link href={href} {...TABLE_LINK}>
+        {children}
+      </Link>
     </Button>
   );
 }
