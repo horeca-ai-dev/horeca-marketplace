@@ -66,7 +66,7 @@ const SKU_UNIQUE = "products_supplier_sku_uq";
 // ───────────────────────── checks ─────────────────────────
 
 /** A suspended supplier keeps its orders but cannot touch the catalogue (matrix: "supplier not suspended"). */
-async function assertSupplierNotSuspended(tx: Tx, actor: Actor) {
+export async function assertSupplierNotSuspended(tx: Tx, actor: Actor) {
   const [profile] = await tx
     .select({ status: orgProfiles.status })
     .from(orgProfiles)
