@@ -19,15 +19,19 @@ import {
   MAX_PRODUCT_IMAGES,
   type AddProductImageInput,
 } from "@/lib/schemas/product-image";
+import { warnIfEmptyRead } from "@/server/db/rls-debug";
 import { productImages, products } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import { enqueue } from "@/server/jobs/enqueue";
+import { getLogger } from "@/server/logger";
 import { productOriginalKey } from "@/server/storage/keys";
 import type { Actor } from "./actor";
 import { Conflict, NotFound } from "./errors";
 import { assertCan } from "./policy";
 import { assertSupplierNotSuspended } from "./products";
 import { parseInput } from "./validation";
+
+const log = getLogger("product-images");
 
 export type ProductImageRecord = typeof productImages.$inferSelect;
 
@@ -104,6 +108,31 @@ export async function addProductImage(
 
   await enqueue(tx, "image.resize", { imageId: created.id });
   return created;
+}
+
+/**
+ * For the media route: the image whose sizes may be served to this actor. RLS shows an image exactly when its
+ * product is visible (own products in any status, others' only when active and approved), and only a `ready`
+ * image has its three sizes in the bucket. Anything else is NotFound.
+ */
+export async function getReadyProductImage(
+  tx: Tx,
+  actor: Actor,
+  imageId: string,
+): Promise<{ id: string }> {
+  assertCan(actor, "product.view");
+  const rows = warnIfEmptyRead(
+    log,
+    actor,
+    "productImages.get",
+    await tx
+      .select({ id: productImages.id, status: productImages.status })
+      .from(productImages)
+      .where(eq(productImages.id, imageId)),
+  );
+  const [image] = rows;
+  if (!image || image.status !== "ready") throw new NotFound();
+  return { id: image.id };
 }
 
 /** Postgres unique_violation (23505) on the given constraint; Drizzle wraps the driver error in `cause`. */
