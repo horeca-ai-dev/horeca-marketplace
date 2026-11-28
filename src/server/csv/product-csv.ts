@@ -56,8 +56,12 @@ export type ProductCsvContext = {
 
 export type ParsedProductRow = {
   row: number;
-  /** `draft` unless the cell says `active`. */
-  status: "draft" | "active";
+  /**
+   * What the `status` cell says, or `null` when the column is missing or the cell empty. The difference matters to the
+   * import: a NEW product with `null` becomes a draft, but an EXISTING one keeps its status — re-importing a file
+   * without a status column must not switch live products off.
+   */
+  status: "draft" | "active" | null;
   product: z.output<typeof createProductSchema>;
 };
 
@@ -278,7 +282,7 @@ function readRow(record: string[], row: number, state: RowContext): RowResult {
     }
   }
 
-  let status: "draft" | "active" = "draft";
+  let status: "draft" | "active" | null = null;
   const statusText = cell("status").toLowerCase();
   if (statusText === "active" || statusText === "draft") {
     status = statusText;

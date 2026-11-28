@@ -157,7 +157,7 @@ describe("readProductCsv: a good file", () => {
     );
     expect(result).toMatchObject({ row: 2, ok: true });
     if (!result?.ok) throw new Error("unreachable");
-    expect(result.value.status).toBe("draft");
+    expect(result.value.status).toBeNull(); // the cell was empty: the import decides (draft for a new product)
     expect(result.value.product).toEqual({
       sku: "UC-1",
       categoryId: CATEGORY_ID,
@@ -183,7 +183,7 @@ describe("readProductCsv: a good file", () => {
     });
   });
 
-  it("empty optional cells: description / brand / GTIN become null, quantities default to 1, status to draft", async () => {
+  it("empty optional cells: description / brand / GTIN become null, quantities default to 1, status to null (not given)", async () => {
     const [result] = await collect(file([row("UC-1")]));
     if (!result?.ok) throw new Error("expected a good row");
     expect(result.value.product).toMatchObject({
@@ -193,10 +193,12 @@ describe("readProductCsv: a good file", () => {
       minOrderQty: 1,
       orderStep: 1,
     });
-    expect(result.value.status).toBe("draft");
+    expect(result.value.status).toBeNull();
   });
 
-  it("status `active` is read, case-insensitively", async () => {
+  it("an explicit status is read, case-insensitively: `draft` and `active` are different from not saying anything", async () => {
+    const [draft] = await collect(file([row("UC-1", { status: "Draft" })]));
+    expect(draft?.ok && draft.value.status).toBe("draft");
     const [result] = await collect(file([row("UC-1", { status: "ACTIVE" })]));
     expect(result?.ok && result.value.status).toBe("active");
   });
