@@ -16,6 +16,7 @@ import {
   filterHref,
   navigateTable,
 } from "@/components/domain/data-table/table-url";
+import { FILTER_BAR, FILTER_FIELD } from "@/components/domain/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { FILTER_PARAMS } from "@/lib/products/list-query";
 import { PRODUCT_STATUSES } from "@/lib/schemas/product";
+import { TOOLBAR_WIDTH } from "./toolbar-layout";
 
 /** Radix Select has no empty value: this one means "no filter". */
 const ALL = "all";
@@ -95,13 +97,13 @@ export function ProductsToolbar({
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-4">
+    <div className={FILTER_BAR}>
       <form
         role="search"
         onSubmit={search}
         className="flex flex-wrap items-end gap-2"
       >
-        <div className="flex flex-col gap-1">
+        <div className={FILTER_FIELD}>
           <Label htmlFor={ids.q}>{t("products.filters.search")}</Label>
           <Input
             id={ids.q}
@@ -110,7 +112,7 @@ export function ProductsToolbar({
             value={q}
             maxLength={100}
             onChange={(e) => setQ(e.target.value)}
-            className="w-64"
+            className={TOOLBAR_WIDTH.search}
           />
         </div>
         <Button type="submit" variant="secondary">
@@ -118,13 +120,13 @@ export function ProductsToolbar({
         </Button>
       </form>
 
-      <div className="flex flex-col gap-1">
+      <div className={FILTER_FIELD}>
         <Label htmlFor={ids.status}>{t("products.filters.status")}</Label>
         <Select
           value={current.status}
           onValueChange={(v) => go({ status: v === ALL ? "" : v })}
         >
-          <SelectTrigger id={ids.status} className="w-44">
+          <SelectTrigger id={ids.status} className={TOOLBAR_WIDTH.status}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -140,13 +142,13 @@ export function ProductsToolbar({
         </Select>
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className={FILTER_FIELD}>
         <Label htmlFor={ids.category}>{t("products.filters.category")}</Label>
         <Select
           value={current.category}
           onValueChange={(v) => go({ category: v === ALL ? "" : v })}
         >
-          <SelectTrigger id={ids.category} className="w-72">
+          <SelectTrigger id={ids.category} className={TOOLBAR_WIDTH.category}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
