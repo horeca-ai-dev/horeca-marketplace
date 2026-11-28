@@ -5,6 +5,9 @@
  *
  * - Rows 56 px (`comfortable`, buyer) or 40 px (`compact`, supplier / admin); header on `--surface`,
  *   sticky inside the scroll wrapper; 1 px row separators, hover `--surface`, open row `--selected`.
+ * - One frame (`TABLE_FRAME`: 1 px border, 6 px radius, no shadow) holds the table, the stacked rows
+ *   on mobile, the footer bar ("1–25 od 61" + page buttons) — and the empty state, so a table looks
+ *   the same whether it has rows or not. PageSkeleton draws the same frame while the page loads.
  * - Amount columns: `meta.align = "end"` and a <MoneyText tabular /> cell. Every `end` column (dates,
  *   quantities too) gets tabular figures here, so cells never write `tabular-nums` themselves.
  * - Sort, page and the open row are links that change the URL (table-url.ts); the Server Component
@@ -21,12 +24,25 @@
  * - Below `md`: stacked rows — title, then the `meta` columns, then the row action.
  */
 import { useTable, type RowData } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Ellipsis } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  Ellipsis,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
-import { ROW_HEIGHT, type Density } from "@/components/domain/page-skeleton";
+import {
+  ROW_HEIGHT,
+  TABLE_FOOTER,
+  TABLE_FRAME,
+  type Density,
+} from "@/components/domain/page-skeleton";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -49,7 +65,13 @@ import {
   type DataTableColumn,
   type DataTableColumnMeta,
 } from "./columns";
-import { TABLE_LINK, pageHref, readSort, sortHref } from "./table-url";
+import {
+  TABLE_LINK,
+  pageHref,
+  pageRange,
+  readSort,
+  sortHref,
+} from "./table-url";
 import { usePanelNavigation } from "./use-panel-navigation";
 
 export type DataTableProps<TData extends RowData> = {
@@ -69,10 +91,10 @@ export type DataTableProps<TData extends RowData> = {
   /** The row's "⋯" menu items; null / undefined = no menu for this row. */
   rowMenu?: (row: TData) => ReactNode;
   loading?: boolean;
-  /** Shown instead of the table when there are no rows (an <EmptyState>). */
+  /** Shown inside the frame instead of the table when there are no rows (an <EmptyState>). */
   empty: ReactNode;
-  /** Server-side paging: the current page (1-based) and how many there are. */
-  pagination?: { page: number; pageCount: number };
+  /** Server-side paging: the current page (1-based), the page size and how many rows there are in all. */
+  pagination?: { page: number; pageSize: number; total: number };
 };
 
 const SKELETON_ROWS = 5;
@@ -129,7 +151,15 @@ export function DataTable<TData extends RowData>({
   const hasActions = Boolean(rowAction || rowMenu);
   const rows = table.getRowModel().rows;
 
-  if (!loading && rows.length === 0) return <>{empty}</>;
+  if (!loading && rows.length === 0)
+    return (
+      <div data-slot="data-table" className={TABLE_FRAME}>
+        {empty}
+      </div>
+    );
+  const range = pagination
+    ? pageRange(pagination.page, pagination.pageSize, pagination.total)
+    : null;
 
   const onRowClick = (event: MouseEvent, row: TData, id: string) => {
     if (isInteractive(event.target)) return;
@@ -187,7 +217,11 @@ export function DataTable<TData extends RowData>({
     );
 
   return (
-    <div aria-busy={loading || undefined}>
+    <div
+      data-slot="data-table"
+      aria-busy={loading || undefined}
+      className={TABLE_FRAME}
+    >
       {loading ? <span className="sr-only">{tCommon("loading")}</span> : null}
 
       {/* ≥ md: the table. The wrapper scrolls (both ways), so the sticky header stays in view. */}
@@ -255,7 +289,8 @@ export function DataTable<TData extends RowData>({
             </TableRow>
           ))}
         </TableHeader>
-        <TableBody>
+        {/* The last row's line would double the footer's (or the frame's) border. */}
+        <TableBody className="[&>tr:last-child>td]:border-b-0">
           {loading
             ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
                 <TableRow key={i} className={ROW_HEIGHT[density]}>
@@ -306,12 +341,12 @@ export function DataTable<TData extends RowData>({
       </Table>
 
       {/* < md: stacked rows. Same data, one list item per row. */}
-      <ul aria-label={caption} className="border-t border-border md:hidden">
+      <ul aria-label={caption} className="md:hidden">
         {loading
           ? Array.from({ length: SKELETON_ROWS }, (_, i) => (
               <li
                 key={i}
-                className="flex flex-col gap-2 border-b border-border py-3"
+                className="flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0"
               >
                 <Skeleton className="h-5 w-3/4" />
                 <Skeleton className="h-6 w-1/2" />
@@ -331,7 +366,7 @@ export function DataTable<TData extends RowData>({
                   key={row.id}
                   data-state={row.id === openId ? "selected" : undefined}
                   onClick={(e) => onRowClick(e, row.original, row.id)}
-                  className="flex flex-col gap-2 border-b border-border px-1 py-3 data-[state=selected]:bg-selected"
+                  className="flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0 data-[state=selected]:bg-selected"
                 >
                   {/* Title line, with the "⋯" menu at its end so a row without a visible action stays two lines. */}
                   <div className="flex items-start justify-between gap-2">
@@ -361,31 +396,28 @@ export function DataTable<TData extends RowData>({
             })}
       </ul>
 
-      {pagination && pagination.pageCount > 1 ? (
-        <nav
-          aria-label={t("pagination")}
-          className="flex items-center justify-between gap-4 pt-4 text-sm"
-        >
+      {range && !loading ? (
+        <nav aria-label={t("pagination")} className={TABLE_FOOTER}>
           <p className="text-muted-foreground">
-            {t("pageOf", {
-              page: pagination.page,
-              count: pagination.pageCount,
-            })}
+            {t("range", { from: range.from, to: range.to, total: range.total })}
           </p>
-          <div className="flex gap-2">
-            <PageLink
-              href={pageHref(pathname, query, pagination.page - 1)}
-              disabled={pagination.page <= 1}
-            >
-              {t("previous")}
-            </PageLink>
-            <PageLink
-              href={pageHref(pathname, query, pagination.page + 1)}
-              disabled={pagination.page >= pagination.pageCount}
-            >
-              {t("next")}
-            </PageLink>
-          </div>
+          {range.pageCount > 1 ? (
+            <div className="flex gap-2">
+              <PageLink
+                href={pageHref(pathname, query, pagination!.page - 1)}
+                disabled={pagination!.page <= 1}
+                label={t("previous")}
+                icon={ChevronLeft}
+              />
+              <PageLink
+                href={pageHref(pathname, query, pagination!.page + 1)}
+                disabled={pagination!.page >= range.pageCount}
+                label={t("next")}
+                icon={ChevronRight}
+                iconEnd
+              />
+            </div>
+          ) : null}
         </nav>
       ) : null}
     </div>
@@ -395,23 +427,34 @@ export function DataTable<TData extends RowData>({
 function PageLink({
   href,
   disabled,
-  children,
+  label,
+  icon,
+  iconEnd = false,
 }: {
   href: string;
   disabled: boolean;
-  children: ReactNode;
+  label: string;
+  icon: LucideIcon;
+  iconEnd?: boolean;
 }) {
-  // A disabled link is not a link: render an inert button (the page number next to it says why).
+  const content = (
+    <>
+      {iconEnd ? null : <Icon icon={icon} size={16} />}
+      {label}
+      {iconEnd ? <Icon icon={icon} size={16} /> : null}
+    </>
+  );
+  // A disabled link is not a link: render an inert button (the range next to it says why).
   if (disabled)
     return (
       <Button disabled aria-disabled="true">
-        {children}
+        {content}
       </Button>
     );
   return (
     <Button asChild>
       <Link href={href} {...TABLE_LINK}>
-        {children}
+        {content}
       </Link>
     </Button>
   );

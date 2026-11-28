@@ -112,3 +112,23 @@ export function filterHref(
     p.delete(TABLE_PARAMS.open);
   });
 }
+
+export type PageRange = {
+  /** 1-based position of the first and last row shown; 0 / 0 when there are none. */
+  from: number;
+  to: number;
+  total: number;
+  pageCount: number;
+};
+
+/** "1–25 od 61" for the table's footer, from server-side paging. */
+export function pageRange(
+  page: number,
+  pageSize: number,
+  total: number,
+): PageRange {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  if (total === 0) return { from: 0, to: 0, total, pageCount };
+  const from = Math.min((page - 1) * pageSize + 1, total);
+  return { from, to: Math.min(page * pageSize, total), total, pageCount };
+}

@@ -51,7 +51,7 @@ beforeEach(() => {
 describe("table links replace the history entry", () => {
   it("DataTable: sort headers and page buttons replace; the row link (another page) does not", () => {
     const col = dataTableColumns<Row>();
-    render(
+    const html = render(
       createElement(DataTable<Row>, {
         caption: "Proizvodi",
         columns: col.columns([
@@ -65,7 +65,7 @@ describe("table links replace the history entry", () => {
         rowLabel: (r) => r.name,
         rowHref: (r) => `${PATH}/${r.id}/edit`,
         empty: null,
-        pagination: { page: 2, pageCount: 3 },
+        pagination: { page: 2, pageSize: 1, total: 3 },
       }),
     );
 
@@ -85,6 +85,8 @@ describe("table links replace the history entry", () => {
     for (const link of links.filter((l) => l.href.endsWith("/edit"))) {
       expect(link.replace).toBeUndefined();
     }
+    // The footer states the range.
+    expect(html).toContain("2–2 od 3");
   });
 
   it("the product toolbar's reset link replaces too", () => {

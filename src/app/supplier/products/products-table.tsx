@@ -55,7 +55,7 @@ export function ProductsTable({
   rows: ProductRow[];
   readOnly: boolean;
   filtered: boolean;
-  pagination: { page: number; pageCount: number };
+  pagination: { page: number; pageSize: number; total: number };
 }) {
   const t = useTranslations();
   const router = useRouter();

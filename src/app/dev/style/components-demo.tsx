@@ -72,9 +72,8 @@ export function DemoSubOrdersTable({
       col.accessor("buyer", { header: "Kupac", meta: { sortKey: "buyer" } }),
       col.accessor("placedAt", {
         header: "Datum",
-        cell: (c) => (
-          <span className="tabular-nums">{formatDate(c.getValue())}</span>
-        ),
+        // Tabular figures come from DataTable (align: "end").
+        cell: (c) => formatDate(c.getValue()),
         meta: { align: "end", sortKey: "placedAt" },
       }),
       col.accessor("mode", {
@@ -107,7 +106,12 @@ export function DemoSubOrdersTable({
       density={density}
       openable
       loading={loading}
-      pagination={{ page, pageCount: 3 }}
+      // The demo pretends there are three pages of these rows.
+      pagination={{
+        page,
+        pageSize: Math.max(1, rows.length),
+        total: rows.length * 3,
+      }}
       rowAction={(r) =>
         r.status === "pending" ? (
           <Button
