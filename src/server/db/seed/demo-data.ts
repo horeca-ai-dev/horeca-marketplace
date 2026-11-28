@@ -2,8 +2,9 @@
  * Demo organizations and their owners (D3-B1) — what README → "Demo accounts" lists.
  *
  * Everything is FICTIONAL: company names, tax IDs (PIB), addresses and IBANs. Decision 012 §9: production
- * shows fictional supplier names unless the mentors confirm real companies agreed. IBANs are not valid
- * (check digits are wrong on purpose) — format: verify before anything real.
+ * shows fictional supplier names unless the mentors confirm real companies agreed. The IBANs are made up
+ * (account numbers 0…01 to 0…07, no real bank) but their check digits are CORRECT, so the company page accepts
+ * them unchanged. Until 28.11 they were wrong on purpose; `iban-fix.ts` corrects the rows seeded back then.
  *
  * Suppliers are created directly as `approved` (registration is for buyers only, decision 012 §8; the
  * admin's "Create supplier" screen comes on D16). Supplier C has a commission override of 650 bps and
@@ -63,7 +64,7 @@ export const DEMO_ORGS: DemoOrg[] = [
     city: "Podgorica",
     postalCode: "81000",
     owner: owner("supplier-a@demo.local", "Dobavljač A Demo"),
-    iban: "ME25000000000000000002",
+    iban: "ME95000000000000000002",
   },
   {
     key: "supplier-b",
@@ -74,7 +75,7 @@ export const DEMO_ORGS: DemoOrg[] = [
     city: "Nikšić",
     postalCode: "81400",
     owner: owner("supplier-b@demo.local", "Dobavljač B Demo"),
-    iban: "ME25000000000000000003",
+    iban: "ME68000000000000000003",
   },
   {
     key: "supplier-c",
@@ -86,7 +87,7 @@ export const DEMO_ORGS: DemoOrg[] = [
     postalCode: "85000",
     owner: owner("supplier-c@demo.local", "Dobavljač C Demo"),
     commissionOverrideBps: 650,
-    iban: "ME25000000000000000004",
+    iban: "ME41000000000000000004",
   },
   {
     key: "buyer-hotel",
@@ -148,7 +149,7 @@ export const DEMO_ORGS: DemoOrg[] = [
     city: "Herceg Novi",
     postalCode: "85340",
     owner: owner("multi@demo.local", "Multi Demo"),
-    iban: "ME25000000000000000007",
+    iban: "ME57000000000000000007",
   },
 ];
 

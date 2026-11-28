@@ -48,7 +48,10 @@ describe("IBAN", () => {
     ["another country, valid IBAN", "DE89370400440532013000"],
     ["only the country", "ME"],
     ["empty", ""],
-    ["the seed's placeholder IBAN", "ME25000000000000000002"],
+    [
+      "a placeholder with wrong check digits (the seed used it until 28.11)",
+      "ME25000000000000000002",
+    ],
   ])("rejects %s", (_label, value) => {
     expect(isValidIban(normalizeIban(value))).toBe(false);
     const result = ibanSchema.safeParse(value);
