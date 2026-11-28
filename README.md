@@ -191,7 +191,7 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | AI features (stretch), server-side only |
 
 ### Demo accounts (seed data — local and staging; on production the password comes from `SEED_DEMO_PASSWORD`)
-`pnpm db:seed` (on a server: `node dist/seed.mjs` from the same image) creates the category tree and attribute definitions, then the accounts below. Users are created through Better Auth's server API (so it works with `REGISTRATION_OPEN=false`), organizations and profiles as `horeca_owner`. It only adds what is missing, so it is safe to run again and never resets a password. **On production it refuses** to run without `SEED_DEMO_PASSWORD`, or with the README password, or with fewer than 12 characters. All company names, tax IDs and IBANs are fictional. Supplier C has a 650 bps commission override (A and B use the platform default).
+`pnpm db:seed` (on a server: `node dist/seed.mjs` from the same image) creates the category tree and attribute definitions, then the accounts below. Users are created through Better Auth's server API (so it works with `REGISTRATION_OPEN=false`), organizations and profiles as `horeca_owner`. It then creates about 70 **generated demo products** for the suppliers (fictional brands and prices, VAT 21 %; `src/server/db/seed/product-data.ts`) — through the product services as each supplier's owner, so they pass the real validation and RLS; their SKUs and starting stock are the ones `mock-services` serves (`stock-data.ts`), a few are drafts, one per supplier is archived and one is out of stock. It only adds what is missing, so it is safe to run again and never resets a password. An existing product (supplier + SKU) is skipped, never updated. **On production it refuses** to run without `SEED_DEMO_PASSWORD`, or with the README password, or with fewer than 12 characters. All company names, tax IDs and IBANs are fictional. Supplier C has a 650 bps commission override (A and B use the platform default).
 
 | Account | E-mail | Password |
 |---|---|---|
@@ -501,7 +501,7 @@ Full ADRs: [`docs/decisions/`](docs/decisions/).
 - Buyer-specific prices (S1) are not filterable or sortable in search (the index holds the base price).
 - Buyers cannot be suspended; only suppliers.
 - E-mails go only to the Mailpit inbox (no real delivery).
-- Product photos in the generated seed are dummy images.
+- The generated seed products have no photos yet (dummy images per category: D10-A4).
 - The pro-forma covers only the platform part; direct sub-orders are invoiced by the supplier outside the platform. After a cancellation the stored PDF keeps the original total; the order page shows the amount due.
 - The public proxy (friend's server) terminates HTTPS and could see traffic; fine for a demo with fake data, not for real customers. If that server is down, the site is down.
 - Media files (images, PDFs) live in a single-node Garage on the same server (replication factor 1) — no redundancy beyond the nightly S3 copy; moving them to an external S3 provider is a configuration change plus one `rclone sync` (decision 013).
