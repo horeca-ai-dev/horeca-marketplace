@@ -3,7 +3,7 @@
  * sort and paging, all in the URL (list-query.ts, table-url.ts).
  *
  * Reads in one transaction through the domain (rule 4): the list (own products only — the domain filters
- * by the actor's organization), the leaf categories (names for the column and the filter) and the company
+ * by the actor's organization), each row's thumbnail (its first ready image), the leaf categories (names for the column and the filter) and the company
  * profile (a suspended supplier sees the list read-only). Postgres only, never Meilisearch (rule 12).
  *
  * Writes are the row actions (setProductStatusAction); the domain re-checks everything they offer.
@@ -21,6 +21,7 @@ import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { listLeafCategories } from "@/server/domain/categories";
 import { getOrgProfile } from "@/server/domain/org-profile";
+import { listMainImages } from "@/server/domain/product-images";
 import { listProducts } from "@/server/domain/products";
 import { loadPage } from "@/server/http/load-page";
 import { NEW_PRODUCT_HREF } from "./hrefs";
@@ -44,14 +45,23 @@ export default async function SupplierProductsPage({
   const { input, filtered } = readProductListQuery(params);
 
   const result = await loadPage(() =>
-    withTx(actor, async (tx) => ({
-      page: await listProducts(tx, actor, input),
-      categories: await listLeafCategories(tx, actor),
-      profile: await getOrgProfile(tx, actor),
-    })),
+    withTx(actor, async (tx) => {
+      const page = await listProducts(tx, actor, input);
+      return {
+        page,
+        // One query for the page's thumbnails: the first ready image of each product.
+        mainImages: await listMainImages(
+          tx,
+          actor,
+          page.items.map((p) => p.id),
+        ),
+        categories: await listLeafCategories(tx, actor),
+        profile: await getOrgProfile(tx, actor),
+      };
+    }),
   );
   if (!result.ok) return <ForbiddenPage area="supplier" />;
-  const { page, categories, profile } = result.data;
+  const { page, mainImages, categories, profile } = result.data;
   // A page past the end (an old link, the last row archived) is not "no products": go to page 1.
   if (page.items.length === 0 && input.page > 1) {
     redirect(pageHref("/supplier/products", toQuery(params), 1));
@@ -59,8 +69,10 @@ export default async function SupplierProductsPage({
 
   const readOnly = profile.status === "suspended";
   const categoryLabel = new Map(categories.map((c) => [c.id, c.label]));
+  const thumbnail = new Map(mainImages.map((i) => [i.productId, i.imageId]));
   const rows: ProductRow[] = page.items.map((p) => ({
     id: p.id,
+    thumbnailId: thumbnail.get(p.id) ?? null,
     name: p.name,
     sku: p.sku,
     // A product on a category that was deactivated later keeps it; the label is then simply unknown.

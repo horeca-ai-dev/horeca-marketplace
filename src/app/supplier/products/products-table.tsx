@@ -3,6 +3,7 @@
 /**
  * The supplier's product table (D6-A1; matrix: product.list, product.setStatus — every supplier member).
  *
+ * - The first column is a 32 px thumbnail (D6-A2): the product's photo is content here, not decoration.
  * - Compact rows (supplier screen). Sort and page are URL links (DataTable + table-url.ts); the page
  *   re-reads on every change. Sortable: name, price, status, updated — the keys the domain allow-lists.
  * - A row opens its edit PAGE (`rowHref`), not the side panel: the product form is long (DESIGN.md).
@@ -19,6 +20,7 @@ import { DataTable } from "@/components/domain/data-table/data-table";
 import { TABLE_LINK } from "@/components/domain/data-table/table-url";
 import { EmptyState } from "@/components/domain/empty-state";
 import { MoneyText } from "@/components/domain/money-text";
+import { ProductImage } from "@/components/domain/product-image";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,8 @@ import { useResetFiltersHref } from "./products-toolbar";
 
 export type ProductRow = {
   id: string;
+  /** The product's first ready image, or null (none yet, still processing) → the placeholder. */
+  thumbnailId: string | null;
   name: string;
   sku: string;
   /** The leaf's readable path; null if the category is no longer listed. */
@@ -87,6 +91,24 @@ export function ProductsTable({
 
   const col = dataTableColumns<ProductRow>();
   const columns = col.columns([
+    col.display({
+      id: "thumbnail",
+      header: () => (
+        <span className="sr-only">{t("products.columns.image")}</span>
+      ),
+      // 32 px in a 40 px row; the smallest size (320) is what `sizes` makes the browser pick. The name
+      // is in the next cell, so the photo itself needs no text (alt="").
+      cell: ({ row }) => (
+        <ProductImage
+          imageId={row.original.thumbnailId}
+          alt=""
+          sizes="32px"
+          iconSize={16}
+          className="size-8"
+        />
+      ),
+      meta: { mobile: "hidden" },
+    }),
     col.accessor("name", {
       header: t("products.columns.name"),
       cell: ({ row }) => (
