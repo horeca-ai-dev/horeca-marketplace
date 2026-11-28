@@ -124,8 +124,8 @@ export function ProductsTable({
     col.accessor("category", {
       header: t("products.columns.category"),
       cell: ({ getValue }) => getValue() ?? "—",
-      // The first to go when the table narrows (with "updated"): the row works without it.
-      meta: { mobile: "hidden", priority: "low" },
+      // Goes after "updated" when the table narrows: still shown at 1280 px next to the sidebar.
+      meta: { mobile: "hidden", priority: "medium" },
     }),
     col.accessor("basePriceCents", {
       header: t("products.columns.price"),
