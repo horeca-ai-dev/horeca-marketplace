@@ -65,9 +65,19 @@ export type ParsedProductRow = {
   product: z.output<typeof createProductSchema>;
 };
 
+/** What every row result carries, good or bad: where it came from, as written — the error export needs it. */
+type RowOrigin = {
+  /** Row number like a spreadsheet: the header is row 1. */
+  row: number;
+  /** The header cells as written in the file (trimmed), the same array for every row. */
+  header: readonly string[];
+  /** The cells of this row as written in the file. */
+  cells: readonly string[];
+};
+
 export type RowResult =
-  | { row: number; ok: true; value: ParsedProductRow }
-  | { row: number; ok: false; issues: CsvIssue[] };
+  | (RowOrigin & { ok: true; value: ParsedProductRow })
+  | (RowOrigin & { ok: false; issues: CsvIssue[] });
 
 /** The file as a whole cannot be used; the message is meant for the supplier. */
 export class CsvFileError extends Error {
@@ -82,6 +92,8 @@ type Columns = {
   index: ReadonlyMap<string, number>;
   /** The header's width: a row with another number of cells is refused. */
   width: number;
+  /** The header cells as written (trimmed, not lower-cased). */
+  names: readonly string[];
 };
 
 const MAX_RECORD_BYTES = 200_000;
@@ -148,7 +160,11 @@ function readHeader(record: string[], ctx: ProductCsvContext): Columns {
       throw new CsvFileError(t("file.missingColumn", { column }));
     }
   }
-  return { index, width: record.length };
+  return {
+    index,
+    width: record.length,
+    names: record.map((cell) => cell.trim()),
+  };
 }
 
 type RowContext = {
@@ -168,6 +184,8 @@ function readRow(record: string[], row: number, state: RowContext): RowResult {
     return {
       row,
       ok: false,
+      header: columns.names,
+      cells: record,
       issues: [
         {
           row,
@@ -304,7 +322,14 @@ function readRow(record: string[], row: number, state: RowContext): RowResult {
     else attributes[def.key] = parsed;
   }
 
-  if (issues.length > 0) return { row, ok: false, issues };
+  const rejected = (): RowResult => ({
+    row,
+    ok: false,
+    issues,
+    header: columns.names,
+    cells: record,
+  });
+  if (issues.length > 0) return rejected();
 
   // ── the safety net: the real schemas
   const candidate = {
@@ -334,9 +359,15 @@ function readRow(record: string[], row: number, state: RowContext): RowResult {
       const column = SCHEMA_PATH_TO_COLUMN[path] ?? path;
       fail(column, t("row.invalid", { column: column || "—" }));
     }
-    return { row, ok: false, issues };
+    return rejected();
   }
-  return { row, ok: true, value: { row, status, product: product.data } };
+  return {
+    row,
+    ok: true,
+    header: columns.names,
+    cells: record,
+    value: { row, status, product: product.data },
+  };
 }
 
 /** One attribute cell → a typed value, or `{ error }` with the message for the report. */
