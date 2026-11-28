@@ -10,7 +10,7 @@ Buyers do two jobs. When **shopping** they look and pick: images lead and the in
 The rules below are written to be **checked**: a reviewer can answer each with yes or no. Live specimen: **`/dev/style`** (local and staging; 404 in production). Tokens: `src/app/globals.css`. Contrast: `src/lib/design/contrast.test.ts`.
 
 ## Principles
-1. **Two modes, one product.** Shopping mode (catalogue, product, cart drawer): the image is the largest thing on screen. Operations mode (orders, contracts, invoices, ledger, every supplier and admin screen): text and numbers are, and there is no imagery or decoration at all.
+1. **Two modes, one product.** Shopping mode (catalogue, product, cart drawer): the image is the largest thing on screen. Operations mode (orders, contracts, invoices, ledger, every supplier and admin screen): text and numbers are, and there is no imagery or decoration at all — except a product's own photo where the product is the subject (the supplier's product table: a 32 px thumbnail; the product form: its images), which is content, not decoration.
 2. **One green.** `--primary` is the only brand colour. A view contains **at most one solid green button**. No second accent colour.
 3. **A badge never looks clickable.** Solid fills are for buttons only; statuses are a soft tint with a dot and a text label.
 4. **Status is never colour-only** — every badge has a text label; stock and status are readable in greyscale.
@@ -248,7 +248,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
 Keyboard reachable in logical order · visible focus ring (2 px `--ring`, offset 2) · labels for every control · headings in order · images have alt text · status not colour-only · touch targets ≥ 44 px · forms announce errors (`aria-live="polite"`) · tables have headers · contrast ≥ 4.5:1 for all text (only the pairs in the contrast table) · no content only on hover. Run axe/Lighthouse before each gate.
 
 ## Images
-Product images: JPEG / PNG / WebP up to 5 MB on upload; the worker creates **3 WebP sizes (320 / 640 / 1280 px wide)**; pages use `srcset` + `sizes` so the browser picks the smallest that fits. Shown in a **1:1 square on `--well`** with `object-fit: contain` (nothing is cropped; uneven photos look uniform); the same square with a neutral placeholder when the image is missing or still processing. No other imagery anywhere in the product: no illustrations, no stock photos, no decorative backgrounds.
+Product images: JPEG / PNG / WebP up to 5 MB on upload; the worker creates **3 WebP sizes (320 / 640 / 1280 px wide)**; pages use `srcset` + `sizes` so the browser picks the smallest that fits. Shown in a **1:1 square on `--well`** with `object-fit: contain` (nothing is cropped; uneven photos look uniform); the same square with a neutral placeholder when the image is missing or still processing. In operations mode a product photo appears only as the 32 px thumbnail of the supplier's product table and in the images section of the product form. No other imagery anywhere in the product: no illustrations, no stock photos, no decorative backgrounds.
 
 ## Do not use
 These are the generic AI-design patterns this product avoids. A PR that contains one is not done.

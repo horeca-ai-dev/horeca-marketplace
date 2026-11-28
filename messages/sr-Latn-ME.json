@@ -401,6 +401,7 @@
     "caption": "Proizvodi",
     "sku": "Šifra: {sku}",
     "columns": {
+      "image": "Slika",
       "name": "Naziv i šifra",
       "category": "Kategorija",
       "price": "Cijena bez PDV-a",
