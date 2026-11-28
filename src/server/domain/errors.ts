@@ -63,6 +63,10 @@ export const CONFLICT_REASONS = [
   "SUPPLIER_SUSPENDED",
   /** The product's current status does not allow this change (product-status.ts). */
   "PRODUCT_STATUS_INVALID",
+  /** The supplier already has a CSV import that has not finished (one active import per supplier). */
+  "CSV_IMPORT_IN_PROGRESS",
+  /** The CSV import is in a state that does not allow this (cancel a running import, confirm one not validated). */
+  "CSV_IMPORT_STATE_INVALID",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

@@ -4,6 +4,7 @@
  *   products/<image id>/original          the uploaded file, as received
  *   products/<image id>/<320|640|1280>.webp   the three sizes the image job writes (`srcset`)
  *   invoices/<order id>.pdf               the pro-forma, rendered once
+ *   imports/<import id>.csv               an uploaded product CSV (D6-B2)
  *
  * Keys are built from IDs we generated (UUIDs), never from a file name or any text a user typed. Even so every
  * key that reaches the S3 client passes `assertValidKey`: S3 keys are not paths, but they end up in logs, in
@@ -58,6 +59,9 @@ export const productImageKey = (imageId: string, width: ImageWidth) => {
 /** Everything stored for one image (the original and its sizes) — for deleting an image. */
 export const productImagePrefix = (imageId: string) =>
   `products/${assertUuid(imageId)}/`;
+
+export const csvImportKey = (importId: string) =>
+  `imports/${assertUuid(importId)}.csv`;
 
 export const invoiceKey = (orderId: string) =>
   `invoices/${assertUuid(orderId)}.pdf`;

@@ -231,3 +231,18 @@ export function paymentStatus(
   if (paidCents === dueCents) return "paid";
   return "unpaid";
 }
+
+/** The largest price a text may name: 10 digits of euros + 2 of cents fit a safe integer with room to spare. */
+const MAX_PRICE_TEXT = /^\d{1,10}(?:[.,]\d{1,2})?$/;
+
+/**
+ * Euros written by a person ("489", "489,5", "489.50") → integer cents, or `null` when the text is not an amount
+ * (D6-B2). Exactly 0, 1 or 2 decimals, either separator, no sign, no thousands separators, no spaces, so nothing is
+ * ever rounded: "489.999" is refused, not cut. The CSV import decides whether a comma is acceptable at all (only in
+ * `;` files — a comma is a cell separator in the others) before it calls this.
+ */
+export function parseCents(text: string): Cents | null {
+  if (!MAX_PRICE_TEXT.test(text)) return null;
+  const [euros = "", fraction = ""] = text.split(/[.,]/);
+  return Number(euros) * 100 + Number(fraction.padEnd(2, "0"));
+}

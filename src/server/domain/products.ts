@@ -82,7 +82,7 @@ export async function assertSupplierNotSuspended(tx: Tx, actor: Actor) {
 }
 
 /** The category must exist, be active and have no children. */
-async function assertActiveLeafCategory(tx: Tx, categoryId: string) {
+export async function assertActiveLeafCategory(tx: Tx, categoryId: string) {
   const [category] = await tx
     .select({ isActive: categories.isActive })
     .from(categories)
@@ -106,7 +106,8 @@ async function assertActiveLeafCategory(tx: Tx, categoryId: string) {
   }
 }
 
-async function assertVatRateAllowed(tx: Tx, vatRateBps: number) {
+/** `settings.vat_rates_bps`: the VAT rates a product may have (basis points). */
+export async function loadVatRatesBps(tx: Tx): Promise<number[]> {
   const [row] = await tx
     .select({ value: settings.value })
     .from(settings)
@@ -114,10 +115,15 @@ async function assertVatRateAllowed(tx: Tx, vatRateBps: number) {
   const rates = z.array(z.number().int()).safeParse(row?.value);
   if (!rates.success)
     throw new Error("settings.vat_rates_bps is missing or invalid");
-  if (!rates.data.includes(vatRateBps)) {
+  return rates.data;
+}
+
+async function assertVatRateAllowed(tx: Tx, vatRateBps: number) {
+  const rates = await loadVatRatesBps(tx);
+  if (!rates.includes(vatRateBps)) {
     throw new Validation(undefined, {
       vatRateBps: [
-        `Choose one of the VAT rates: ${rates.data.join(", ")} (basis points).`,
+        `Choose one of the VAT rates: ${rates.join(", ")} (basis points).`,
       ],
     });
   }

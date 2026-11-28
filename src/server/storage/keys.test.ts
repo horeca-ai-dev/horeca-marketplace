@@ -4,6 +4,7 @@ import {
   MAX_KEY_LENGTH,
   assertValidKey,
   assertValidPrefix,
+  csvImportKey,
   invoiceKey,
   productImageKey,
   productImagePrefix,
@@ -28,6 +29,10 @@ describe("key builders (decision 013 convention)", () => {
     expect(invoiceKey(ID)).toBe(`invoices/${ID}.pdf`);
   });
 
+  it("imports/<import id>.csv", () => {
+    expect(csvImportKey(ID)).toBe(`imports/${ID}.csv`);
+  });
+
   it("lower-cases the UUID, so one image has one key whatever the caller sent", () => {
     expect(productOriginalKey(ID.toUpperCase())).toBe(productOriginalKey(ID));
   });
@@ -42,6 +47,7 @@ describe("key builders (decision 013 convention)", () => {
   ])("refuses the id %j", (id) => {
     expect(() => productOriginalKey(id)).toThrow("Invalid storage key.");
     expect(() => invoiceKey(id)).toThrow("Invalid storage key.");
+    expect(() => csvImportKey(id)).toThrow("Invalid storage key.");
   });
 
   it("refuses a width we do not render", () => {
