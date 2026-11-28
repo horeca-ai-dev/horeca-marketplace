@@ -163,7 +163,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **D8-B4** (B · 4h) **Contracts:** domain services `agreement.request` / `.accept` / `.reject` / `.end` / `.view`, policies + authorization-matrix entries, e-mails (request → supplier; decision → buyer).
 - [ ] **D8-A1** (A · 4.5h) *(012 est.)* Cart UI: CartSupplierGroup **with the per-supplier mode choice** (contract active → "Order directly under our contract" or "Pay by card"; no contract → "Pay by card" + "Request a contract"; requested → "Pay by card"), QuantityStepper, header cart count, empty states.
 - [ ] **D8-A2** (A · 2h) Order e-mail templates (buyer confirmation, supplier new sub-order) in React Email.
-- [ ] **D8-A3** (A · 2h) **Generated seed** (moved from D8-B3; until the scraped data arrives on D13-A3): CSVs with realistic products for the 3 seeded suppliers (incl. č ć š ž đ), **dummy images per category** uploaded to the bucket (through the storage module), one CSV with deliberate bad rows; stock values for `mock-services` come from the same data.
+- [x] **D8-A3** (A · 2h) **Generated seed** (moved from D8-B3; until the scraped data arrives on D13-A3): about 70 fictional products for the seeded suppliers (incl. č ć š ž đ; `src/server/db/seed/product-data.ts`), created **through the product services as each supplier's owner** (`withTx(actor)` — real validation, real RLS; safe to repeat: existing supplier + SKU is skipped); a mix of statuses and one out-of-stock product per supplier; SKUs and stock values shared with `mock-services` (`stock-data.ts`). *The sample CSVs and the dummy images moved to D10-A4 (they need D6-B1 / D6-B2).*
 - *A ≈ 8.5h, B ≈ 8.5h.*
 
 ### D9 · Tue 01.12 — Checkout
@@ -180,8 +180,9 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **D10-B3** (B · 3h) **Gateway API** in `mock-services` (decision 012 §6): `POST /payments`, `GET /payments/{id}`, **signed callback** (HMAC-SHA256 over the raw body, timestamp) **with retry**, admin **"replay last callback"** (basic auth), test cards **success** / **declined**. Needed by D11-B2; the hosted page is D10-A3.
 - [ ] **D10-A1** (A · 3.5h) Buyer "My orders" list / detail (mode + payment status per sub-order); supplier sub-orders list / detail (mode, "order paid?").
 - [ ] **D10-A3** (A · 3h) **Gateway hosted page** in `mock-services` (fixed banner "TEST — do not enter a real card"; test cards **success** / **declined** only; numbers never logged or stored) + our **return / status page**.
+- [ ] **D10-A4** (A · 1h) *(split from D8-A3; needs D6-B1 and D6-B2 — if they have not landed, this moves with them)* **Seed samples:** sample CSVs for the import (one clean, **one with deliberate bad rows**) generated from the seed product data; **dummy images per category** uploaded through the storage module and the image job, attached to the generated products (`TODO(D6-B1)` in `src/server/db/seed/products.ts`).
 - [ ] **D10-AB1** (A+B · 1h) **G2** run-through on staging; fix blockers.
-- *A ≈ 7.5h, B ≈ 8.5h.*
+- *A ≈ 8.5h (+1h D10-A4, split from D8-A3), B ≈ 8.5h.*
 
 ### D11 · Thu 03.12 — Commission, ledger, card payments
 - [ ] **D11-B1** (B · 3h) *(012 est.)* Supplier balance (Σ entries, may be negative) + commission per supplier; record payout / adjustment **+ `commission_payment` (direct mode)** (platform, audited).
