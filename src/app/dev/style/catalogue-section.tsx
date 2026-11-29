@@ -1,0 +1,91 @@
+/**
+ * /dev/style → "Catalogue" (D7-A1): the real components of the buyer's catalogue, drawn from the sample
+ * ProductSearchResult — the route itself shows only its empty states until `searchProducts` is real (D7-B2b).
+ *
+ *   ?catalogue=results | empty     which sample (empty + a query or a filter = "nothing matches")
+ *   ?images=<uuid>,<uuid>          real `ready` image ids on the tiles (the "Product page" parameter)
+ *   ?q= ?sort= ?page= …            the catalogue's own parameters: the controls here write them into THIS
+ *                                  page's URL, exactly as on /buyer. The sample does not search or sort —
+ *                                  only the page number changes what is shown. (`sort`, `dir` and
+ *                                  `page` are also the demo DataTable's parameters further up this
+ *                                  sheet, so the two samples move each other; on /buyer there is one.)
+ */
+import Link from "next/link";
+import { CatalogueView } from "@/components/domain/catalogue/catalogue-view";
+import { Button } from "@/components/ui/button";
+import {
+  catalogueHref,
+  changeFilters,
+  readCatalogueQuery,
+  toUrlSearchParams,
+  type SearchParamsRecord,
+} from "@/lib/products/catalogue-url";
+import { cn } from "@/lib/utils";
+import {
+  readCatalogueSample,
+  sampleSearchResult,
+  type CatalogueSample,
+} from "./catalogue-fixture";
+import { parseSampleImageIds } from "./product-detail-fixture";
+import { Section } from "./section";
+
+const PATH = "/dev/style";
+const SAMPLE_PARAM = "catalogue";
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+const STATES: { label: string; sample: CatalogueSample; q?: string }[] = [
+  { label: "Results", sample: "results" },
+  { label: "Nothing matches", sample: "empty", q: "frižider" },
+  { label: "Empty catalogue", sample: "empty" },
+];
+
+export function CatalogueSection({
+  searchParams,
+}: {
+  searchParams: SearchParamsRecord;
+}) {
+  const sample = readCatalogueSample(one(searchParams[SAMPLE_PARAM]));
+  const imageIds = parseSampleImageIds(one(searchParams.images));
+  const query = toUrlSearchParams(searchParams);
+  const filters = readCatalogueQuery(query);
+  const result = sampleSearchResult({ sample, page: filters.page, imageIds });
+
+  // A state link starts the catalogue over (no query, no page) and keeps the other sections' parameters.
+  const stateHref = (state: (typeof STATES)[number]) => {
+    const params = new URLSearchParams(query);
+    params.set(SAMPLE_PARAM, state.sample);
+    const fresh = changeFilters(readCatalogueQuery(""), { q: state.q });
+    return `${catalogueHref(PATH, params, fresh)}#catalogue`;
+  };
+  const current = (state: (typeof STATES)[number]) =>
+    state.sample === sample && Boolean(state.q) === Boolean(filters.q);
+
+  return (
+    <div id="catalogue">
+      <Section
+        title="Catalogue"
+        note="The buyer's catalogue (D7-A1) from a sample search result: 20 products in pages of 8. Low stock and out of stock sit next to each other (tiles 5 and 6). Add ?images=<uuid>,<uuid> to see real photos. The add buttons stay off until the cart exists (D8-A1); the filter rail and the chips come with the second part."
+      >
+        <div className="mb-6 flex flex-wrap gap-2">
+          {STATES.map((state) => (
+            <Button
+              key={state.label}
+              asChild
+              variant="ghost"
+              className={cn(current(state) && "bg-selected font-semibold")}
+            >
+              <Link
+                href={stateHref(state)}
+                scroll={false}
+                aria-current={current(state) || undefined}
+              >
+                {state.label}
+              </Link>
+            </Button>
+          ))}
+        </div>
+        <CatalogueView result={result} filters={filters} />
+      </Section>
+    </div>
+  );
+}
