@@ -8,9 +8,13 @@
 export const GRID =
   "grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
 
-/** The slot a tile's photo fills, for <img sizes>: the container is at most 1200 px wide. */
+/** The slot a tile's photo fills, for <img sizes>: 4 columns of the 1200 px container minus the rail. */
 export const TILE_IMAGE_SIZES =
-  "(min-width: 1280px) 270px, (min-width: 768px) 33vw, (min-width: 360px) 50vw, 100vw";
+  "(min-width: 1280px) 220px, (min-width: 1024px) 22vw, (min-width: 768px) 33vw, (min-width: 360px) 50vw, 100vw";
+
+/** From `lg`: the filter rail (240 px) to the left of the results; below it the rail is a bottom sheet. */
+export const WITH_RAIL = "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8";
+export const RAIL = "hidden lg:block";
 
 export const TILE =
   "relative flex h-full min-w-0 flex-col rounded-md border border-border bg-background";

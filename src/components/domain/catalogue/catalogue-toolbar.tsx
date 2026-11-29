@@ -9,7 +9,7 @@
  *
  * The search box lives here for now; DESIGN.md puts it in the header (a follow-up task).
  */
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,18 +28,19 @@ import {
   sortOptionOf,
 } from "@/lib/products/catalogue-url";
 import { cn } from "@/lib/utils";
-import {
-  useCatalogueNavigation,
-  useCatalogueUrl,
-} from "./catalogue-navigation";
+import { useCatalogueUrl } from "./catalogue-navigation";
 import { TOOLBAR, TOOLBAR_SEARCH, TOOLBAR_SORT } from "./layout";
 
 const FIELD = "flex flex-col gap-1";
 
-export function CatalogueToolbar() {
+export function CatalogueToolbar({
+  children,
+}: {
+  /** After the sort: the button that opens the filter sheet (below `lg`). */
+  children?: ReactNode;
+}) {
   const t = useTranslations("catalogue.list");
-  const { filters, hrefFor } = useCatalogueUrl();
-  const { navigate } = useCatalogueNavigation();
+  const { filters, go } = useCatalogueUrl();
   const ids = { q: useId(), sort: useId() };
 
   // Re-keyed by the URL value, so Back and "Poništite…" also reset the text in the box.
@@ -53,7 +54,7 @@ export function CatalogueToolbar() {
 
   function search(event: FormEvent) {
     event.preventDefault();
-    navigate(hrefFor(changeFilters(filters, { q: q.trim() || undefined })));
+    go(changeFilters(filters, { q: q.trim() || undefined }));
   }
 
   return (
@@ -81,7 +82,7 @@ export function CatalogueToolbar() {
         <Label htmlFor={ids.sort}>{t("sort.label")}</Label>
         <Select
           value={sortOptionOf(filters)}
-          onValueChange={(id) => navigate(hrefFor(changeSort(filters, id)))}
+          onValueChange={(id) => go(changeSort(filters, id))}
         >
           <SelectTrigger id={ids.sort} className="w-full">
             <SelectValue />
@@ -95,6 +96,7 @@ export function CatalogueToolbar() {
           </SelectContent>
         </Select>
       </div>
+      {children}
     </div>
   );
 }

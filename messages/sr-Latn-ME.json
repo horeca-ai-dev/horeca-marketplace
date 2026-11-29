@@ -681,6 +681,62 @@
       "noResults": "Nijedan proizvod ne odgovara pretrazi.",
       "noResultsAction": "Poništite pretragu i filtere"
     },
+    "filters": {
+      "title": "Filteri",
+      "open": "Filteri",
+      "openActive": "Filteri ({count})",
+      "close": "Zatvorite filtere",
+      "show": "{count, plural, one {Prikažite # proizvod} few {Prikažite # proizvoda} other {Prikažite # proizvoda}}",
+      "unknown": "nepoznato",
+      "category": {
+        "title": "Kategorija",
+        "all": "Sve kategorije"
+      },
+      "price": {
+        "title": "Cijena bez PDV-a",
+        "min": "Od (€)",
+        "max": "Do (€)",
+        "hint": "Ostali filteri dozvoljavaju cijene od {min} do {max}.",
+        "invalid": "Unesite iznos u eurima, npr. 12,50."
+      },
+      "range": {
+        "min": "Od",
+        "max": "Do",
+        "minUnit": "Od ({unit})",
+        "maxUnit": "Do ({unit})",
+        "apply": "Primijenite",
+        "hint": "Ostali filteri dozvoljavaju vrijednosti od {min} do {max}.",
+        "invalid": "Unesite broj, npr. 12,5.",
+        "order": "Vrijednost „od“ ne može biti veća od vrijednosti „do“."
+      },
+      "supplier": {
+        "title": "Dobavljač"
+      },
+      "list": {
+        "more": "Prikažite sve ({count})",
+        "less": "Prikažite manje",
+        "limit": "Možete izabrati najviše {max}."
+      },
+      "boolean": {
+        "any": "Svejedno",
+        "yes": "Da",
+        "no": "Ne"
+      },
+      "chips": {
+        "label": "Aktivni filteri",
+        "remove": "Uklonite filter: {filter}",
+        "clear": "Poništite sve",
+        "category": "Kategorija: {name}",
+        "supplier": "Dobavljač: {name}",
+        "priceBoth": "Cijena: {min} – {max}",
+        "priceMin": "Cijena: od {min}",
+        "priceMax": "Cijena: do {max}",
+        "value": "{label}: {value}",
+        "rangeBoth": "{label}: {min} – {max}",
+        "rangeMin": "{label}: od {min}",
+        "rangeMax": "{label}: do {max}"
+      }
+    },
     "product": {
       "breadcrumb": "Putanja do proizvoda",
       "catalogue": "Katalog",
