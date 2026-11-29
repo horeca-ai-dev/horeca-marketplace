@@ -156,11 +156,8 @@ export function ComponentsSection({ searchParams }: { searchParams: Params }) {
             </dd>
             <dt className="text-muted-foreground">Zaliha</dt>
             <dd className="flex flex-wrap items-center gap-2">
-              <StatusBadge
-                entity="stock"
-                status="in_stock"
-                values={{ qty: 24, unit: "kom" }}
-              />
+              <StatusBadge entity="stock" status="in_stock" />
+              <StatusBadge entity="stock" status="low_stock" />
               <StatusBadge entity="stock" status="out_of_stock" />
               <StatusBadge entity="stock" status="unknown" />
               <span className="text-xs text-muted-foreground">

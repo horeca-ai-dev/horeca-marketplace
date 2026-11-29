@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import messages from "../../../../messages/sr-Latn-ME.json";
+import type { StockBadge } from "@/lib/schemas/search";
 import {
   orgStatus,
   orderPaymentStatus,
@@ -35,6 +36,10 @@ const SOURCES: Record<StatusEntity, readonly string[]> = {
   supplier: orgStatus.enumValues,
   stock: STOCK_STATUSES,
 };
+
+// Type level: a stock value the contract gains (Member B's STOCK_BADGES) without a text here fails `tsc`,
+// not only this test run.
+messages.status.stock satisfies Record<StockBadge, string>;
 
 const catalogue = messages.status as Record<string, Record<string, string>>;
 

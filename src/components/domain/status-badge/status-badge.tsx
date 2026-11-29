@@ -2,7 +2,7 @@
  * StatusBadge (DESIGN.md → Badges): one component for every status in every area.
  *
  *   <StatusBadge entity="subOrder" status={row.status} />
- *   <StatusBadge entity="stock" status="in_stock" values={{ qty: "24", unit: "kom" }} />
+ *   <StatusBadge entity="stock" status="low_stock" />
  *   <StatusBadge entity="cardPayment" status="refunded" values={{ amount: formatMoney(c) }} />
  *
  * Tone from STATUS_MAP, label from the catalogue (`status.<entity>.<value>`). A hidden status
@@ -26,7 +26,7 @@ export function StatusBadge<E extends StatusEntity>({
 }: {
   entity: E;
   status: StatusValue<E>;
-  /** ICU arguments of the label: stock {qty} {unit}, refunded card payment {amount} (already formatted). */
+  /** ICU arguments of the label: refunded card payment {amount} (already formatted). */
   values?: Record<string, string | number>;
   className?: string;
 }) {

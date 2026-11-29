@@ -238,7 +238,8 @@
       "suspended": "Suspendovan"
     },
     "stock": {
-      "in_stock": "Na stanju · {qty} {unit}",
+      "in_stock": "Na stanju",
+      "low_stock": "Malo na stanju",
       "out_of_stock": "Nema na stanju",
       "unknown": "Dostupnost nepoznata"
     }
