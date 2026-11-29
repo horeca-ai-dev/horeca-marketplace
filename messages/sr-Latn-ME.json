@@ -640,6 +640,49 @@
       }
     }
   },
+  "catalogue": {
+    "units": {
+      "piece": "kom",
+      "box": "kut.",
+      "pack": "pak.",
+      "kg": "kg",
+      "l": "l",
+      "m": "m"
+    },
+    "stock": {
+      "inStock": "Na stanju",
+      "checkedAt": "Provjereno u {time}"
+    },
+    "product": {
+      "breadcrumb": "Putanja do proizvoda",
+      "catalogue": "Katalog",
+      "supplier": "Dobavljač: {name}",
+      "perUnit": "/ {unit}",
+      "vat": "bez PDV-a · PDV {rate} %",
+      "minOrder": "Minimalna količina",
+      "orderStep": "Korak poručivanja",
+      "quantityValue": "{qty} {unit}",
+      "gallery": {
+        "label": "Fotografije proizvoda",
+        "show": "Prikažite fotografiju {n} od {total}",
+        "alt": "{name} — fotografija {n}"
+      },
+      "quantity": {
+        "label": "Količina",
+        "input": "Količina ({unit})",
+        "decrease": "Smanjite količinu",
+        "increase": "Povećajte količinu",
+        "adjusted": "Količinu smo uskladili: najmanje {min}, u koracima od {step}."
+      },
+      "add": "Dodajte u korpu",
+      "addUnavailable": "Korpa još nije dostupna. Dodavanje u korpu stiže uskoro.",
+      "description": "Opis",
+      "specification": "Specifikacija",
+      "sku": "Šifra",
+      "yes": "Da",
+      "no": "Ne"
+    }
+  },
   "email": {
     "layout": {
       "brand": "HoReCa Marketplace",
