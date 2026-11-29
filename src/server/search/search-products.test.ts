@@ -1,47 +1,34 @@
 /**
- * The stub of D7-B2a: its signature, who may call it, and what it answers for now. D7-B2b replaces these tests with the
- * real ones (integration tests against Postgres and Meilisearch).
+ * searchProducts checks its input before it touches Postgres or Meilisearch. The search itself is tested against
+ * the real services in tests/integration/search-products.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { Validation } from "@/server/domain/errors";
 import { ACTORS } from "@/server/domain/testing/authz-harness";
 import { searchProducts } from "./search-products";
 
-const { buyerOwner, buyerMember, supplierOwner, platform } = ACTORS;
+const { buyerOwner } = ACTORS;
+const CATEGORY = "22222222-2222-4222-8222-222222222222";
 
-describe("searchProducts (stub)", () => {
-  it("answers an empty result for every kind of logged-in organization", async () => {
-    for (const actor of [buyerOwner, buyerMember, supplierOwner, platform]) {
-      const result = await searchProducts(actor, {});
-      expect(result).toEqual({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 24,
-        facets: {
-          categories: [],
-          suppliers: [],
-          priceRange: null,
-          attributes: [],
-        },
-      });
-    }
-  });
-
-  it("echoes the page and page size that were asked for", async () => {
-    const result = await searchProducts(buyerOwner, { page: 3, pageSize: 48 });
-    expect([result.page, result.pageSize]).toEqual([3, 48]);
-  });
-
-  it("works without any filters argument", async () => {
-    await expect(searchProducts(buyerOwner)).resolves.toMatchObject({
-      total: 0,
-    });
-  });
-
-  it("validates the filters: field errors, not a crash", async () => {
+describe("searchProducts: input checks before any I/O", () => {
+  it("a price range upside down is a Validation error", async () => {
     await expect(
       searchProducts(buyerOwner, { minPriceCents: 9, maxPriceCents: 1 }),
+    ).rejects.toBeInstanceOf(Validation);
+  });
+
+  it("attribute filters without a category are a Validation error", async () => {
+    await expect(
+      searchProducts(buyerOwner, { attributes: { no_frost: true } }),
+    ).rejects.toBeInstanceOf(Validation);
+  });
+
+  it("unknown keys are a Validation error", async () => {
+    await expect(
+      searchProducts(buyerOwner, {
+        categoryId: CATEGORY,
+        filter: "price_cents > 0",
+      } as never),
     ).rejects.toBeInstanceOf(Validation);
   });
 });

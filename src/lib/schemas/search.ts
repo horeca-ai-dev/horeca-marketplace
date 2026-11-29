@@ -7,9 +7,12 @@
  * server parses again. Unknown keys are rejected. Money is an integer number of cents (rule 7), net of VAT: the
  * search only knows the BASE price, so a buyer's own price is not filterable or sortable (decision 10.8).
  *
- * What a schema cannot know is checked by the server against the database: an attribute filter must name a
- * `filterable` attribute of the chosen category (or of one of its ancestors), and an enum filter must use that
- * attribute's option values. A filter that names anything else is a `Validation` error, never silently ignored.
+ * What a schema cannot know is checked by the server against the database (agreed with D7-A1 on 29.11):
+ *   - an unknown or inactive category (or one under an inactive parent) → NotFound
+ *   - an attribute filter that is not an active filterable attribute of the category, or a supplier that is no longer
+ *     visible → IGNORED and listed in `ignoredFilters` (a stale bookmark must not break the page)
+ *   - a filter of the wrong shape for its attribute (a range on an enum, an option the attribute does not have)
+ *     → `Validation`
  */
 import { z } from "zod";
 import type { PRODUCT_UNITS, ProductStatusValue } from "./product";
@@ -184,9 +187,12 @@ export type AttributeFacet =
       label: string;
       type: "number";
       unit: string | null;
-      /** The lowest and highest value among the results; bounds for a range input. */
-      min: number;
-      max: number;
+      /**
+       * The lowest and highest value among the results (without this attribute's own range); a hint for the range
+       * input. `null` when no result has a value — the facet is still returned, so its input never disappears.
+       */
+      min: number | null;
+      max: number | null;
     };
 
 export type SearchFacets = {
@@ -206,6 +212,12 @@ export type ProductSearchResult = {
   page: number;
   pageSize: number;
   facets: SearchFacets;
+  /**
+   * Filters that were dropped because they are stale (an old bookmark): attribute keys that are no longer an active
+   * filterable attribute of the category, and supplier ids that are no longer visible. The screen can remove them
+   * from the URL. Empty lists when nothing was dropped.
+   */
+  ignoredFilters: { attributes: string[]; suppliers: string[] };
 };
 
 /** The product page. */
