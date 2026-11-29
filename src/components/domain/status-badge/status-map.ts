@@ -135,9 +135,9 @@ export const STATUS_MAP = {
   },
   stock: {
     in_stock: { tone: "positive" },
-    // Same tone as out_of_stock: the label tells them apart (buyers never see a quantity).
+    // Low stock can still be bought; out of stock blocks the add button, like the other negative states.
     low_stock: { tone: "attention" },
-    out_of_stock: { tone: "attention" },
+    out_of_stock: { tone: "negative" },
     unknown: { tone: "neutral" },
   },
 } as const satisfies {

@@ -152,7 +152,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
 | Entity | Status → tone · label |
 |---|---|
 | Sub-order | pending → attention · „Na čekanju" · confirmed → progress · „Potvrđeno" · shipped → progress · „Poslato" · delivered → positive · „Isporučeno" · cancelled → negative · „Otkazano" |
-| Stock | in stock → positive · „Na stanju" · low stock → attention · „Malo na stanju" · out of stock → attention · „Nema na stanju" · unknown → neutral · „Dostupnost nepoznata" (+ caption „Provjereno u 14:32" on the product page). Buyers never see an exact quantity. Low and out of stock share a tone and differ by label — to be judged side by side on the catalogue grid (D7-A1) |
+| Stock | in stock → positive · „Na stanju" · low stock → attention · „Malo na stanju" · out of stock → negative · „Nema na stanju" · unknown → neutral · „Dostupnost nepoznata" (+ caption „Provjereno u 14:32" on the product page). Buyers never see an exact quantity. Low and out of stock have different tones: out of stock blocks the purchase (the add button is disabled), so it is negative like the other "will not happen" states; low stock can still be bought, so it is attention |
 | Card payment | created / pending → attention · „Čeka uplatu" · succeeded → positive · „Plaćeno" · failed → negative · „Odbijeno" · cancelled → negative · „Prekinuto" · expired → negative · „Isteklo" · refunded (partly / fully) → neutral · „Vraćeno 120,00 €" |
 | Order | in_progress → progress · „U toku" · completed → positive · „Završeno" · cancelled → negative · „Otkazano" *(D4-A2)* |
 | Order payment status | unpaid → attention · „Nije plaćeno" · paid → positive · „Plaćeno" · refund_due → attention · „Povraćaj u toku" · not_applicable → hidden (direct-only orders) |
