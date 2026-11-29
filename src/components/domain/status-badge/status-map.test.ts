@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import messages from "../../../../messages/sr-Latn-ME.json";
 import type { StockBadge } from "@/lib/schemas/search";
 import {
+  importStatus,
   orgStatus,
   orderPaymentStatus,
   orderStatus,
@@ -35,6 +36,7 @@ const SOURCES: Record<StatusEntity, readonly string[]> = {
   product: productStatus.enumValues,
   supplier: orgStatus.enumValues,
   stock: STOCK_STATUSES,
+  csvImport: importStatus.enumValues,
 };
 
 // Type level: a stock value the contract gains (Member B's STOCK_BADGES) without a text here fails `tsc`,

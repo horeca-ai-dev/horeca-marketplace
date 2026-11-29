@@ -242,6 +242,15 @@
       "low_stock": "Malo na stanju",
       "out_of_stock": "Nema na stanju",
       "unknown": "Dostupnost nepoznata"
+    },
+    "csvImport": {
+      "uploaded": "Otpremljeno",
+      "validating": "Provjera u toku",
+      "validated": "Čeka potvrdu",
+      "importing": "Uvoz u toku",
+      "completed": "Završeno",
+      "failed": "Nije uspjelo",
+      "cancelled": "Otkazano"
     }
   },
   "common": {
@@ -639,6 +648,103 @@
           "invalid": "Vrijednost ovog atributa nije ispravna."
         }
       }
+    }
+  },
+  "imports": {
+    "description": "Dodajte ili izmijenite više proizvoda odjednom iz CSV fajla. Jedan fajl sadrži proizvode jedne kategorije.",
+    "suspended": "Vaša firma je trenutno suspendovana. Ranije uvoze možete pregledati, ali ne možete pokrenuti novi. Za više informacija obratite se administratoru platforme.",
+    "new": {
+      "heading": "Novi uvoz",
+      "steps": "Izaberite kategoriju i preuzmite njen šablon. Popunite ga i u Excel-u sačuvajte kao „CSV UTF-8“, pa otpremite fajl. Prije uvoza vidjećete izvještaj o svakom redu.",
+      "category": {
+        "label": "Kategorija proizvoda",
+        "placeholder": "Izaberite kategoriju",
+        "help": "Kolone šablona zavise od kategorije."
+      },
+      "template": "Preuzmite šablon",
+      "prompt": "Prevucite CSV fajl ovdje ili ga izaberite sa uređaja.",
+      "choose": "Izaberite fajl",
+      "limits": "Jedan CSV fajl u UTF-8 kodiranju, do {mb} MB i {rows, number} redova.",
+      "needCategory": "Prvo izaberite kategoriju, pa otpremite fajl.",
+      "busy": "Već imate uvoz u toku. Završite ga ili ga otkažite, pa otpremite novi fajl.",
+      "uploading": "Otpremamo… {percent} %",
+      "progressLabel": "Otpremanje fajla {file}",
+      "uploaded": "Fajl „{file}“ je otpremljen. Provjeravamo ga.",
+      "dismiss": "Uklonite poruku o fajlu {file}",
+      "errors": {
+        "type": "Izaberite CSV fajl (.csv). Excel fajl prvo sačuvajte kao „CSV UTF-8“.",
+        "size": "Fajl je veći od {mb} MB.",
+        "empty": "Fajl je prazan.",
+        "category": "Izabrana kategorija više nije dostupna za uvoz. Izaberite drugu.",
+        "forbidden": "Nemate pravo da uvozite proizvode.",
+        "network": "Veza je prekinuta. Provjerite internet i pokušajte ponovo.",
+        "generic": "Fajl nije otpremljen. Pokušajte ponovo."
+      }
+    },
+    "latest": {
+      "heading": "Posljednji uvoz"
+    },
+    "report": {
+      "uploaded": "Otpremljeno {date} u {time}",
+      "unknownCategory": "Kategorija više nije u ponudi",
+      "state": {
+        "uploaded": "Fajl je primljen. Provjera počinje za koji trenutak.",
+        "validating": "Provjeravamo fajl, red po red…",
+        "validated": "Provjera je završena. Ispravni redovi čekaju Vašu potvrdu.",
+        "validatedNone": "Nijedan red nije ispravan. Ispravite fajl prema izvještaju, otkažite ovaj uvoz i otpremite fajl ponovo.",
+        "importing": "Uvozimo proizvode. Kod velikog fajla to može potrajati nekoliko minuta.",
+        "completed": "Uvoz je završen.",
+        "failed": "Uvoz nije uspio.",
+        "cancelled": "Uvoz je otkazan."
+      },
+      "counts": {
+        "label": "Brojke uvoza",
+        "total": "Redova u fajlu",
+        "valid": "Ispravnih",
+        "invalid": "Sa greškama",
+        "created": "Dodato",
+        "updated": "Izmijenjeno",
+        "skipped": "Nije uvezeno"
+      },
+      "issues": {
+        "heading": "Greške po redovima",
+        "caption": "Greške u fajlu {file}",
+        "row": "Red",
+        "column": "Kolona",
+        "message": "Greška",
+        "wholeRow": "Cijeli red",
+        "rowLabel": "Red {row}",
+        "truncated": "Prikazujemo prvih {shown, number} od {total, number} grešaka. Sve su u CSV-u sa greškama."
+      },
+      "downloadErrors": "Preuzmite CSV sa greškama",
+      "confirm": "Uvezite {count, plural, one {# ispravan red} few {# ispravna reda} other {# ispravnih redova}}",
+      "confirming": "Pokrećemo uvoz…",
+      "cancel": "Otkažite uvoz",
+      "cancelling": "Otkazujemo…",
+      "done": {
+        "confirm": "Uvoz je pokrenut.",
+        "cancel": "Uvoz je otkazan."
+      },
+      "slow": "Ovo traje duže nego obično. Osvježite stranicu da vidite trenutno stanje.",
+      "refresh": "Osvježite",
+      "errors": {
+        "notFound": "Ovaj uvoz više nije dostupan. Osvježite stranicu.",
+        "forbidden": "Nemate pravo na ovu radnju.",
+        "generic": "Radnja nije uspjela. Pokušajte ponovo."
+      }
+    },
+    "history": {
+      "heading": "Svi uvozi",
+      "caption": "Uvozi CSV fajlova",
+      "columns": {
+        "file": "Fajl i kategorija",
+        "status": "Status",
+        "rows": "Redova",
+        "invalid": "Sa greškama",
+        "uploaded": "Otpremljeno"
+      },
+      "open": "Izvještaj",
+      "empty": "Još niste uvozili proizvode. Prvi uvoz pokrenite iznad."
     }
   },
   "catalogue": {

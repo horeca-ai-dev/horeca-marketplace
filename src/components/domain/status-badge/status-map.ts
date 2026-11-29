@@ -7,6 +7,7 @@
  * catalogue text, or when a value is listed here that the enum does not have.
  */
 import type {
+  importStatus,
   orgStatus,
   orderPaymentStatus,
   orderStatus,
@@ -72,6 +73,7 @@ type Values = {
   product: EnumValue<typeof productStatus>;
   supplier: EnumValue<typeof orgStatus>;
   stock: (typeof STOCK_STATUSES)[number];
+  csvImport: EnumValue<typeof importStatus>;
 };
 
 export type StatusEntity = keyof Values;
@@ -139,6 +141,16 @@ export const STATUS_MAP = {
     low_stock: { tone: "attention" },
     out_of_stock: { tone: "negative" },
     unknown: { tone: "neutral" },
+  },
+  // The worker is busy (progress) until the report waits for the supplier (attention): confirm or cancel.
+  csvImport: {
+    uploaded: { tone: "progress" },
+    validating: { tone: "progress" },
+    validated: { tone: "attention" },
+    importing: { tone: "progress" },
+    completed: { tone: "positive" },
+    failed: { tone: "negative" },
+    cancelled: { tone: "neutral" },
   },
 } as const satisfies {
   [E in StatusEntity]: Record<StatusValue<E>, StatusEntry>;

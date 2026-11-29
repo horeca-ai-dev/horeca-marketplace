@@ -161,6 +161,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
 | Purchase mode | direct → neutral · „Direktno" · platform → neutral · „Kartica" |
 | Supplier submission | pending → neutral · „Slanje u toku" · accepted → positive · „Prihvaćeno" · rejected → negative · „Odbijeno" · failed → negative · „Slanje nije uspjelo" |
 | Product | draft → neutral · „Nacrt" · active → positive · „Aktivan" · archived → neutral · „Arhiviran" |
+| CSV import | uploaded → progress · „Otpremljeno" · validating → progress · „Provjera u toku" · validated → attention · „Čeka potvrdu" · importing → progress · „Uvoz u toku" · completed → positive · „Završeno" · failed → negative · „Nije uspjelo" · cancelled → neutral · „Otkazano". The worker is busy (progress) until the report waits for the supplier (attention: confirm or cancel) |
 | Supplier organization | approved → positive · „Aktivan" · suspended → negative · „Suspendovan" · *enum-only, no flow:* pending → attention · „Na čekanju" · rejected → negative · „Odbijen" *(created as approved by the admin — no pending / rejected flow)* |
 | RFQ (stretch) | open → progress · quoted → attention · accepted → positive · closed → neutral |
 

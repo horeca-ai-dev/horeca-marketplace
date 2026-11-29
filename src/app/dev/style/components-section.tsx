@@ -169,6 +169,22 @@ export function ComponentsSection({ searchParams }: { searchParams: Params }) {
               <StatusBadge entity="submission" status="pending" />
               <StatusBadge entity="submission" status="failed" />
             </dd>
+            <dt className="text-muted-foreground">Uvoz CSV-a</dt>
+            <dd className="flex flex-wrap gap-2">
+              {(
+                [
+                  "uploaded",
+                  "validating",
+                  "validated",
+                  "importing",
+                  "completed",
+                  "failed",
+                  "cancelled",
+                ] as const
+              ).map((s) => (
+                <StatusBadge key={s} entity="csvImport" status={s} />
+              ))}
+            </dd>
             <dt className="text-muted-foreground">
               Plaćanje porudžbine (not_applicable → ništa)
             </dt>
