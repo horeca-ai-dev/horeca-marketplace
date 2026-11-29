@@ -60,8 +60,9 @@ const BADGE_SETS: { title: string; badges: [Tone, string][] }[] = [
   {
     title: "Stock",
     badges: [
-      ["positive", "Na stanju · 24 kom"],
-      ["attention", "Nema na stanju"],
+      ["positive", "Na stanju"],
+      ["attention", "Malo na stanju"],
+      ["negative", "Nema na stanju"],
       ["neutral", "Dostupnost nepoznata"],
     ],
   },
@@ -622,13 +623,13 @@ export default async function StylePreviewPage({
             name="Profesionalni frižider za restoran, 700 l, inox"
             supplier="HoReCa Oprema Bar d.o.o."
             price="1.234,56 €"
-            badge={<Badge tone="positive">Na stanju · 24 kom</Badge>}
+            badge={<Badge tone="positive">Na stanju</Badge>}
           />
           <Tile
             name="Maslinovo ulje ekstra djevičansko, 5 l"
             supplier="Voćar Zeta d.o.o."
             price="78,00 €"
-            badge={<Badge tone="attention">Nema na stanju</Badge>}
+            badge={<Badge tone="negative">Nema na stanju</Badge>}
             disabled
           />
           <Tile
