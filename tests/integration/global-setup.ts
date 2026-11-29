@@ -1,6 +1,7 @@
 /**
- * Vitest global setup for `pnpm test:integration` (D3-B1; Garage added in D5-B3b): throw-away Postgres and
- * Garage in Docker (Testcontainers).
+ * Vitest global setup for `pnpm test:integration` (D3-B1; Garage added in D5-B3b, Meilisearch in D7-B1): throw-away
+ * Postgres, Garage and Meilisearch in Docker (Testcontainers). Meilisearch gets a random master key in MEILI_HOST /
+ * MEILI_API_KEY; the search tests use their own index names.
  *
  *   1. start the SAME Postgres image as docker-compose.dev.yml, with the SAME init script that creates the
  *      three logins (horeca_owner / horeca_app / horeca_worker) — locally, in CI and on the server
@@ -47,6 +48,40 @@ function garageImage(): string {
   if (!image)
     throw new Error("No garage image found in docker-compose.dev.yml");
   return image;
+}
+
+/** Same for Meilisearch. */
+function meiliImage(): string {
+  const image = /^\s*image:\s*(getmeili\/meilisearch:\S+)\s*$/m.exec(
+    compose(),
+  )?.[1];
+  if (!image)
+    throw new Error("No meilisearch image found in docker-compose.dev.yml");
+  return image;
+}
+
+/** Meilisearch with a random master key (D7-B1); tests use their own index names, never `products`. */
+async function startMeilisearch(): Promise<{
+  container: StartedTestContainer;
+  env: Record<string, string>;
+}> {
+  const masterKey = randomBytes(24).toString("hex");
+  const container = await new GenericContainer(meiliImage())
+    .withEnvironment({
+      MEILI_ENV: "development",
+      MEILI_MASTER_KEY: masterKey,
+      MEILI_NO_ANALYTICS: "true",
+    })
+    .withExposedPorts(7700)
+    .withWaitStrategy(Wait.forHttp("/health", 7700))
+    .start();
+  return {
+    container,
+    env: {
+      MEILI_HOST: `http://${container.getHost()}:${container.getMappedPort(7700)}`,
+      MEILI_API_KEY: masterKey,
+    },
+  };
 }
 
 const password = () => randomBytes(16).toString("hex");
@@ -206,23 +241,37 @@ async function startGarage(): Promise<{
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
-  // Both containers start at the same time; Garage's setup runs while Postgres boots.
-  const [pg, ga] = await Promise.allSettled([startPostgres(), startGarage()]);
-  if (pg.status === "rejected" || ga.status === "rejected") {
-    // One of the two failed: do not leave the other one running.
+  // All containers start at the same time; Garage's setup runs while Postgres boots.
+  const [pg, ga, me] = await Promise.allSettled([
+    startPostgres(),
+    startGarage(),
+    startMeilisearch(),
+  ]);
+  if (
+    pg.status === "rejected" ||
+    ga.status === "rejected" ||
+    me.status === "rejected"
+  ) {
+    // One of them failed: do not leave the others running.
     if (pg.status === "fulfilled") await pg.value.container.stop();
     if (ga.status === "fulfilled") await ga.value.container.stop();
-    throw pg.status === "rejected"
-      ? pg.reason
-      : (ga as PromiseRejectedResult).reason;
+    if (me.status === "fulfilled") await me.value.container.stop();
+    const failed = [pg, ga, me].find((r) => r.status === "rejected") as
+      PromiseRejectedResult | undefined;
+    throw failed?.reason;
   }
   const postgres = pg.value;
   const garage = ga.value;
+  const meili = me.value;
 
-  Object.assign(process.env, postgres.urls, garage.env);
+  Object.assign(process.env, postgres.urls, garage.env, meili.env);
 
   const stopAll = async () => {
-    await Promise.all([postgres.container.stop(), garage.container.stop()]);
+    await Promise.all([
+      postgres.container.stop(),
+      garage.container.stop(),
+      meili.container.stop(),
+    ]);
   };
 
   try {
