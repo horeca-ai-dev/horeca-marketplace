@@ -9,7 +9,8 @@ import type { SearchProductsInput } from "@/lib/schemas/search";
 /** The catalogue is the buyer area's home page (`nav.ts`). */
 export const CATALOGUE_HREF = "/buyer";
 
-const CATEGORY_PARAM = "categoryId" satisfies keyof SearchProductsInput;
+/** The parameter the breadcrumb and the catalogue (catalogue-url.ts) share. */
+export const CATEGORY_PARAM = "categoryId" satisfies keyof SearchProductsInput;
 
 /** The catalogue narrowed to one category (and everything below it). */
 export function catalogueCategoryHref(categoryId: string): string {
