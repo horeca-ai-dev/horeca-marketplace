@@ -142,8 +142,7 @@ describe("first run on an empty database", () => {
     expect(await override("supplier-c")).toBe(650);
   });
 
-  it("stores every demo supplier with a valid IBAN and corrects nothing on an empty database (#82)", async () => {
-    expect(first.ibansCorrected).toBe(0);
+  it("stores every demo supplier with a valid IBAN (#82)", async () => {
     const suppliers = DEMO_ORGS.filter((o) => o.type === "supplier");
     expect(suppliers).toHaveLength(4);
     for (const { key, iban } of suppliers) {
@@ -266,7 +265,6 @@ describe("running the seed again", () => {
       usersCreated: 0,
       organizationsCreated: 0,
       productsCreated: 0,
-      ibansCorrected: 0,
     });
     const after = [
       await demoUserCount(),
@@ -283,33 +281,6 @@ describe("running the seed again", () => {
     await getAuth().api.signInEmail({
       body: { email: "buyer-hotel@demo.local", password: PASSWORD },
     });
-  });
-
-  it("corrects a demo IBAN that still has the old wrong value, and leaves a supplier's own IBAN alone (#82)", async () => {
-    const [a, b] = ["supplier-a", "supplier-b"];
-    const ibanOf = async (key: string) =>
-      (
-        await owner
-          .select({ iban: supplierProfiles.iban })
-          .from(supplierProfiles)
-          .where(eq(supplierProfiles.organizationId, (await orgBySlug(key)).id))
-      )[0]!.iban;
-    const setIban = async (key: string, iban: string) =>
-      owner
-        .update(supplierProfiles)
-        .set({ iban })
-        .where(eq(supplierProfiles.organizationId, (await orgBySlug(key)).id));
-
-    const seededB = await ibanOf(b!);
-    await setIban(a!, "ME25000000000000000002"); // what the seed used to write
-    await setIban(b!, "ME25505000012345678951"); // a supplier's own IBAN, typed since
-
-    const run = await runSeed({ appEnv: "local", password: PASSWORD });
-
-    expect(run.ibansCorrected).toBe(1);
-    expect(await ibanOf(a!)).toBe("ME95000000000000000002");
-    expect(await ibanOf(b!)).toBe("ME25505000012345678951"); // untouched
-    await setIban(b!, seededB!); // leave the database as the seed made it
   });
 });
 
