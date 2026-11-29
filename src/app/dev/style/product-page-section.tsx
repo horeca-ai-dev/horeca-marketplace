@@ -2,7 +2,7 @@
  * /dev/style → "Product page" (D7-A2): the real components of the buyer's product page, drawn from the sample
  * ProductDetail — the route itself answers 404 until `getProductDetail` is real (D7-B2b).
  *
- *   ?product=in_stock | out_of_stock | unknown | bare     which sample
+ *   ?product=in_stock | low_stock | out_of_stock | unknown | bare    which sample
  *   ?images=<uuid>,<uuid>                                 real `ready` image ids instead of the invented ones
  *
  * Two things differ from the real page, both only here: the page has a second H1 (this sheet has its own), and
@@ -27,6 +27,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 const VARIANT_LABELS: Record<SampleVariant, string> = {
   in_stock: "In stock",
+  low_stock: "Low stock",
   out_of_stock: "Out of stock",
   unknown: "Availability unknown",
   bare: "No photos, no attributes",

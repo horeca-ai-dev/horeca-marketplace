@@ -9,7 +9,7 @@
  * `ready` images from the local database: /dev/style?images=<uuid>,<uuid> (see `parseSampleImageIds`).
  */
 import { z } from "zod";
-import type { ProductDetail } from "@/lib/schemas/search";
+import { STOCK_BADGES, type ProductDetail } from "@/lib/schemas/search";
 
 const FULL = {
   id: "0b6f7c2e-5a1d-4c3b-9e8f-1a2b3c4d5e01",
@@ -109,17 +109,16 @@ const FULL = {
   stockFetchedAt: "2026-11-29T13:32:00.000Z",
 } satisfies ProductDetail;
 
-/** The states the section can show; the first is the default. */
-export const SAMPLE_VARIANTS = [
-  "in_stock",
-  "out_of_stock",
-  "unknown",
-  "bare",
-] as const;
+/**
+ * The states the section can show; the first is the default. One per value of the contract's stock badge
+ * (spread from `STOCK_BADGES`, so a new value there needs a sample here or the build fails), plus `bare`.
+ */
+export const SAMPLE_VARIANTS = [...STOCK_BADGES, "bare"] as const;
 export type SampleVariant = (typeof SAMPLE_VARIANTS)[number];
 
 const VARIANTS: Record<SampleVariant, ProductDetail> = {
   in_stock: FULL,
+  low_stock: { ...FULL, stock: "low_stock" },
   out_of_stock: { ...FULL, stock: "out_of_stock" },
   // The supplier's stock service never answered: no badge time either.
   unknown: { ...FULL, stock: "unknown", stockFetchedAt: null },
