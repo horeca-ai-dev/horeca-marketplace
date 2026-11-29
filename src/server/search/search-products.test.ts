@@ -1,12 +1,10 @@
 /**
- * The stubs of D7-B2a: their signatures, who may call them, and what they answer for now. D7-B2b replaces these
- * tests with the real ones (integration tests against Postgres and Meilisearch).
+ * The stub of D7-B2a: its signature, who may call it, and what it answers for now. D7-B2b replaces these tests with the
+ * real ones (integration tests against Postgres and Meilisearch).
  */
 import { describe, expect, it } from "vitest";
-import { getProductDetail } from "@/server/domain/product-detail";
-import { NotFound, Validation } from "@/server/domain/errors";
+import { Validation } from "@/server/domain/errors";
 import { ACTORS } from "@/server/domain/testing/authz-harness";
-import type { Tx } from "@/server/db/tx";
 import { searchProducts } from "./search-products";
 
 const { buyerOwner, buyerMember, supplierOwner, platform } = ACTORS;
@@ -45,16 +43,5 @@ describe("searchProducts (stub)", () => {
     await expect(
       searchProducts(buyerOwner, { minPriceCents: 9, maxPriceCents: 1 }),
     ).rejects.toBeInstanceOf(Validation);
-  });
-});
-
-describe("getProductDetail (stub)", () => {
-  const noTx = undefined as unknown as Tx;
-  const id = "33333333-3333-4333-8333-333333333333";
-
-  it("answers NotFound for now", async () => {
-    await expect(getProductDetail(noTx, buyerOwner, id)).rejects.toBeInstanceOf(
-      NotFound,
-    );
   });
 });
