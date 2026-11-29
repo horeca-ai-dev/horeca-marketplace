@@ -147,27 +147,55 @@ export async function applyProductIndexSettings(
   );
 }
 
+// Per process and index: the settings are applied before the first sync (a failure is retried next time).
+const settingsApplied = new Map<string, Promise<void>>();
+
+/** `applyProductIndexSettings` once per process for this index (the worker's sync jobs). */
+export function ensureProductIndexSettings(
+  options: SearchOptions = {},
+): Promise<void> {
+  const uid = options.index ?? PRODUCTS_INDEX;
+  let pending = settingsApplied.get(uid);
+  if (!pending) {
+    pending = applyProductIndexSettings(options).catch((error: unknown) => {
+      settingsApplied.delete(uid);
+      throw error;
+    });
+    settingsApplied.set(uid, pending);
+  }
+  return pending;
+}
+
 /**
  * Brings the given products in the index up to date: visible ones are added or replaced (the whole document, so a
  * value that was removed in Postgres disappears), the others are removed. Unknown ids are removed too (harmless).
+ * Works in batches, so all products of a large supplier fit.
  */
 export async function syncProducts(
   productIds: readonly string[],
   options: SearchOptions = {},
 ): Promise<{ indexed: number; removed: number }> {
   const ids = [...new Set(productIds)];
-  if (ids.length === 0) return { indexed: 0, removed: 0 };
   const index = indexOf(options);
+  let indexed = 0;
+  let removed = 0;
 
-  const documents = await withSystemTx((tx) => loadVisibleDocuments(tx, ids));
-  const shown = new Set(documents.map((d) => d.id));
-  const hidden = ids.filter((id) => !shown.has(id));
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const chunk = ids.slice(i, i + BATCH);
+    const documents = await withSystemTx((tx) =>
+      loadVisibleDocuments(tx, chunk),
+    );
+    const shown = new Set(documents.map((d) => d.id));
+    const hidden = chunk.filter((id) => !shown.has(id));
 
-  if (documents.length > 0) {
-    await waitOk(index.addDocuments(documents, { primaryKey: "id" }));
+    if (documents.length > 0) {
+      await waitOk(index.addDocuments(documents, { primaryKey: "id" }));
+    }
+    if (hidden.length > 0) await waitOk(index.deleteDocuments(hidden));
+    indexed += documents.length;
+    removed += hidden.length;
   }
-  if (hidden.length > 0) await waitOk(index.deleteDocuments(hidden));
-  return { indexed: documents.length, removed: hidden.length };
+  return { indexed, removed };
 }
 
 /**

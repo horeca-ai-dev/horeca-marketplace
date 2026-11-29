@@ -656,6 +656,33 @@ describe("processCsvImport: import — status", () => {
     expect((await bySku("DRAFT-1"))!.status).toBe("active");
   });
 
+  it("the search index follows the import for free: every product it changes gets a search.sync job, a new draft none (D7-B1b)", async () => {
+    const syncJobs = async (productId: string) =>
+      (
+        await owner.execute<{ n: number }>(
+          sql`select count(*)::int as n from pgboss.job where name = 'search.sync' and data->>'productId' = ${productId}`,
+        )
+      ).rows[0]!.n;
+    await seedProduct("LIVE-1", { status: "active" });
+    await seedProduct("DRAFT-1", { status: "draft" });
+    const id = await confirmedImport(
+      csv(
+        [
+          row("LIVE-1", { name: "Novo ime" }, WITH_STATUS),
+          row("DRAFT-1", { status: "active" }, WITH_STATUS),
+          row("NEW-1", {}, WITH_STATUS),
+        ],
+        WITH_STATUS,
+      ),
+    );
+    await runImport(id);
+
+    // LIVE-1 updated (1 job); DRAFT-1 updated and activated (2 jobs, synced together); NEW-1 created as a draft (none).
+    expect(await syncJobs((await bySku("LIVE-1"))!.id)).toBe(1);
+    expect(await syncJobs((await bySku("DRAFT-1"))!.id)).toBe(2);
+    expect(await syncJobs((await bySku("NEW-1"))!.id)).toBe(0);
+  });
+
   it("a NEW product is a draft unless the row says active", async () => {
     const id = await confirmedImport(
       csv(

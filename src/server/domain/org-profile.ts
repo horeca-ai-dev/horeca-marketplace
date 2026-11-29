@@ -23,6 +23,7 @@ import { warnIfEmptyRead } from "@/server/db/rls-debug";
 import { orgProfiles } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import { getLogger } from "@/server/logger";
+import { enqueueSupplierSearchSync } from "@/server/search/sync-jobs";
 import type { Actor } from "./actor";
 import { recordAudit } from "./audit";
 import { Conflict, Forbidden, NotFound } from "./errors";
@@ -168,6 +169,10 @@ export async function updateOrgProfile(
     before,
     after,
   });
+  // A supplier's legal name is in each of its search documents (D7-B1b).
+  if (current.type === "supplier" && "legalName" in after) {
+    await enqueueSupplierSearchSync(tx, actor.orgId);
+  }
   return toRecord(updated);
 }
 

@@ -17,6 +17,10 @@ import { processEmailSend } from "@/server/jobs/email-send";
 import { processImagePurge } from "@/server/jobs/image-purge";
 import { processImageResize } from "@/server/jobs/image-resize";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
+import {
+  parseSearchSyncBatch,
+  processSearchSync,
+} from "@/server/jobs/search-sync";
 import { getLogger } from "@/server/logger";
 
 const log = getLogger("worker");
@@ -68,6 +72,12 @@ async function main() {
       isLastAttempt: job.retryCount >= job.retryLimit,
     }),
   );
+
+  // Search sync in batches of up to 100 jobs (a CSV import enqueues one per changed product). A malformed payload is
+  // skipped inside processSearchSync's parser, not allowed to fail the batch.
+  await boss.work("search.sync", { batchSize: 100 }, async (jobs) => {
+    await processSearchSync(parseSearchSyncBatch(jobs.map((job) => job.data)));
+  });
 
   log.info("started");
 }

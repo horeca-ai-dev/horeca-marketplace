@@ -13,6 +13,7 @@ import { env } from "@/env.core";
 import { isValidIban, normalizeIban } from "@/lib/schemas/company";
 import { getAuth } from "@/server/auth/auth";
 import { closeDb } from "@/server/db/client";
+import { stopWebBoss } from "@/server/jobs/boss";
 import * as schema from "@/server/db/schema";
 import { DEMO_ORGS, demoUsers } from "@/server/db/seed/demo-data";
 import { ensureDemoUser } from "@/server/db/seed/demo";
@@ -73,6 +74,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await ownerPool.end();
+  await stopWebBoss(); // the seed's product services enqueue search syncs (D7-B1b)
   await closeDb();
 });
 
