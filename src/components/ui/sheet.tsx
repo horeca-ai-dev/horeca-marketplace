@@ -37,7 +37,8 @@ function SheetContent({
   closeLabel,
   ...props
 }: ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: "left" | "right";
+  /** `bottom`: a sheet as wide as the screen, as high as its content (at most 85 % of the screen). */
+  side?: "left" | "right" | "bottom";
   closeLabel: string;
 }) {
   return (
@@ -52,8 +53,11 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-y-0 z-50 flex h-full w-4/5 max-w-80 flex-col bg-background shadow-float",
+          "fixed z-50 flex flex-col bg-background shadow-float",
           ANIMATION,
+          side !== "bottom" && "inset-y-0 h-full w-4/5 max-w-80",
+          side === "bottom" &&
+            "inset-x-0 bottom-0 max-h-[85dvh] w-full rounded-t-md border-t border-border data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           side === "right" &&
             "right-0 border-l border-border data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
           side === "left" &&
