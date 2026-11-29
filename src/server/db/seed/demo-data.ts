@@ -4,7 +4,7 @@
  * Everything is FICTIONAL: company names, tax IDs (PIB), addresses and IBANs. Decision 012 §9: production
  * shows fictional supplier names unless the mentors confirm real companies agreed. The IBANs are made up
  * (account numbers 0…01 to 0…07, no real bank) but their check digits are CORRECT, so the company page accepts
- * them unchanged. Until 28.11 they were wrong on purpose; `iban-fix.ts` corrects the rows seeded back then.
+ * them unchanged (`demo-ibans.test.ts`). Until 28.11 they were wrong on purpose (issue #82).
  *
  * Suppliers are created directly as `approved` (registration is for buyers only, decision 012 §8; the
  * admin's "Create supplier" screen comes on D16). Supplier C has a commission override of 650 bps and
