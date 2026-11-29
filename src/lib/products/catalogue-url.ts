@@ -63,11 +63,8 @@ export function isUrlNumber(value: number): boolean {
   return DECIMAL.test(String(value));
 }
 
-/**
- * How many suppliers, or options of one enum attribute, a filter may name — the schema's limit (it does
- * not export one; catalogue-url.test.ts fails if the two drift apart).
- */
-export const FILTER_VALUES_MAX = 20;
+/** How many suppliers, or options of one enum attribute, a filter may name — the schema's own limit. */
+export { FILTER_VALUES_MAX } from "@/lib/schemas/search";
 
 /** Sorts that have a direction; `relevance` has none and `newest` is always newest first. */
 const DIRECTED_SORTS: readonly SearchSortKey[] = ["price", "name"];

@@ -32,6 +32,8 @@ export const SEARCH_DEFAULT_PAGE_SIZE = 24;
 export const SEARCH_MAX_PAGE_SIZE = 60;
 /** Meilisearch only pages through the first 1,000 hits (`maxTotalHits`); `total` never exceeds it. */
 export const SEARCH_MAX_HITS = 1000;
+/** How many suppliers, or options of one enum attribute, one filter may name. */
+export const FILTER_VALUES_MAX = 20;
 
 const MAX_PRICE_CENTS = 100_000_000; // same ceiling as `products.basePriceCents`
 
@@ -64,7 +66,7 @@ const numberRange = z
  */
 export const attributeFilterSchema = z.union([
   z.boolean(),
-  z.array(z.string().min(1).max(100)).min(1).max(20),
+  z.array(z.string().min(1).max(100)).min(1).max(FILTER_VALUES_MAX),
   numberRange,
 ]);
 export type AttributeFilter = z.infer<typeof attributeFilterSchema>;
@@ -86,7 +88,10 @@ export const searchProductsSchema = z
     minPriceCents: z.number().int().min(0).max(MAX_PRICE_CENTS).optional(),
     maxPriceCents: z.number().int().min(0).max(MAX_PRICE_CENTS).optional(),
     /** Organization ids; a product matches when it belongs to ANY of them. */
-    supplierIds: z.array(z.string().min(1).max(64)).max(20).optional(),
+    supplierIds: z
+      .array(z.string().min(1).max(64))
+      .max(FILTER_VALUES_MAX)
+      .optional(),
     /** attribute key → filter. Only together with `categoryId`. Different keys must ALL match. */
     attributes: z.record(attributeKey, attributeFilterSchema).optional(),
     sort: z.enum(SEARCH_SORT_KEYS).default("relevance"),
