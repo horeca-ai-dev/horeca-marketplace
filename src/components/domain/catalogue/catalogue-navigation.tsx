@@ -11,6 +11,10 @@
  *   page.)
  * - a page change scrolls back to the top of the results once they are there.
  *
+ * - may carry the state it is going to (`optimistic`): until the server answers, the controls already show
+ *   it — a ticked checkbox is ticked at once, not when the results arrive. React drops it when the
+ *   transition ends, so the URL is the truth again.
+ *
  * ResultAnnouncer tells screen readers the new result count after each change.
  */
 import {
@@ -19,6 +23,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useTransition,
   type ComponentProps,
@@ -43,10 +48,14 @@ import { RESULTS_ID } from "./layout";
 type NavigateOptions = {
   /** Scroll to the top of the results when they arrive (a page change). */
   toResults?: boolean;
+  /** The state the href leads to, shown by the controls while the navigation is on its way. */
+  optimistic?: SearchProductsFilters;
 };
 
 type Navigation = {
   pending: boolean;
+  /** Set only while a navigation that named its target state is pending. */
+  optimistic: SearchProductsFilters | null;
   navigate: (href: string, options?: NavigateOptions) => void;
 };
 
@@ -55,14 +64,19 @@ const NavigationContext = createContext<Navigation | null>(null);
 export function CatalogueNavigation({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [optimistic, setOptimistic] =
+    useOptimistic<SearchProductsFilters | null>(null);
   const scrollWhenDone = useRef(false);
 
   const navigate = useCallback(
     (href: string, options?: NavigateOptions) => {
       scrollWhenDone.current = options?.toResults ?? false;
-      startTransition(() => navigateTable(router, href));
+      startTransition(() => {
+        setOptimistic(options?.optimistic ?? null);
+        navigateTable(router, href);
+      });
     },
-    [router],
+    [router, setOptimistic],
   );
 
   useEffect(() => {
@@ -71,7 +85,10 @@ export function CatalogueNavigation({ children }: { children: ReactNode }) {
     document.getElementById(RESULTS_ID)?.scrollIntoView({ block: "start" });
   }, [pending]);
 
-  const value = useMemo(() => ({ pending, navigate }), [pending, navigate]);
+  const value = useMemo(
+    () => ({ pending, optimistic, navigate }),
+    [pending, optimistic, navigate],
+  );
   return (
     <NavigationContext.Provider value={value}>
       {children}
@@ -87,20 +104,31 @@ export function useCatalogueNavigation(): Navigation {
   return navigation;
 }
 
-/** The state the URL holds now, and the link to any other state (on whatever path the catalogue is). */
+/**
+ * The catalogue's state — the URL's, or the one a pending change is going to — with the link to any other
+ * state (on whatever path the catalogue is) and `go`, which navigates there.
+ */
 export function useCatalogueUrl(): {
   filters: SearchProductsFilters;
   hrefFor: (filters: SearchProductsFilters) => string;
+  go: (
+    filters: SearchProductsFilters,
+    options?: { toResults?: boolean },
+  ) => void;
 } {
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  return useMemo(
-    () => ({
-      filters: readCatalogueQuery(query),
-      hrefFor: (filters) => catalogueHref(pathname, query, filters),
-    }),
-    [pathname, query],
-  );
+  const { optimistic, navigate } = useCatalogueNavigation();
+  return useMemo(() => {
+    const hrefFor = (filters: SearchProductsFilters) =>
+      catalogueHref(pathname, query, filters);
+    return {
+      filters: optimistic ?? readCatalogueQuery(query),
+      hrefFor,
+      go: (filters, options) =>
+        navigate(hrefFor(filters), { ...options, optimistic: filters }),
+    };
+  }, [pathname, query, optimistic, navigate]);
 }
 
 const isPlainClick = (event: MouseEvent) =>
@@ -138,12 +166,35 @@ export function CatalogueLink({
   );
 }
 
+/** A link to the catalogue in the state `to` — a filter added, removed or changed. */
+export function FilterLink({
+  to,
+  ...props
+}: Omit<ComponentProps<typeof CatalogueLink>, "href" | "onClick"> & {
+  to: SearchProductsFilters;
+}) {
+  const { hrefFor, go } = useCatalogueUrl();
+  const href = hrefFor(to);
+  return (
+    <Link
+      {...props}
+      {...TABLE_LINK}
+      href={href}
+      onClick={(event) => {
+        if (!isPlainClick(event)) return;
+        event.preventDefault();
+        go(to);
+      }}
+    />
+  );
+}
+
 /** The no-results action: the catalogue without the query and without filters (the sort stays). */
 export function ClearSearchLink(
-  props: Omit<ComponentProps<typeof CatalogueLink>, "href">,
+  props: Omit<ComponentProps<typeof FilterLink>, "to">,
 ) {
-  const { filters, hrefFor } = useCatalogueUrl();
-  return <CatalogueLink {...props} href={hrefFor(clearSearch(filters))} />;
+  const { filters } = useCatalogueUrl();
+  return <FilterLink {...props} to={clearSearch(filters)} />;
 }
 
 /** The results, or — while a change is on its way — `skeleton` in their place. */

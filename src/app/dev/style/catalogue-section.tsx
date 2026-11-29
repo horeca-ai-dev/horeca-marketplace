@@ -4,9 +4,10 @@
  *
  *   ?catalogue=results | empty     which sample (empty + a query or a filter = "nothing matches")
  *   ?images=<uuid>,<uuid>          real `ready` image ids on the tiles (the "Product page" parameter)
- *   ?q= ?sort= ?page= …            the catalogue's own parameters: the controls here write them into THIS
- *                                  page's URL, exactly as on /buyer. The sample does not search or sort —
- *                                  only the page number changes what is shown. (`sort`, `dir` and
+ *   ?q= ?sort= ?page= ?attr.* …    the catalogue's own parameters: the controls, the filter panel and the
+ *                                  chips write them into THIS page's URL, exactly as on /buyer. The
+ *                                  sample does not search, filter or sort: the tiles change only with
+ *                                  the page number, the panel's facets only with the chosen category. (`sort`, `dir` and
  *                                  `page` are also the demo DataTable's parameters further up this
  *                                  sheet, so the two samples move each other; on /buyer there is one.)
  */
@@ -23,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   readCatalogueSample,
+  sampleCategoryPath,
   sampleSearchResult,
   type CatalogueSample,
 } from "./catalogue-fixture";
@@ -48,7 +50,12 @@ export function CatalogueSection({
   const imageIds = parseSampleImageIds(one(searchParams.images));
   const query = toUrlSearchParams(searchParams);
   const filters = readCatalogueQuery(query);
-  const result = sampleSearchResult({ sample, page: filters.page, imageIds });
+  const result = sampleSearchResult({
+    sample,
+    page: filters.page,
+    imageIds,
+    categoryId: filters.categoryId,
+  });
 
   // A state link starts the catalogue over (no query, no page) and keeps the other sections' parameters.
   const stateHref = (state: (typeof STATES)[number]) => {
@@ -64,7 +71,7 @@ export function CatalogueSection({
     <div id="catalogue">
       <Section
         title="Catalogue"
-        note="The buyer's catalogue (D7-A1) from a sample search result: 20 products in pages of 8. Low stock and out of stock sit next to each other (tiles 5 and 6). Add ?images=<uuid>,<uuid> to see real photos. The add buttons stay off until the cart exists (D8-A1); the filter rail and the chips come with the second part."
+        note="The buyer's catalogue (D7-A1) from a sample search result: 20 products in pages of 8. Low stock and out of stock sit next to each other (tiles 5 and 6). Add ?images=<uuid>,<uuid> to see real photos. Choose a category in the panel to get the attribute filters (one of each type). The filters and chips write the URL, but the sample tiles are never filtered. The add buttons stay off until the cart exists (D8-A1)."
       >
         <div className="mb-6 flex flex-wrap gap-2">
           {STATES.map((state) => (
@@ -84,7 +91,11 @@ export function CatalogueSection({
             </Button>
           ))}
         </div>
-        <CatalogueView result={result} filters={filters} />
+        <CatalogueView
+          result={result}
+          filters={filters}
+          categoryPath={sampleCategoryPath(filters.categoryId)}
+        />
       </Section>
     </div>
   );

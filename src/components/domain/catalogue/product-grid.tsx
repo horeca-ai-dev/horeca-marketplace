@@ -11,6 +11,7 @@ import type { ProductCard } from "@/lib/schemas/search";
 import { cn } from "@/lib/utils";
 import {
   GRID,
+  RAIL,
   SKELETON_TILES,
   SUMMARY,
   TILE,
@@ -21,6 +22,7 @@ import {
   TOOLBAR,
   TOOLBAR_SEARCH,
   TOOLBAR_SORT,
+  WITH_RAIL,
 } from "./layout";
 import { ProductTile } from "./product-tile";
 
@@ -112,11 +114,26 @@ export function CatalogueSkeleton() {
   return (
     <div aria-busy="true" data-slot="catalogue-skeleton">
       <span className="sr-only">{t("loading")}</span>
-      <ToolbarSkeleton />
-      <div className={SUMMARY}>
-        <Skeleton className="h-5 w-28" />
+      <div className={WITH_RAIL}>
+        {/* The rail: a group title (20 px) and a few rows, twice. */}
+        <div className={cn(RAIL, "space-y-6")}>
+          {[5, 3].map((rows) => (
+            <div key={rows} className="space-y-3">
+              <Skeleton className="h-5 w-24" />
+              {Array.from({ length: rows }, (_, i) => (
+                <Skeleton key={i} className="h-4 w-full" />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="min-w-0">
+          <ToolbarSkeleton />
+          <div className={SUMMARY}>
+            <Skeleton className="h-5 w-28" />
+          </div>
+          <ProductGridSkeleton />
+        </div>
       </div>
-      <ProductGridSkeleton />
     </div>
   );
 }
