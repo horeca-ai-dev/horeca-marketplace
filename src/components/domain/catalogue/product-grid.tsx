@@ -1,0 +1,122 @@
+/**
+ * The catalogue's grid of tiles and its skeletons (D7-A1; DESIGN.md → States, "Loading": a grid loads as
+ * square tiles of the final size, no spinner, no pulse).
+ *
+ * The skeleton tile is built from the same classes as ProductTile (layout.ts), block for block: the
+ * square, two name lines, the supplier line, the badge line, the price with its note, the button.
+ */
+import { useTranslations } from "next-intl";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ProductCard } from "@/lib/schemas/search";
+import { cn } from "@/lib/utils";
+import {
+  GRID,
+  SKELETON_TILES,
+  SUMMARY,
+  TILE,
+  TILE_BADGE,
+  TILE_BODY,
+  TILE_NAME,
+  TILE_PRICE,
+  TOOLBAR,
+  TOOLBAR_SEARCH,
+  TOOLBAR_SORT,
+} from "./layout";
+import { ProductTile } from "./product-tile";
+
+export function ProductGrid({
+  items,
+  addNoticeId,
+}: {
+  items: ProductCard[];
+  addNoticeId: string;
+}) {
+  return (
+    <ul className={GRID}>
+      {items.map((product) => (
+        <li key={product.id} className="min-w-0">
+          <ProductTile product={product} addNoticeId={addNoticeId} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TileSkeleton() {
+  return (
+    <div className={TILE}>
+      <Skeleton className="aspect-square w-full rounded-b-none" />
+      <div className={TILE_BODY}>
+        <div className={cn(TILE_NAME, "flex flex-col justify-center gap-2")}>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-1/2" />
+        </div>
+        <div className={TILE_BADGE}>
+          <Skeleton className="h-6 w-24" />
+        </div>
+        <div className={TILE_PRICE}>
+          {/* The price line (26 px) and the note under it (16 px). */}
+          <div className="flex h-[26px] items-center">
+            <Skeleton className="h-5 w-24" />
+          </div>
+          <div className="flex h-4 items-center">
+            <Skeleton className="h-3 w-16" />
+          </div>
+        </div>
+        <Skeleton className="h-(--control-h) w-full" />
+      </div>
+    </div>
+  );
+}
+
+/** As many grey tiles as there were (or will probably be) real ones. */
+export function ProductGridSkeleton({
+  count = SKELETON_TILES,
+}: {
+  count?: number;
+}) {
+  return (
+    <div className={GRID} data-slot="product-grid-skeleton">
+      {Array.from({ length: Math.max(1, count) }, (_, i) => (
+        <TileSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+/** The search box and the sort select: a label line (20 px) 4 px above a control. */
+function ToolbarSkeleton() {
+  const field = (className: string) => (
+    <div className={cn("flex flex-col gap-1", className)}>
+      <Skeleton className="h-5 w-32" />
+      <Skeleton className="h-(--control-h) w-full" />
+    </div>
+  );
+  return (
+    <div className={TOOLBAR}>
+      <div className={TOOLBAR_SEARCH}>
+        {field("min-w-0 flex-1")}
+        <Skeleton className="h-(--control-h) w-28" />
+      </div>
+      {field(TOOLBAR_SORT)}
+    </div>
+  );
+}
+
+/** The whole catalogue while its first page loads (the route's loading.tsx), under the page header. */
+export function CatalogueSkeleton() {
+  const t = useTranslations("common");
+  return (
+    <div aria-busy="true" data-slot="catalogue-skeleton">
+      <span className="sr-only">{t("loading")}</span>
+      <ToolbarSkeleton />
+      <div className={SUMMARY}>
+        <Skeleton className="h-5 w-28" />
+      </div>
+      <ProductGridSkeleton />
+    </div>
+  );
+}
