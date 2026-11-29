@@ -241,7 +241,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
   | Checkout split | „Naplaćujemo sa Vaše kartice sada" · „Fakturišu Vam dobavljači" |
   | Ledger balance | „Platforma Vam duguje {iznos}" · „Dugujete platformi {iznos}" |
   | Price note | „bez PDV-a" |
-  | Stock | „Na stanju · {n} {jedinica}" · „Nema na stanju" · „Dostupnost nepoznata" |
+  | Stock | „Na stanju" · „Malo na stanju" · „Nema na stanju" · „Dostupnost nepoznata" |
 - Error messages say what happened and what to do („Red 14: cijena mora biti pozitivan broj"). Never blame the user; never show internal IDs or stack traces.
 
 ## Accessibility checklist (per screen)
