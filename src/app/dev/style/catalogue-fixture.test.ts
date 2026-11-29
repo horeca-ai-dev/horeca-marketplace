@@ -8,6 +8,7 @@ import {
   SAMPLE_PAGE_SIZE,
   SAMPLE_TOTAL,
   readCatalogueSample,
+  sampleCategoryPath,
   sampleSearchResult,
 } from "./catalogue-fixture";
 
@@ -71,11 +72,34 @@ describe("the sample ProductSearchResult", () => {
       rows.reduce((n, row) => n + row.count, 0);
     expect(sum(facets.categories)).toBe(total);
     expect(sum(facets.suppliers)).toBe(total);
-    expect(facets.attributes.map((a) => a.type).sort()).toEqual([
+    // The contract: no attribute filters until a category is chosen.
+    expect(facets.attributes).toEqual([]);
+  });
+
+  it("a chosen category: its path, its sub-categories, one attribute facet of each type", () => {
+    const leaf = sampleSearchResult().items[0]!.categoryId;
+    const path = sampleCategoryPath(leaf);
+    expect(path).toHaveLength(2);
+    expect(path.at(-1)!.id).toBe(leaf);
+
+    const root = sampleSearchResult({ categoryId: path[0]!.id });
+    expect(root.facets.categories.map((c) => c.id)).toEqual([leaf]);
+    expect(root.facets.attributes.map((a) => a.type).sort()).toEqual([
       "boolean",
       "enum",
       "number",
     ]);
+    expect(sampleSearchResult({ categoryId: leaf }).facets.categories).toEqual(
+      [],
+    );
+  });
+
+  it("an unknown category has no path and shows the roots", () => {
+    expect(sampleCategoryPath("nope")).toEqual([]);
+    expect(sampleCategoryPath(undefined)).toEqual([]);
+    expect(
+      sampleSearchResult({ categoryId: "nope" }).facets.categories,
+    ).toEqual(sampleSearchResult().facets.categories);
   });
 
   it("?images= ids go on the tiles in turn; the tile without a photo keeps none", () => {

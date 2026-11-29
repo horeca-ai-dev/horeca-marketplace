@@ -7,10 +7,16 @@
  *
  * - The tiles at positions 5 and 6 are `low_stock` and `out_of_stock`: next to each other in a row at 2, 3
  *   and 4 columns, to judge whether two badges of the same (attention) tone can be told apart.
+ * - The facets follow `?categoryId=` (a three-root sample tree): the path, the sub-categories and — once a
+ *   category is chosen — one attribute filter of each type. The tiles themselves are never filtered.
  * - 20 products in pages of 8, so the pagination has a first, a middle and a short last page.
  * - The image ids do not exist (placeholder squares); `?images=<uuid>,<uuid>` puts real `ready` images on
  *   the tiles, in turn (`parseSampleImageIds` in product-detail-fixture.ts — the same parameter).
  */
+import {
+  categoryPathOf,
+  type CategoryStep,
+} from "@/lib/products/category-path";
 import type {
   ProductCard,
   ProductSearchResult,
@@ -166,13 +172,65 @@ export const SAMPLE_PAGE_SIZE = SAMPLES.length;
 export const SAMPLE_TOTAL = 20;
 export const SAMPLE_PAGE_COUNT = Math.ceil(SAMPLE_TOTAL / SAMPLE_PAGE_SIZE);
 
+/** A small tree above the tiles' categories, so the panel has a path and sub-categories to show. */
+const TREE = [
+  {
+    id: id("a100"),
+    name: "Kuhinjska oprema",
+    count: 5,
+    children: [{ ...CATEGORIES.fridges, count: 5, children: [] }],
+  },
+  {
+    id: id("a200"),
+    name: "Posuđe i pribor",
+    count: 6,
+    children: [{ ...CATEGORIES.glasses, count: 6, children: [] }],
+  },
+  {
+    id: id("a300"),
+    name: "Namirnice",
+    count: 9,
+    children: [
+      { ...CATEGORIES.oils, count: 5, children: [] },
+      { ...CATEGORIES.meat, count: 4, children: [] },
+    ],
+  },
+];
+type SampleNode =
+  (typeof TREE)[number] | (typeof TREE)[number]["children"][number];
+
+const find = (
+  nodes: readonly SampleNode[],
+  nodeId: string,
+): SampleNode | null => {
+  for (const node of nodes) {
+    if (node.id === nodeId) return node;
+    const below = find(node.children, nodeId);
+    if (below) return below;
+  }
+  return null;
+};
+
+/** The path to a sample category, root first; `[]` for an id the sample tree does not have. */
+export function sampleCategoryPath(
+  categoryId: string | undefined,
+): CategoryStep[] {
+  return categoryId === undefined ? [] : categoryPathOf(TREE, categoryId);
+}
+
+/** The direct sub-categories of the chosen sample category; the roots when none (or an unknown one) is chosen. */
+function subCategories(
+  categoryId: string | undefined,
+): SearchFacets["categories"] {
+  const chosen = categoryId === undefined ? null : find(TREE, categoryId);
+  return (chosen ? chosen.children : TREE).map(({ id, name, count }) => ({
+    id,
+    name,
+    count,
+  }));
+}
+
 const FACETS = {
-  categories: [
-    { id: CATEGORIES.glasses.id, name: CATEGORIES.glasses.name, count: 6 },
-    { id: CATEGORIES.fridges.id, name: CATEGORIES.fridges.name, count: 5 },
-    { id: CATEGORIES.oils.id, name: CATEGORIES.oils.name, count: 5 },
-    { id: CATEGORIES.meat.id, name: CATEGORIES.meat.name, count: 4 },
-  ],
   suppliers: [
     { ...SUPPLIERS.vetro, count: 6 },
     { ...SUPPLIERS.oprema, count: 5 },
@@ -180,36 +238,37 @@ const FACETS = {
     { ...SUPPLIERS.durmitor, count: 4 },
   ],
   priceRange: { minCents: 185, maxCents: 1111111 },
-  // One of each type the filter panel draws (shown as if a category were chosen).
-  attributes: [
-    {
-      key: "material",
-      label: "Materijal",
-      type: "enum",
-      unit: null,
-      values: [
-        { value: "inox", label: "Inox", count: 7 },
-        { value: "staklo", label: "Kaljeno staklo", count: 6 },
-        { value: "plastika", label: "Plastika", count: 0 },
-      ],
-    },
-    {
-      key: "dishwasher_safe",
-      label: "Pranje u mašini",
-      type: "boolean",
-      trueCount: 9,
-      falseCount: 4,
-    },
-    {
-      key: "capacity_l",
-      label: "Zapremina",
-      type: "number",
-      unit: "l",
-      min: 0.3,
-      max: 700,
-    },
-  ],
-} satisfies SearchFacets;
+} satisfies Omit<SearchFacets, "categories" | "attributes">;
+
+// One of each type the filter panel draws. Returned only when a category is chosen (the contract).
+const ATTRIBUTE_FACETS = [
+  {
+    key: "material",
+    label: "Materijal",
+    type: "enum",
+    unit: null,
+    values: [
+      { value: "inox", label: "Inox", count: 7 },
+      { value: "staklo", label: "Kaljeno staklo", count: 6 },
+      { value: "plastika", label: "Plastika", count: 0 },
+    ],
+  },
+  {
+    key: "dishwasher_safe",
+    label: "Pranje u mašini",
+    type: "boolean",
+    trueCount: 9,
+    falseCount: 4,
+  },
+  {
+    key: "capacity_l",
+    label: "Zapremina",
+    type: "number",
+    unit: "l",
+    min: 0.3,
+    max: 700,
+  },
+] satisfies SearchFacets["attributes"];
 
 const NO_FACETS = {
   categories: [],
@@ -237,8 +296,11 @@ export function sampleSearchResult({
   sample = "results",
   page = 1,
   imageIds = [],
+  categoryId,
 }: {
   sample?: CatalogueSample;
+  /** Changes the facets only (path, sub-categories, attribute filters) — the sample does not filter. */
+  categoryId?: string;
   page?: number;
   imageIds?: string[];
 } = {}): ProductSearchResult {
@@ -279,7 +341,11 @@ export function sampleSearchResult({
     total: SAMPLE_TOTAL,
     page: current,
     pageSize: SAMPLE_PAGE_SIZE,
-    facets: FACETS,
+    facets: {
+      ...FACETS,
+      categories: subCategories(categoryId),
+      attributes: categoryId === undefined ? [] : ATTRIBUTE_FACETS,
+    },
     ignoredFilters: { attributes: [], suppliers: [] },
   };
 }
