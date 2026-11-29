@@ -57,6 +57,17 @@ const WHOLE_NUMBER = /^\d{1,9}$/;
 /** Plain decimals only: what `String(number)` writes back unchanged in meaning (no exponent form). */
 const DECIMAL = /^-?\d{1,12}(\.\d{1,6})?$/;
 
+/** Can this number be written into the URL and read back unchanged (a plain decimal, up to 6 decimals)? */
+export function isUrlNumber(value: number): boolean {
+  return DECIMAL.test(String(value));
+}
+
+/**
+ * How many suppliers, or options of one enum attribute, a filter may name — the schema's limit (it does
+ * not export one; catalogue-url.test.ts fails if the two drift apart).
+ */
+export const FILTER_VALUES_MAX = 20;
+
 /** Sorts that have a direction; `relevance` has none and `newest` is always newest first. */
 const DIRECTED_SORTS: readonly SearchSortKey[] = ["price", "name"];
 
