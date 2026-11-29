@@ -17,7 +17,8 @@
  * Checkboxes, radios and links apply at once; a range applies with its (secondary) button, because a
  * half-typed number is not a filter.
  *
- * The stub search (until D7-B2b) returns empty facets: the panel then shows only the price fields.
+ * Without results the facets are empty or without bounds (`priceRange` null, a number facet's `min` /
+ * `max` null): the fields stay and only their hint goes.
  */
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -397,10 +398,15 @@ function AttributeGroup({
       maxLabel={facet.unit ? t("maxUnit", { unit: facet.unit }) : t("max")}
       min={text(range.min)}
       max={text(range.max)}
-      hint={t("hint", {
-        min: formatNumber(facet.min, 6),
-        max: formatNumber(facet.max, 6),
-      })}
+      // No result has a value for this attribute: the fields stay, there is just no range to name.
+      hint={
+        facet.min === null || facet.max === null
+          ? null
+          : t("hint", {
+              min: formatNumber(facet.min, 6),
+              max: formatNumber(facet.max, 6),
+            })
+      }
       invalidMessage={t("invalid")}
       parse={parseAttributeNumberInput}
       onApply={(min, max) =>
