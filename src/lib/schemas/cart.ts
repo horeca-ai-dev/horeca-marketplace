@@ -43,7 +43,10 @@ export type RemoveCartItemInput = z.input<typeof removeCartItemSchema>;
 
 type ProductUnit = (typeof PRODUCT_UNITS)[number];
 
-/** A line whose product the buyer can no longer see (deactivated, archived, supplier suspended). Only "remove" is offered. */
+/**
+ * A line whose product the buyer can no longer see (deactivated, archived, supplier suspended). Only "remove" is
+ * offered. It cannot be shown under a supplier: RLS hides the product, and with it which supplier it belongs to.
+ */
 export type UnavailableCartLine = {
   available: false;
   productId: string;
@@ -81,16 +84,18 @@ export type CartSupplierGroup = {
   supplierName: string;
   /** Decides which purchase modes the group offers. */
   agreement: AgreementState;
-  lines: CartLine[];
-  /** Net total of the `available` lines of this group. */
+  lines: AvailableCartLine[];
+  /** Net total of the group's lines. */
   subtotalCents: number;
 };
 
 export type CartView = {
   /** Groups ordered by supplier name; lines inside a group in the order they were added. */
   groups: CartSupplierGroup[];
-  /** Number of lines (not the sum of quantities) — what the header shows. */
+  /** Lines whose product is no longer available, in the order they were added; not in any total. */
+  unavailableLines: UnavailableCartLine[];
+  /** Number of lines, the unavailable ones included (not the sum of quantities) — what the header shows. */
   lineCount: number;
-  /** Net total of all `available` lines. */
+  /** Net total of all available lines. */
   totalCents: number;
 };
