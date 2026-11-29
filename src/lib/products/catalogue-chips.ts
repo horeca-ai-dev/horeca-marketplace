@@ -5,8 +5,8 @@
  * when it is removed (`without`). The component turns them into text and links.
  *
  * Names come from the FACETS and nowhere else: the server always returns a selected supplier or enum
- * option in its facet (with count 0 if nothing matches). A name that is still missing — today's stub
- * search returns empty facets — is `null`, and the component shows its one fallback word.
+ * option in its facet (with count 0 if nothing matches). A name that is still missing — a
+ * category that is not in the tree, facets that do not match the URL — is `null`, and the component shows its one fallback word.
  *
  * The text query is not a chip (the search box shows it), and neither is the sort.
  */

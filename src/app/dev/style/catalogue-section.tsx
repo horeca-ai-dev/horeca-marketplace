@@ -1,6 +1,6 @@
 /**
  * /dev/style → "Catalogue" (D7-A1): the real components of the buyer's catalogue, drawn from the sample
- * ProductSearchResult — the route itself shows only its empty states until `searchProducts` is real (D7-B2b).
+ * ProductSearchResult — every state side by side, without needing a database or a search index.
  *
  *   ?catalogue=results | empty     which sample (empty + a query or a filter = "nothing matches")
  *   ?images=<uuid>,<uuid>          real `ready` image ids on the tiles (the "Product page" parameter)

@@ -9,8 +9,8 @@
  * badge is a tint with a dot and is never clickable) and not a button's solid fill. Its accessible name
  * says what it does: "Uklonite filter: Dobavljač: Vetro Pro d.o.o.".
  *
- * Names come from the facets. `filters.unknown` is the ONE fallback, for a name the facets do not have
- * (the stub search returns none): the chip is still there and still removable.
+ * Names come from the facets. `filters.unknown` is the ONE fallback, for a name the facets do not have:
+ * the chip is still there and still removable.
  */
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";

@@ -104,7 +104,7 @@ describe("activeFilterChips", () => {
     });
   });
 
-  it("without facets (the stub search) every name is null and nothing throws", () => {
+  it("without facets every name is null and nothing throws", () => {
     const chips = chipsOf(ALL, NO_FACETS, null as unknown as string);
     expect(chips).toHaveLength(8);
     expect(byId(chips, "category")).toMatchObject({ name: null });
