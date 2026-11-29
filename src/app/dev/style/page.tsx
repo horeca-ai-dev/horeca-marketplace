@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { CONTRAST_PAIRS, contrastRatio } from "@/lib/design/contrast";
 import { COLOR_TOKENS, tokenHex } from "@/lib/design/tokens";
 import { ComponentsSection } from "./components-section";
+import { ProductPageSection } from "./product-page-section";
 import { Section } from "./section";
 import { TileAdd } from "./tile-add";
 
@@ -700,6 +701,7 @@ export default async function StylePreviewPage({
       </Section>
 
       <ComponentsSection searchParams={await searchParams} />
+      <ProductPageSection searchParams={await searchParams} />
     </main>
   );
 }
