@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { VAT_RATE_OPTIONS_BPS } from "@/lib/products/product-form";
 import { PRODUCT_UNITS } from "@/lib/schemas/product";
+import { STOCK_BADGES } from "@/lib/schemas/search";
 import {
   SAMPLE_IMAGES_MAX,
   SAMPLE_VARIANTS,
@@ -37,6 +38,12 @@ describe("the sample ProductDetail", () => {
       }
     });
   }
+
+  it("has one sample per stock badge of the contract, showing that badge", () => {
+    for (const stock of STOCK_BADGES) {
+      expect(sampleProduct(stock).stock).toBe(stock);
+    }
+  });
 
   it("falls back to the first variant for an unknown name", () => {
     expect(readSampleVariant("bare")).toBe("bare");
