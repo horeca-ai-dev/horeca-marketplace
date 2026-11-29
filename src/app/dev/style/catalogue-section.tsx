@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { CatalogueNavigation } from "@/components/domain/catalogue/catalogue-navigation";
 import { CatalogueView } from "@/components/domain/catalogue/catalogue-view";
+import { HeaderSearch } from "@/components/domain/catalogue/header-search";
 import { Button } from "@/components/ui/button";
 import {
   catalogueHref,
@@ -94,6 +95,8 @@ export function CatalogueSection({
         </div>
         {/* On /buyer the layout provides the navigation; here the sample brings its own. */}
         <CatalogueNavigation>
+          {/* On /buyer this box is in the header (D7-A4); here it searches the sample in place. */}
+          <HeaderSearch cataloguePath={PATH} className="mb-6 max-w-md" />
           <CatalogueView
             result={result}
             filters={filters}

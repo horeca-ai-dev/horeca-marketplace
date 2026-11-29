@@ -28,9 +28,9 @@ export const TILE_BADGE = "flex min-h-6 items-center";
 /** Price (18 / 26 px) with the note (12 / 16 px) under it, pushed to the tile's bottom. */
 export const TILE_PRICE = "mt-auto pt-1";
 
-export const TOOLBAR = "mb-4 flex flex-wrap items-end gap-4";
-export const TOOLBAR_SEARCH = "flex min-w-0 flex-1 basis-72 items-end gap-2";
-export const TOOLBAR_SORT = "w-full md:w-56";
+/** The sort and (below `lg`) the "Filteri" button; the search box is in the header (D7-A4). */
+export const TOOLBAR = "mb-4 flex items-end gap-4 md:justify-end";
+export const TOOLBAR_SORT = "min-w-0 flex-1 md:w-56 md:flex-none";
 
 /** The line above the grid: the result count and the notice about the add buttons. */
 export const SUMMARY =

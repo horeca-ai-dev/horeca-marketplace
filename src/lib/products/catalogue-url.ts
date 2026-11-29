@@ -32,7 +32,7 @@ import {
   type SearchProductsInput,
   type SearchSortKey,
 } from "@/lib/schemas/search";
-import { CATEGORY_PARAM } from "./catalogue-href";
+import { CATALOGUE_HREF, CATEGORY_PARAM } from "./catalogue-href";
 
 type Key = keyof SearchProductsInput;
 
@@ -353,6 +353,38 @@ export function clearSearch(
   filters: SearchProductsFilters,
 ): SearchProductsFilters {
   return changeFilters(clearFilters(filters), { q: undefined });
+}
+
+/**
+ * Where a search from the header's box goes (D7-A4; DESIGN.md → Header search):
+ *
+ * - ON the catalogue (`pathname` is `cataloguePath`): the state on screen with the new query. Filters and
+ *   sort stay, page 1 (changeFilters). The caller navigates there in the catalogue's transition (`go`).
+ * - ANYWHERE ELSE: the catalogue with only the query, as a link. Nothing of the page the buyer was on is
+ *   carried over (a product page's parameters mean nothing to the catalogue).
+ *
+ * The text is trimmed; an empty one removes the query.
+ */
+export function headerSearchTarget({
+  pathname,
+  filters,
+  text,
+  cataloguePath = CATALOGUE_HREF,
+}: {
+  pathname: string;
+  /** The catalogue's state as shown (useCatalogueUrl's `filters`); only read on the catalogue. */
+  filters: SearchProductsFilters;
+  text: string;
+  cataloguePath?: string;
+}):
+  | { onCatalogue: true; filters: SearchProductsFilters }
+  | { onCatalogue: false; href: string } {
+  const q = text.trim() || undefined;
+  if (pathname === cataloguePath) {
+    return { onCatalogue: true, filters: changeFilters(filters, { q }) };
+  }
+  const fresh = changeFilters(readCatalogueQuery(""), { q });
+  return { onCatalogue: false, href: catalogueHref(cataloguePath, "", fresh) };
 }
 
 export function changePage(

@@ -3,7 +3,7 @@
  * Shopping mode). Used by the route (`/buyer`) and by the sample on /dev/style.
  *
  *   rail         the filter panel, from `lg`; below it the same panel in a bottom sheet ("Filteri")
- *   toolbar      search box · sort · the "Filteri" button (below `lg`)
+ *   toolbar      sort · the "Filteri" button (below `lg`); the search box is in the buyer header (D7-A4)
  *   chips        the active filters, each removable, and "Poništite sve"
  *   summary      "61 proizvod" · the one notice that explains the switched-off add buttons
  *   grid         tiles, 1 / 2 / 3 / 4 columns — skeleton tiles while a change is loading

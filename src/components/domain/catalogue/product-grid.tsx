@@ -20,7 +20,6 @@ import {
   TILE_NAME,
   TILE_PRICE,
   TOOLBAR,
-  TOOLBAR_SEARCH,
   TOOLBAR_SORT,
   WITH_RAIL,
 } from "./layout";
@@ -91,19 +90,14 @@ export function ProductGridSkeleton({
 
 /** The search box and the sort select: a label line (20 px) 4 px above a control. */
 function ToolbarSkeleton() {
-  const field = (className: string) => (
-    <div className={cn("flex flex-col gap-1", className)}>
-      <Skeleton className="h-5 w-32" />
-      <Skeleton className="h-(--control-h) w-full" />
-    </div>
-  );
+  // The sort field (label + control); the "Filteri" button is not drawn — the skeleton only has to keep
+  // the toolbar's height.
   return (
     <div className={TOOLBAR}>
-      <div className={TOOLBAR_SEARCH}>
-        {field("min-w-0 flex-1")}
-        <Skeleton className="h-(--control-h) w-28" />
+      <div className={cn("flex flex-col gap-1", TOOLBAR_SORT)}>
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-(--control-h) w-full" />
       </div>
-      {field(TOOLBAR_SORT)}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { CatalogueNavigation } from "@/components/domain/catalogue/catalogue-navigation";
+import { HeaderSearch } from "@/components/domain/catalogue/header-search";
 import { AppShell } from "@/components/domain/shell/app-shell";
 import { requireShell } from "@/server/auth/guard";
 
@@ -11,7 +12,12 @@ export default async function Layout({ children }: LayoutProps<"/buyer">) {
   const { orgName, organizations } = await requireShell("/buyer");
   return (
     <CatalogueNavigation>
-      <AppShell area="buyer" orgName={orgName} organizations={organizations}>
+      <AppShell
+        area="buyer"
+        orgName={orgName}
+        organizations={organizations}
+        search={<HeaderSearch />}
+      >
         {children}
       </AppShell>
     </CatalogueNavigation>
