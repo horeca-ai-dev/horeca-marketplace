@@ -4,6 +4,7 @@
  *   src/worker.ts  → dist/worker.mjs   (node dist/worker.mjs)
  *   src/migrate.ts → dist/migrate.mjs  (node dist/migrate.mjs)
  *   src/seed.ts    → dist/seed.mjs     (node dist/seed.mjs — one-shot demo data; production needs SEED_DEMO_PASSWORD)
+ *   src/search-reindex.ts → dist/search-reindex.mjs  (node dist/search-reindex.mjs — rebuild the Meilisearch index; worker env)
  *   src/mock-services.ts → dist/mock-services.mjs  (node dist/mock-services.mjs — supplier stock API; no database)
  *   src/pdf-probe.ts → dist/pdf-probe.mjs  (node dist/pdf-probe.mjs — D5-A4: a test PDF from the worker's Chromium)
  *
@@ -25,6 +26,7 @@ await build({
     worker: "src/worker.ts",
     migrate: "src/migrate.ts",
     seed: "src/seed.ts",
+    "search-reindex": "src/search-reindex.ts",
     "mock-services": "src/mock-services.ts",
     "pdf-probe": "src/pdf-probe.ts",
   },
