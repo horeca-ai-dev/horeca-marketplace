@@ -651,7 +651,6 @@
       "m": "m"
     },
     "stock": {
-      "inStock": "Na stanju",
       "checkedAt": "Provjereno u {time}"
     },
     "product": {

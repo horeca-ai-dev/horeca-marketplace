@@ -6,19 +6,27 @@
  *   line shows the product's own rate (`vatRateBps`); no gross amount is shown, because that is arithmetic
  *   and money arithmetic lives only in src/server/domain/money.ts (rule 7).
  * - `BigInt(basePriceCents)` is a type conversion for MoneyText, not a calculation.
+ * - Stock is a StatusBadge like every other status (no quantity: buyers never see one), with a
+ *   "Provjereno u 14:32" caption when the supplier's stock service has been asked. The time is formatted in
+ *   the app's time zone (`formatTime`), never the server's.
  */
 import { useTranslations } from "next-intl";
 import { MoneyText } from "@/components/domain/money-text";
-import { formatNumber } from "@/lib/format";
+import { StatusBadge } from "@/components/domain/status-badge/status-badge";
+import { formatNumber, formatTime } from "@/lib/format";
 import type { ProductDetail } from "@/lib/schemas/search";
 import { AddToCart } from "./add-to-cart";
-import { StockBadge } from "./stock-badge";
 
 export function BuyBlock({ product }: { product: ProductDetail }) {
   const t = useTranslations("catalogue");
   const unit = t(`units.${product.unit}`);
   const quantity = (qty: number) =>
     t("product.quantityValue", { qty: formatNumber(qty), unit });
+  // null = the stock service was never asked (or the value is not a date): no caption.
+  const checkedAt =
+    product.stockFetchedAt === null ? null : new Date(product.stockFetchedAt);
+  const showCheckedAt =
+    checkedAt !== null && !Number.isNaN(checkedAt.getTime());
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,7 +52,14 @@ export function BuyBlock({ product }: { product: ProductDetail }) {
         </p>
       </div>
 
-      <StockBadge stock={product.stock} fetchedAt={product.stockFetchedAt} />
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <StatusBadge entity="stock" status={product.stock} />
+        {showCheckedAt ? (
+          <span className="text-xs text-muted-foreground">
+            {t("stock.checkedAt", { time: formatTime(checkedAt) })}
+          </span>
+        ) : null}
+      </p>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">{t("product.minOrder")}</dt>
