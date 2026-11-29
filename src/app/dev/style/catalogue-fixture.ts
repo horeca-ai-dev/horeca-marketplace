@@ -249,6 +249,7 @@ export function sampleSearchResult({
       page: 1,
       pageSize: SAMPLE_PAGE_SIZE,
       facets: NO_FACETS,
+      ignoredFilters: { attributes: [], suppliers: [] },
     };
   }
   const current = Math.min(
@@ -279,5 +280,6 @@ export function sampleSearchResult({
     page: current,
     pageSize: SAMPLE_PAGE_SIZE,
     facets: FACETS,
+    ignoredFilters: { attributes: [], suppliers: [] },
   };
 }
