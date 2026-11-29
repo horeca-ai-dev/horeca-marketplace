@@ -26,6 +26,7 @@ import {
 } from "@/lib/schemas/csv-import";
 import {
   createProductSchema,
+  MAX_ORDER_QUANTITY,
   PRODUCT_UNITS,
   skuSchema,
 } from "@/lib/schemas/product";
@@ -97,7 +98,7 @@ type Columns = {
 };
 
 const MAX_RECORD_BYTES = 200_000;
-const MAX_QTY = 100_000;
+const MAX_QTY = MAX_ORDER_QUANTITY;
 const MAX_PRICE_CENTS = 100_000_000;
 const GTIN = /^(\d{8}|\d{12,14})$/;
 

@@ -123,8 +123,18 @@ export type SearchProductsFilters = z.output<typeof searchProductsSchema>;
 
 // ───────────────────────── results ─────────────────────────
 
-/** What the stock badge says. `unknown` = the supplier's stock service did not answer ("availability unknown"). */
-export type StockBadge = "in_stock" | "out_of_stock" | "unknown";
+/**
+ * What the stock badge says. Buyers never see the exact quantity (the cache is up to 5 minutes old, and suppliers
+ * would see each other's stock): `low_stock` = 1 to `LOW_STOCK_THRESHOLD` (5) pieces; `unknown` = the supplier's
+ * stock service did not answer ("availability unknown"). The rule is `stockBadgeOf` in `src/server/domain/stock.ts`.
+ */
+export const STOCK_BADGES = [
+  "in_stock",
+  "low_stock",
+  "out_of_stock",
+  "unknown",
+] as const;
+export type StockBadge = (typeof STOCK_BADGES)[number];
 
 type ProductUnit = (typeof PRODUCT_UNITS)[number];
 
