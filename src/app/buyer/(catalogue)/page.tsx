@@ -6,14 +6,13 @@
  * `searchProducts` parses them again and decides what this actor may see (rule 12: the only way the
  * catalogue is searched; it opens its own transaction after the search call, rule 11).
  *
- * A page past the last one (an old link, fewer results now) goes to the last page instead of an empty grid
- * (see "URL CLEANUP" below — the same place will drop filters the server reports as ignored).
+ * After the search the URL is corrected once if needed ("URL CLEANUP" below): filters the server ignored as
+ * stale are removed, and a page past the last one (an old link, fewer results now) becomes the last page.
  *
  * The filter panel, the chips and their counts are drawn from the result's facets; only the chosen
  * category's path comes from the category tree (matrix: category.view).
  *
- * Until D7-B2b `searchProducts` is a stub that always answers "no products", so this page shows only its
- * empty states; the grid can be seen on /dev/style → "Catalogue".
+ * The same components with invented data, in every state: /dev/style → "Catalogue".
  */
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -27,6 +26,7 @@ import {
   changePage,
   readCatalogueQuery,
   toUrlSearchParams,
+  withoutIgnoredFilters,
 } from "@/lib/products/catalogue-url";
 import { categoryPathOf } from "@/lib/products/category-path";
 import { requireArea } from "@/server/auth/guard";
@@ -54,10 +54,12 @@ export default async function CataloguePage({
   if (!loaded.ok) return <ForbiddenPage area="buyer" />;
   const [result, tree] = loaded.data;
 
-  // URL CLEANUP — the one place where the URL is corrected after the search has answered. Today: a page
-  // past the last one. NEXT (D7-B2b): the filters the server ignored as stale — the result will report
-  // them in `ignoredFilters`, which is not in the contract yet; remove them from `shown` here.
-  let shown = filters;
+  // URL CLEANUP — the one place where the URL is corrected after the search has answered:
+  //   - filters the server ignored as stale (an old bookmark: an attribute that is no longer filterable in
+  //     this category, a supplier that is no longer visible) leave the URL, and with it the chips;
+  //   - a page past the last one becomes the last page.
+  // Both end in one redirect to the corrected URL, which then answers without anything to correct.
+  let shown = withoutIgnoredFilters(filters, result.ignoredFilters);
   const { pageCount } = pageRange(result.page, result.pageSize, result.total);
   if (result.total > 0 && shown.page > pageCount) {
     shown = changePage(shown, pageCount);

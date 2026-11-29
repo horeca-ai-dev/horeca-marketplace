@@ -18,6 +18,7 @@ import {
   readCatalogueQuery,
   sortOptionOf,
   toUrlSearchParams,
+  withoutIgnoredFilters,
 } from "./catalogue-url";
 
 const CATEGORY = "0b6f7c2e-5a1d-4c3b-9e8f-1a2b3c4d5e11";
@@ -286,6 +287,65 @@ describe("changes", () => {
   it("changePage keeps everything else", () => {
     expect(changePage(start, 2)).toEqual({ ...start, page: 2 });
     expect(changePage(start, 0).page).toBe(1);
+  });
+});
+
+describe("withoutIgnoredFilters", () => {
+  const start = read(
+    `q=so&categoryId=${CATEGORY}&supplierIds=a&supplierIds=b&attr.bio.is=true&attr.material=inox&sort=name&page=3`,
+  );
+  const NOTHING = { attributes: [], suppliers: [] };
+
+  it("nothing ignored: the same object, so the page does not redirect", () => {
+    expect(withoutIgnoredFilters(start, NOTHING)).toBe(start);
+    expect(withoutIgnoredFilters(read(""), NOTHING)).toEqual(DEFAULTS);
+  });
+
+  it("something ignored that the URL does not have: still the same object", () => {
+    expect(
+      withoutIgnoredFilters(start, { attributes: ["gone"], suppliers: ["x"] }),
+    ).toBe(start);
+  });
+
+  it("removes a stale attribute key, keeps the others and the page", () => {
+    const next = withoutIgnoredFilters(start, {
+      attributes: ["material"],
+      suppliers: [],
+    });
+    expect(next).toEqual({ ...start, attributes: { bio: true } });
+    expect(next.page).toBe(3);
+  });
+
+  it("removes a supplier that is no longer visible", () => {
+    const next = withoutIgnoredFilters(start, {
+      attributes: [],
+      suppliers: ["a"],
+    });
+    expect(next.supplierIds).toEqual(["b"]);
+    expect(next.attributes).toEqual(start.attributes);
+  });
+
+  it("the last attribute and the last supplier: the filters themselves go", () => {
+    const next = withoutIgnoredFilters(start, {
+      attributes: ["bio", "material"],
+      suppliers: ["a", "b"],
+    });
+    expect(next).toEqual({
+      ...DEFAULTS,
+      q: "so",
+      categoryId: CATEGORY,
+      sort: "name",
+      page: 3,
+    });
+    expect(written(next)).toBe(`q=so&categoryId=${CATEGORY}&sort=name&page=3`);
+  });
+
+  it("the result is valid and cleaning twice changes nothing more", () => {
+    const ignored = { attributes: ["bio"], suppliers: ["b"] };
+    const next = withoutIgnoredFilters(start, ignored);
+    expect(searchProductsSchema.safeParse(next).success).toBe(true);
+    expect(withoutIgnoredFilters(next, ignored)).toBe(next);
+    expect(read(written(next))).toEqual(next);
   });
 });
 
