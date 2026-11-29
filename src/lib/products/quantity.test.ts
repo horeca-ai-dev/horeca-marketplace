@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { MAX_ORDER_QUANTITY } from "@/lib/schemas/product";
 import {
-  MAX_ORDER_QUANTITY,
   clampQuantity,
   maxQuantity,
   nextQuantity,
