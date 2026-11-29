@@ -46,6 +46,11 @@ export const queues = {
    * status or name changed); a category (all products below it — renamed). The processor re-reads Postgres and adds
    * or removes each product as it is NOW, so the payload cannot make anything visible that is not.
    */
+  /**
+   * Refreshes `product_stock` from the suppliers' stock APIs (D7-B3). Scheduled by the worker every 5 minutes; the
+   * payload is empty — the processor asks every approved supplier about its active products.
+   */
+  "stock.sync": z.strictObject({}),
   "search.sync": z.union([
     z.strictObject({ productId: z.uuid() }),
     z.strictObject({ supplierOrgId: z.string().min(1).max(64) }),

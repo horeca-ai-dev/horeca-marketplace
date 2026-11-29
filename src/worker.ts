@@ -16,6 +16,7 @@ import { processCsvImport } from "@/server/jobs/csv-import";
 import { processEmailSend } from "@/server/jobs/email-send";
 import { processImagePurge } from "@/server/jobs/image-purge";
 import { processImageResize } from "@/server/jobs/image-resize";
+import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
 import {
   parseSearchSyncBatch,
@@ -78,6 +79,11 @@ async function main() {
   await boss.work("search.sync", { batchSize: 100 }, async (jobs) => {
     await processSearchSync(parseSearchSyncBatch(jobs.map((job) => job.data)));
   });
+
+  // Stock from the suppliers' APIs every 5 minutes (D7-B3). schedule() is an upsert, so every worker start may call
+  // it. No retries: the next tick is at most 5 minutes away.
+  await handle("stock.sync", () => processStockSync().then(() => undefined));
+  await boss.schedule("stock.sync", STOCK_SYNC_CRON, {}, { retryLimit: 0 });
 
   log.info("started");
 }
