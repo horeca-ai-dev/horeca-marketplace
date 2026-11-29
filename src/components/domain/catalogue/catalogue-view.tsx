@@ -12,7 +12,9 @@
  * Two different "nothing" states: the catalogue has no products at all (nothing to do about it), and
  * nothing matches the query or filters (one action: start over).
  *
- * No "use client": a Server Component; the controls and the loading swap are client code inside it.
+ * No "use client": a Server Component; the controls and the loading swap are client code inside it. It
+ * must sit inside <CatalogueNavigation>: the buyer layout provides it (so the header's search box shares
+ * the transition with the grid), /dev/style wraps its sample in its own.
  */
 import { useTranslations } from "next-intl";
 import { pageRange } from "@/components/domain/data-table/table-url";
@@ -27,7 +29,6 @@ import {
 } from "@/lib/schemas/search";
 import { ActiveFilterChips } from "./active-filter-chips";
 import {
-  CatalogueNavigation,
   CatalogueResults,
   ClearSearchLink,
   ResultAnnouncer,
@@ -72,63 +73,56 @@ export function CatalogueView({
     : t("announce", { count: result.total, from: range.from, to: range.to });
 
   return (
-    <CatalogueNavigation>
-      <div className={WITH_RAIL}>
-        <aside aria-labelledby={RAIL_TITLE_ID} className={RAIL}>
-          <h2 id={RAIL_TITLE_ID} className="sr-only">
-            {tFilters("title")}
-          </h2>
-          {panel}
-        </aside>
-        <div className="min-w-0">
-          <CatalogueToolbar>
-            <FilterSheet facets={result.facets} total={result.total}>
-              {panel}
-            </FilterSheet>
-          </CatalogueToolbar>
-          <ActiveFilterChips
-            facets={result.facets}
-            categoryName={categoryPath.at(-1)?.name ?? null}
-          />
-          <section
-            id={RESULTS_ID}
-            aria-label={t("results")}
-            className="scroll-mt-4"
+    <div className={WITH_RAIL}>
+      <aside aria-labelledby={RAIL_TITLE_ID} className={RAIL}>
+        <h2 id={RAIL_TITLE_ID} className="sr-only">
+          {tFilters("title")}
+        </h2>
+        {panel}
+      </aside>
+      <div className="min-w-0">
+        <CatalogueToolbar>
+          <FilterSheet facets={result.facets} total={result.total}>
+            {panel}
+          </FilterSheet>
+        </CatalogueToolbar>
+        <ActiveFilterChips
+          facets={result.facets}
+          categoryName={categoryPath.at(-1)?.name ?? null}
+        />
+        <section
+          id={RESULTS_ID}
+          aria-label={t("results")}
+          className="scroll-mt-4"
+        >
+          {nothing ? null : (
+            <div className={SUMMARY}>
+              <p>{count}</p>
+              <p id={ADD_NOTICE_ID}>{t("addUnavailable")}</p>
+            </div>
+          )}
+          <CatalogueResults
+            skeleton={<ProductGridSkeleton count={result.items.length} />}
           >
-            {nothing ? null : (
-              <div className={SUMMARY}>
-                <p>{count}</p>
-                <p id={ADD_NOTICE_ID}>{t("addUnavailable")}</p>
-              </div>
+            {nothing ? (
+              <EmptyState
+                message={emptyMessage}
+                action={
+                  narrowed ? (
+                    <Button asChild>
+                      <ClearSearchLink>{t("noResultsAction")}</ClearSearchLink>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <ProductGrid items={result.items} addNoticeId={ADD_NOTICE_ID} />
             )}
-            <CatalogueResults
-              skeleton={<ProductGridSkeleton count={result.items.length} />}
-            >
-              {nothing ? (
-                <EmptyState
-                  message={emptyMessage}
-                  action={
-                    narrowed ? (
-                      <Button asChild>
-                        <ClearSearchLink>
-                          {t("noResultsAction")}
-                        </ClearSearchLink>
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              ) : (
-                <ProductGrid items={result.items} addNoticeId={ADD_NOTICE_ID} />
-              )}
-            </CatalogueResults>
-            <CataloguePagination
-              page={result.page}
-              pageCount={range.pageCount}
-            />
-            <ResultAnnouncer text={announcement} />
-          </section>
-        </div>
+          </CatalogueResults>
+          <CataloguePagination page={result.page} pageCount={range.pageCount} />
+          <ResultAnnouncer text={announcement} />
+        </section>
       </div>
-    </CatalogueNavigation>
+    </div>
   );
 }

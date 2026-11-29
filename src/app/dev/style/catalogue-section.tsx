@@ -12,6 +12,7 @@
  *                                  sheet, so the two samples move each other; on /buyer there is one.)
  */
 import Link from "next/link";
+import { CatalogueNavigation } from "@/components/domain/catalogue/catalogue-navigation";
 import { CatalogueView } from "@/components/domain/catalogue/catalogue-view";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,11 +92,14 @@ export function CatalogueSection({
             </Button>
           ))}
         </div>
-        <CatalogueView
-          result={result}
-          filters={filters}
-          categoryPath={sampleCategoryPath(filters.categoryId)}
-        />
+        {/* On /buyer the layout provides the navigation; here the sample brings its own. */}
+        <CatalogueNavigation>
+          <CatalogueView
+            result={result}
+            filters={filters}
+            categoryPath={sampleCategoryPath(filters.categoryId)}
+          />
+        </CatalogueNavigation>
       </Section>
     </div>
   );
