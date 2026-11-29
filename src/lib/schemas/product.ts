@@ -65,6 +65,9 @@ const attributeValues = z.record(
   z.union([z.string(), z.number(), z.boolean()]),
 );
 
+/** The largest quantity anywhere: a product's minimum order quantity and step, a cart line. Import it, do not copy it. */
+export const MAX_ORDER_QUANTITY = 100_000;
+
 /** Everything a supplier edits on an existing product. The SKU is not here: it never changes after creation. */
 const editableShape = {
   categoryId: z.uuid(),
@@ -74,8 +77,8 @@ const editableShape = {
   gtin: gtinSchema,
   mpn: optionalText(100),
   unit: z.enum(PRODUCT_UNITS),
-  minOrderQty: z.number().int().min(1).max(100_000),
-  orderStep: z.number().int().min(1).max(100_000),
+  minOrderQty: z.number().int().min(1).max(MAX_ORDER_QUANTITY),
+  orderStep: z.number().int().min(1).max(MAX_ORDER_QUANTITY),
   /** Net unit price in cents. */
   basePriceCents: z.number().int().min(1).max(100_000_000),
   /** Basis points (2100 = 21 %); the service checks it against `settings.vat_rates_bps`. */

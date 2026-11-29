@@ -11,10 +11,10 @@
  */
 import { z } from "zod";
 import type { AgreementState } from "./agreement";
-import type { PRODUCT_UNITS } from "./product";
+import { MAX_ORDER_QUANTITY, type PRODUCT_UNITS } from "./product";
 import type { StockBadge } from "./search";
 
-const quantity = z.number().int().min(1).max(100_000);
+const quantity = z.number().int().min(1).max(MAX_ORDER_QUANTITY);
 
 /**
  * Adds `quantity` to the product's line (creates the line if there is none). The product must be visible to the

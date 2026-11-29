@@ -348,10 +348,16 @@ describe("getProductDetail: the stock badge", () => {
     return detail(buyerActor, product.id);
   };
 
-  it("answered with a quantity → in_stock, with the time of the answer", async () => {
-    const result = await withStock({ status: "ok", availableQty: 5 });
+  it("answered with more than 5 → in_stock, with the time of the answer", async () => {
+    const result = await withStock({ status: "ok", availableQty: 6 });
     expect(result.stock).toBe("in_stock");
     expect(result.stockFetchedAt).toBe("2026-11-29T10:00:00.000Z");
+  });
+
+  it("answered with 1 to 5 → low_stock, and the exact quantity is not in the answer", async () => {
+    const result = await withStock({ status: "ok", availableQty: 5 });
+    expect(result.stock).toBe("low_stock");
+    expect(JSON.stringify(result)).not.toMatch(/availableQty|available_qty/);
   });
 
   it("answered with 0 → out_of_stock", async () => {

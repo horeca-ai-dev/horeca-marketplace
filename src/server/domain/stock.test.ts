@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stockBadgeOf } from "./stock";
+import { LOW_STOCK_THRESHOLD, stockBadgeOf } from "./stock";
 
 describe("stockBadgeOf", () => {
   it("no cache row → unknown", () => {
@@ -21,8 +21,17 @@ describe("stockBadgeOf", () => {
     );
   });
 
-  it("answered with a quantity → in stock", () => {
-    expect(stockBadgeOf({ status: "ok", availableQty: 1 })).toBe("in_stock");
+  it("answered with 1 to 5 pieces → low stock (the threshold itself included)", () => {
+    expect(LOW_STOCK_THRESHOLD).toBe(5);
+    for (const qty of [1, 2, 5]) {
+      expect(stockBadgeOf({ status: "ok", availableQty: qty })).toBe(
+        "low_stock",
+      );
+    }
+  });
+
+  it("answered with more than 5 → in stock", () => {
+    expect(stockBadgeOf({ status: "ok", availableQty: 6 })).toBe("in_stock");
     expect(stockBadgeOf({ status: "ok", availableQty: 100 })).toBe("in_stock");
   });
 
