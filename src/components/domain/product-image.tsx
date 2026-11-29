@@ -8,7 +8,8 @@
  *   picks the smallest file that fits the slot. ALWAYS pass `sizes` as the slot really is ("32px" for
  *   a table thumbnail, "(min-width: 768px) 25vw, 50vw" for a grid tile).
  * - Lazy: `loading="lazy"` and `decoding="async"`; the square has its size before the photo arrives,
- *   so nothing shifts.
+ *   so nothing shifts. Only the one photo a page is about (the product page's main image) passes
+ *   `loading="eager"`.
  * - No photo (`imageId` null: none uploaded, still processing, failed) or one that does not load: the
  *   same square with a neutral icon.
  *
@@ -28,6 +29,7 @@ export function ProductImage({
   alt,
   sizes,
   iconSize = 24,
+  loading = "lazy",
   className,
 }: {
   /** A `ready` image; null shows the placeholder. */
@@ -37,6 +39,8 @@ export function ProductImage({
   /** The slot's width, as for <img sizes>. */
   sizes: string;
   iconSize?: 16 | 20 | 24;
+  /** "eager" only for the main photo of a page; everything else stays lazy. */
+  loading?: "lazy" | "eager";
   className?: string;
 }) {
   // The id that failed to load — so a different image in the same slot is tried again.
@@ -58,7 +62,7 @@ export function ProductImage({
           srcSet={productImageSrcSet(imageId)}
           sizes={sizes}
           alt={alt}
-          loading="lazy"
+          loading={loading}
           decoding="async"
           onError={() => setFailedId(imageId)}
           className="absolute inset-0 size-full object-contain"
