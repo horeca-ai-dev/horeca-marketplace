@@ -14,8 +14,11 @@
  * is copied into order lines); an archived product cannot be edited, only restored to `draft`; an update
  * replaces all editable fields; attribute values of a definition the admin has since deactivated are kept.
  *
- * Not here: the Meilisearch sync (a job enqueued in this same transaction — D7-B3 adds it to create, update
- * and setStatus), Server Actions, screens, image upload (D6-B0).
+ * Search (D7-B1b): `updateProduct` and `setProductStatus` enqueue a `search.sync` job in the caller's transaction, so
+ * the index follows every change that commits (also the CSV import's, which goes through these services).
+ * `createProduct` does not: a new product is always a draft, and drafts are never in the index.
+ *
+ * Not here: Server Actions, screens, image upload (D6-B0).
  */
 import { and, asc, count, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
@@ -39,6 +42,7 @@ import {
 } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import { getLogger } from "@/server/logger";
+import { enqueueProductSearchSync } from "@/server/search/sync-jobs";
 import type { Actor } from "./actor";
 import {
   attributeValuesSchema,
@@ -281,6 +285,7 @@ export async function updateProduct(
     )
     .returning();
   if (!updated) throw new NotFound();
+  await enqueueProductSearchSync(tx, updated.id);
   return updated;
 }
 
@@ -316,6 +321,7 @@ export async function setProductStatus(
     )
     .returning();
   if (!updated) throw new NotFound();
+  await enqueueProductSearchSync(tx, updated.id);
   return updated;
 }
 

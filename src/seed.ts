@@ -10,6 +10,7 @@
 import { assertEnv, env } from "@/env.core";
 import { closeDb } from "@/server/db/client";
 import { runSeed } from "@/server/db/seed/run";
+import { stopWebBoss } from "@/server/jobs/boss";
 import { getLogger } from "@/server/logger";
 
 const log = getLogger("seed");
@@ -29,4 +30,9 @@ main()
     log.fatal({ err }, "seed failed");
     process.exitCode = 1;
   })
-  .finally(() => closeDb());
+  // The product services enqueue search-sync jobs (D7-B1b), which opens the pg-boss sender: close it too, or the
+  // process would not exit.
+  .finally(async () => {
+    await stopWebBoss();
+    await closeDb();
+  });

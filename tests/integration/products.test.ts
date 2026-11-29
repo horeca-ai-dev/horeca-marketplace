@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "@/env.core";
 import type { CreateProductInput } from "@/lib/schemas/product";
 import { closeDb } from "@/server/db/client";
+import { stopWebBoss } from "@/server/jobs/boss";
 import * as schema from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
 import { withTx, type Tx } from "@/server/db/tx";
@@ -220,6 +221,7 @@ afterAll(async () => {
     .delete(schema.organization)
     .where(inArray(schema.organization.id, orgIds));
   await ownerPool.end();
+  await stopWebBoss(); // updateProduct / setProductStatus enqueue search syncs (D7-B1b)
   await closeDb();
 });
 

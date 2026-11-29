@@ -13,6 +13,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "@/env.core";
 import { closeDb } from "@/server/db/client";
+import { stopWebBoss } from "@/server/jobs/boss";
 import * as schema from "@/server/db/schema";
 import { withTx, type Tx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
@@ -175,6 +176,7 @@ afterAll(async () => {
     .delete(schema.user)
     .where(inArray(schema.user.id, Object.values(userIds)));
   await ownerPool.end();
+  await stopWebBoss(); // a supplier's name change enqueues a search sync (D7-B1b)
   await closeDb();
 });
 
@@ -275,6 +277,43 @@ describe("getOrgProfile / updateOrgProfile", () => {
     expect((await auditOf(buyerA, "orgProfile.update")).length).toBe(
       entriesBefore,
     );
+  });
+
+  it("a SUPPLIER's new legal name enqueues one search sync for its products; a buyer's, or another field, none (D7-B1b)", async () => {
+    const syncJobs = async (key: string, value: string) =>
+      (
+        await owner.execute<{ n: number }>(
+          sql`select count(*)::int as n from pgboss.job where name = 'search.sync' and data->>${key} = ${value}`,
+        )
+      ).rows[0]!.n;
+    // Start from the supplier's own current values, so each call changes only what it names.
+    const current = await as(sOwner, (tx) => getOrgProfile(tx, sOwner));
+    const supplierCompany = (over: Record<string, unknown> = {}) => ({
+      legalName: current.legalName,
+      taxId: current.taxId,
+      addressLine: current.addressLine,
+      city: current.city,
+      postalCode: current.postalCode,
+      contactEmail: current.contactEmail,
+      ...over,
+    });
+
+    await as(sOwner, (tx) =>
+      updateOrgProfile(tx, sOwner, supplierCompany({ city: "Bar" })),
+    );
+    expect(await syncJobs("supplierOrgId", supplierS)).toBe(0);
+
+    await as(sOwner, (tx) =>
+      updateOrgProfile(
+        tx,
+        sOwner,
+        supplierCompany({ city: "Bar", legalName: "Dobavljač Novi d.o.o." }),
+      ),
+    );
+    expect(await syncJobs("supplierOrgId", supplierS)).toBe(1);
+
+    // The buyer renamed itself in an earlier test: buyers are not in the search index.
+    expect(await syncJobs("supplierOrgId", buyerA)).toBe(0);
   });
 
   it("a MEMBER may not edit (403, the data is theirs to see but not to change)", async () => {

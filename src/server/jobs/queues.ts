@@ -8,8 +8,7 @@
  * horeca_app may insert any job, so a processor treats its payload as untrusted input: it re-reads the
  * rows by ID and re-checks their state before doing anything.
  *
- * Planned (added by their own tasks): search.sync (products), image.resize (3 WebP sizes),
- * invoice.render (PDF), csv.import (acts FOR a user: carries the actor captured at enqueue time).
+ * Planned (added by their own tasks): invoice.render (PDF).
  */
 import { z } from "zod";
 
@@ -42,6 +41,16 @@ export const queues = {
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),
   }),
+  /**
+   * Brings products in the search index up to date (D7-B1b). Names ONE of: a product; a supplier (all its products —
+   * status or name changed); a category (all products below it — renamed). The processor re-reads Postgres and adds
+   * or removes each product as it is NOW, so the payload cannot make anything visible that is not.
+   */
+  "search.sync": z.union([
+    z.strictObject({ productId: z.uuid() }),
+    z.strictObject({ supplierOrgId: z.string().min(1).max(64) }),
+    z.strictObject({ categoryId: z.uuid() }),
+  ]),
 } as const;
 
 export type QueueName = keyof typeof queues;
