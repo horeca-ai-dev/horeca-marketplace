@@ -15,6 +15,7 @@ import type {
   subOrderStatus,
   supplierSubmission,
 } from "@/server/db/schema";
+import { STOCK_BADGES } from "@/lib/schemas/search";
 
 type EnumValue<T extends { enumValues: readonly string[] }> =
   T["enumValues"][number];
@@ -42,8 +43,11 @@ export const CARD_PAYMENT_STATUSES = [
   "expired",
   "refunded",
 ] as const;
-/** Derived for display from product_stock (status ok | unknown, available_qty) — 012 §7. */
-export const STOCK_STATUSES = ["in_stock", "out_of_stock", "unknown"] as const;
+/**
+ * Derived for display from product_stock (012 §7). The values are the catalogue contract's own list
+ * (`STOCK_BADGES`), not a copy: a new value there fails the type check of STATUS_MAP below.
+ */
+export const STOCK_STATUSES = STOCK_BADGES;
 
 export const TONES = [
   "positive",
@@ -130,7 +134,9 @@ export const STATUS_MAP = {
     suspended: { tone: "negative" },
   },
   stock: {
-    in_stock: { tone: "positive" }, // label takes {qty} {unit}
+    in_stock: { tone: "positive" },
+    // Same tone as out_of_stock: the label tells them apart (buyers never see a quantity).
+    low_stock: { tone: "attention" },
     out_of_stock: { tone: "attention" },
     unknown: { tone: "neutral" },
   },
