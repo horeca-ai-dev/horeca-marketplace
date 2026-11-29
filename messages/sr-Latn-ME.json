@@ -653,6 +653,34 @@
     "stock": {
       "checkedAt": "Provjereno u {time}"
     },
+    "list": {
+      "title": "Katalog",
+      "search": {
+        "label": "Pretraga proizvoda",
+        "submit": "Pretražite"
+      },
+      "sort": {
+        "label": "Poredak",
+        "relevance": "Najrelevantnije",
+        "newest": "Najnovije",
+        "price_asc": "Cijena: od najniže",
+        "price_desc": "Cijena: od najviše",
+        "name_asc": "Naziv: A–Ž",
+        "name_desc": "Naziv: Ž–A"
+      },
+      "results": "Proizvodi",
+      "count": "{count, plural, one {# proizvod} few {# proizvoda} other {# proizvoda}}",
+      "countCapped": "Prikazujemo prvih {max} proizvoda. Suzite pretragu da biste vidjeli ostale.",
+      "announce": "{count, plural, one {# proizvod} few {# proizvoda} other {# proizvoda}}, prikazano {from}–{to}.",
+      "page": "Stranica {page} od {pageCount}",
+      "priceNote": "bez PDV-a",
+      "add": "Dodajte",
+      "addLabel": "Dodajte u korpu: {name}",
+      "addUnavailable": "Korpa još nije dostupna. Dodavanje u korpu stiže uskoro.",
+      "empty": "U katalogu još nema proizvoda.",
+      "noResults": "Nijedan proizvod ne odgovara pretrazi.",
+      "noResultsAction": "Poništite pretragu i filtere"
+    },
     "product": {
       "breadcrumb": "Putanja do proizvoda",
       "catalogue": "Katalog",
