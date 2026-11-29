@@ -15,6 +15,7 @@ import {
   clearFilters,
   clearSearch,
   hasFilters,
+  headerSearchTarget,
   readCatalogueQuery,
   sortOptionOf,
   toUrlSearchParams,
@@ -287,6 +288,78 @@ describe("changes", () => {
   it("changePage keeps everything else", () => {
     expect(changePage(start, 2)).toEqual({ ...start, page: 2 });
     expect(changePage(start, 0).page).toBe(1);
+  });
+});
+
+describe("headerSearchTarget", () => {
+  const onScreen = read(
+    `q=so&categoryId=${CATEGORY}&supplierIds=a&attr.bio.is=true&sort=price&dir=desc&page=5`,
+  );
+
+  it("on the catalogue: the new query, filters and sort stay, page 1", () => {
+    expect(
+      headerSearchTarget({
+        pathname: "/buyer",
+        filters: onScreen,
+        text: "ulje",
+      }),
+    ).toEqual({
+      onCatalogue: true,
+      filters: { ...onScreen, q: "ulje", page: 1 },
+    });
+  });
+
+  it("on the catalogue: an empty box removes only the query", () => {
+    const target = headerSearchTarget({
+      pathname: "/buyer",
+      filters: onScreen,
+      text: "   ",
+    });
+    expect(target).toEqual({
+      onCatalogue: true,
+      filters: changeFilters(onScreen, { q: undefined }),
+    });
+  });
+
+  it("elsewhere: the catalogue with only the query, whatever the page had", () => {
+    expect(
+      headerSearchTarget({
+        pathname: "/buyer/products/123",
+        filters: onScreen,
+        text: "  maslinovo ulje ",
+      }),
+    ).toEqual({ onCatalogue: false, href: "/buyer?q=maslinovo+ulje" });
+  });
+
+  it("elsewhere with an empty box: the bare catalogue", () => {
+    expect(
+      headerSearchTarget({
+        pathname: "/buyer/company",
+        filters: onScreen,
+        text: "",
+      }),
+    ).toEqual({ onCatalogue: false, href: "/buyer" });
+  });
+
+  it("a page under the catalogue's path is not the catalogue", () => {
+    expect(
+      headerSearchTarget({
+        pathname: "/buyer/orders",
+        filters: onScreen,
+        text: "x",
+      }).onCatalogue,
+    ).toBe(false);
+  });
+
+  it("another catalogue path (the /dev/style sample)", () => {
+    expect(
+      headerSearchTarget({
+        pathname: "/dev/style",
+        filters: onScreen,
+        text: "x",
+        cataloguePath: "/dev/style",
+      }).onCatalogue,
+    ).toBe(true);
   });
 });
 

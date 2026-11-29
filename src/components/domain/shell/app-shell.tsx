@@ -1,7 +1,10 @@
 /**
  * The frame around every page of an area (/buyer, /supplier, /admin) — DESIGN.md → Layout.
  *
- *   header   wordmark · [buyer: navigation row] · who you act as · account menu
+ *   header   wordmark · [buyer: navigation row · search box] · who you act as · account menu
+ *            The buyer's search box (the `search` slot) is in the first row from `xl` and a full-width
+ *            second row below it — the header is then taller than 56 px. It is in the page flow (never
+ *            pinned), so no page offsets anything for its height (DESIGN.md → Header search).
  *   sidebar  supplier and admin, from `lg`; the buyer has none (the catalogue's filter rail lives there)
  *   main     the page, max 1200 px
  *
@@ -26,6 +29,7 @@ export async function AppShell({
   area,
   orgName,
   organizations,
+  search,
   children,
 }: {
   area: Area;
@@ -33,11 +37,47 @@ export async function AppShell({
   orgName: string;
   /** Every organization of the user (listMyOrganizations); two or more show the switcher. */
   organizations: MyOrganization[];
+  /** Buyer only: the catalogue's search box. Without it the header is exactly one 56 px row. */
+  search?: ReactNode;
   children: ReactNode;
 }) {
   const t = await getTranslations();
   const hasSidebar = area !== "buyer";
   const appName = t("app.name");
+
+  const firstRow = (
+    <>
+      <MobileNav
+        area={area}
+        className={hasSidebar ? "lg:hidden" : "md:hidden"}
+      />
+      <Link
+        href={AREAS[area].home}
+        aria-label={t("shell.home", { appName })}
+        className="shrink-0 rounded-md text-base font-semibold text-foreground"
+      >
+        <span className="md:hidden">{t("app.shortName")}</span>
+        <span className="hidden md:inline">{appName}</span>
+      </Link>
+      {hasSidebar ? null : (
+        <nav
+          aria-label={t("shell.mainNavigation")}
+          className="ml-4 hidden md:block"
+        >
+          <NavList area={area} layout="row" />
+        </nav>
+      )}
+      <div
+        className={cn(
+          "ml-auto flex min-w-0 items-center gap-3",
+          search ? "xl:order-last" : null,
+        )}
+      >
+        <OrgSlot area={area} orgName={orgName} organizations={organizations} />
+        <UserMenu area={area} />
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -45,38 +85,25 @@ export async function AppShell({
         {/* Without a sidebar the header lines up with the centred page container below it. */}
         <div
           className={cn(
-            "flex h-14 items-center gap-3 px-4 md:px-8",
+            search
+              ? "px-4 md:px-8 xl:flex xl:h-14 xl:items-center xl:gap-3"
+              : "flex h-14 items-center gap-3 px-4 md:px-8",
             hasSidebar ? null : "mx-auto max-w-[1200px]",
           )}
         >
-          <MobileNav
-            area={area}
-            className={hasSidebar ? "lg:hidden" : "md:hidden"}
-          />
-          <Link
-            href={AREAS[area].home}
-            aria-label={t("shell.home", { appName })}
-            className="shrink-0 rounded-md text-base font-semibold text-foreground"
-          >
-            <span className="md:hidden">{t("app.shortName")}</span>
-            <span className="hidden md:inline">{appName}</span>
-          </Link>
-          {hasSidebar ? null : (
-            <nav
-              aria-label={t("shell.mainNavigation")}
-              className="ml-4 hidden md:block"
-            >
-              <NavList area={area} layout="row" />
-            </nav>
+          {search ? (
+            // The first row; from `xl` it dissolves into the header's own row and the box joins it.
+            <div className="flex h-14 items-center gap-3 xl:contents">
+              {firstRow}
+            </div>
+          ) : (
+            firstRow
           )}
-          <div className="ml-auto flex min-w-0 items-center gap-3">
-            <OrgSlot
-              area={area}
-              orgName={orgName}
-              organizations={organizations}
-            />
-            <UserMenu area={area} />
-          </div>
+          {search ? (
+            <div className="pb-3 xl:ml-4 xl:max-w-md xl:min-w-56 xl:flex-1 xl:pb-0">
+              {search}
+            </div>
+          ) : null}
         </div>
       </header>
 
