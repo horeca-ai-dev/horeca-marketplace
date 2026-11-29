@@ -88,7 +88,13 @@ describe("the sample ProductSearchResult", () => {
       "boolean",
       "enum",
       "number",
+      "number",
     ]);
+    // One number facet with bounds, one without (no result has a value).
+    const bounds = root.facets.attributes.flatMap((a) =>
+      a.type === "number" ? [a.min === null && a.max === null] : [],
+    );
+    expect(bounds.sort()).toEqual([false, true]);
     expect(sampleSearchResult({ categoryId: leaf }).facets.categories).toEqual(
       [],
     );
