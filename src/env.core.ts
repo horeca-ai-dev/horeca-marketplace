@@ -168,6 +168,14 @@ const ROLE_KEYS = {
     "BETTER_AUTH_URL",
     "BETTER_AUTH_SECRET",
   ],
+  // Rebuilds the search index from Postgres, as the worker login (src/search-reindex.ts).
+  "search-reindex": [
+    "APP_ENV",
+    "LOG_LEVEL",
+    "DATABASE_WORKER_URL",
+    "MEILI_HOST",
+    "MEILI_API_KEY",
+  ],
   // An external system: no database, no storage, no auth — only its own port, key and behaviour.
   "mock-services": [
     "LOG_LEVEL",
