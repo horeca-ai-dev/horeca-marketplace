@@ -5,17 +5,12 @@
  *
  * Pure functions, for the UI only — the cart service checks the same rule again on the server (D8-B1).
  */
-
-/**
- * The largest quantity of one cart line. The same number as the private `quantity` schema in
- * `src/lib/schemas/cart.ts` (`.max(100_000)`), which is not exported — replace this with an import once it is.
- */
-export const MAX_ORDER_QUANTITY = 100_000;
+import { MAX_ORDER_QUANTITY } from "@/lib/schemas/product";
 
 export type QuantityRules = {
   minOrderQty: number;
   orderStep: number;
-  /** Defaults to MAX_ORDER_QUANTITY. */
+  /** Defaults to MAX_ORDER_QUANTITY (src/lib/schemas/product.ts — the cart schema's limit). */
   max?: number;
 };
 
