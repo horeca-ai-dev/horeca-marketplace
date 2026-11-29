@@ -152,7 +152,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
 | Entity | Status → tone · label |
 |---|---|
 | Sub-order | pending → attention · „Na čekanju" · confirmed → progress · „Potvrđeno" · shipped → progress · „Poslato" · delivered → positive · „Isporučeno" · cancelled → negative · „Otkazano" |
-| Stock | in stock → positive · „Na stanju · 24 kom" · out of stock → attention · „Nema na stanju" · unknown → neutral · „Dostupnost nepoznata" (+ caption „Provjereno u 14:32") |
+| Stock | in stock → positive · „Na stanju" · low stock → attention · „Malo na stanju" · out of stock → attention · „Nema na stanju" · unknown → neutral · „Dostupnost nepoznata" (+ caption „Provjereno u 14:32" on the product page). Buyers never see an exact quantity. Low and out of stock share a tone and differ by label — to be judged side by side on the catalogue grid (D7-A1) |
 | Card payment | created / pending → attention · „Čeka uplatu" · succeeded → positive · „Plaćeno" · failed → negative · „Odbijeno" · cancelled → negative · „Prekinuto" · expired → negative · „Isteklo" · refunded (partly / fully) → neutral · „Vraćeno 120,00 €" |
 | Order | in_progress → progress · „U toku" · completed → positive · „Završeno" · cancelled → negative · „Otkazano" *(D4-A2)* |
 | Order payment status | unpaid → attention · „Nije plaćeno" · paid → positive · „Plaćeno" · refund_due → attention · „Povraćaj u toku" · not_applicable → hidden (direct-only orders) |
@@ -175,13 +175,13 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
 | **StatusBadge** | from the badge table; one component for every status in every area |
 | DataTable (TanStack Table) | densities `comfortable` / `compact`; sticky header; sortable columns; row click → side panel; one visible action + menu; pagination; designed empty state; skeleton rows of the same height; column `priority` (low / medium columns hide as the table narrows) and stacked rows below 768 px of its own width; `scope` attributes; sort / page / filter / open row in the URL |
 | **SidePanel** | detail of the selected row; floating; Esc closes, focus returns; full-screen sheet on mobile |
-| **ProductCard** | the tile above: square image on `--well` (lazy, `srcset` with the 3 WebP sizes), name (2 lines max), supplier, StockBadge, price (net + "bez PDV-a"), add button → QuantityStepper |
+| **ProductCard** | the tile above: square image on `--well` (lazy, `srcset` with the 3 WebP sizes), name (2 lines max), supplier, stock badge, price (net + "bez PDV-a"), add button → QuantityStepper |
 | **FilterRail / FilterSheet** | category tree, price range, supplier checkboxes, attribute filters generated from the category schema, facet counts; price filter uses the base net price (S1 buyer-specific prices are shown but not filterable); active filters as removable chips above the grid; "Poništite sve" |
 | SearchBox | typo-tolerant search (Meilisearch); suggestions optional; submitting writes `?q=` to the URL |
 | QuantityStepper | − / quantity + unit / +; respects the minimum order quantity; buttons have accessible names; validation message |
 | **CartDrawer** | slides in on add; lines grouped by supplier with sub-totals; full-screen on mobile |
 | **CartSupplierGroup** | lines per supplier with sub-total — mirrors the future sub-orders; **mode radio options** (above): contract active → direct or card; no contract → card + "Zatražite ugovor"; contract requested → card (with the request's status); stock unknown → group blocked with a reason |
-| **StockBadge** | from `product_stock`; StatusBadge + optional "Provjereno u HH:MM" caption; never a filter in the MVP |
+| **Stock badge** | not a component of its own: `<StatusBadge entity="stock" … />` with the contract's four values (`STOCK_BADGES`); the product page adds a "Provjereno u HH:MM" caption next to it; never a filter in the MVP |
 | **ContractStatus** | status badge + the one next action for the viewer (request / accept / reject / end) |
 | **InvoicePreview** | paper-like sheet + one download button |
 | **LedgerBalance** | the balance sentence in words + amount |
