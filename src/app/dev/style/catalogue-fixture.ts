@@ -1,6 +1,6 @@
 /**
- * A sample `ProductSearchResult` for the "Catalogue" section of /dev/style (D7-A1). `searchProducts` is still
- * a stub (D7-B2b), so this is how the grid, the facets and the states can be looked at now. Typed against the
+ * A sample `ProductSearchResult` for the "Catalogue" section of /dev/style (D7-A1). It shows the grid,
+ * the facets and the states without a database or a search index. Typed against the
  * contract (`satisfies`): when the contract changes, this file stops compiling.
  *
  * Invented data — no real supplier or product. Preview only: nothing outside /dev imports it.
@@ -267,6 +267,15 @@ const ATTRIBUTE_FACETS = [
     unit: "l",
     min: 0.3,
     max: 700,
+  },
+  // No result has a value: the fields are drawn, without the "the other filters allow …" hint.
+  {
+    key: "power_w",
+    label: "Snaga",
+    type: "number",
+    unit: "W",
+    min: null,
+    max: null,
   },
 ] satisfies SearchFacets["attributes"];
 
