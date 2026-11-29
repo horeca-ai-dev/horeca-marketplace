@@ -12,6 +12,7 @@ import { CONTRAST_PAIRS, contrastRatio } from "@/lib/design/contrast";
 import { COLOR_TOKENS, tokenHex } from "@/lib/design/tokens";
 import { CatalogueSection } from "./catalogue-section";
 import { ComponentsSection } from "./components-section";
+import { ImportSection } from "./import-section";
 import { ProductPageSection } from "./product-page-section";
 import { Section } from "./section";
 import { TileAdd } from "./tile-add";
@@ -705,6 +706,7 @@ export default async function StylePreviewPage({
       <ComponentsSection searchParams={await searchParams} />
       <ProductPageSection searchParams={await searchParams} />
       <CatalogueSection searchParams={await searchParams} />
+      <ImportSection searchParams={await searchParams} />
     </main>
   );
 }
