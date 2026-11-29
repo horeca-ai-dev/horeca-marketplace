@@ -27,6 +27,7 @@ import {
   SEARCH_SORT_KEYS,
   searchProductsSchema,
   type AttributeFilter,
+  type ProductSearchResult,
   type SearchProductsFilters,
   type SearchProductsInput,
   type SearchSortKey,
@@ -288,6 +289,39 @@ export function changeFilters(
   }
   if (!next.supplierIds?.length) delete next.supplierIds;
   return normalise(next);
+}
+
+/**
+ * The filters without the ones the server ignored as stale (`ProductSearchResult.ignoredFilters`: attribute
+ * keys that are no longer filterable attributes of the category, suppliers that are no longer visible) —
+ * what the URL should say after an old bookmark was opened.
+ *
+ * The page stays: the server already searched without them, so the result is the same one. Returns the
+ * SAME object when there is nothing to remove, so the caller can tell by identity.
+ */
+export function withoutIgnoredFilters(
+  filters: SearchProductsFilters,
+  ignored: ProductSearchResult["ignoredFilters"],
+): SearchProductsFilters {
+  const attributes = Object.entries(filters.attributes ?? {});
+  const keptAttributes = attributes.filter(
+    ([key]) => !ignored.attributes.includes(key),
+  );
+  const supplierIds = filters.supplierIds ?? [];
+  const keptSuppliers = supplierIds.filter(
+    (id) => !ignored.suppliers.includes(id),
+  );
+  if (
+    keptAttributes.length === attributes.length &&
+    keptSuppliers.length === supplierIds.length
+  ) {
+    return filters;
+  }
+  return normalise({
+    ...filters,
+    attributes: Object.fromEntries(keptAttributes),
+    supplierIds: keptSuppliers.length > 0 ? keptSuppliers : undefined,
+  });
 }
 
 /** Is anything narrowed besides the text query? */
