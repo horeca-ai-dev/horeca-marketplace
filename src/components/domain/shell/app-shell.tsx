@@ -1,7 +1,7 @@
 /**
  * The frame around every page of an area (/buyer, /supplier, /admin) — DESIGN.md → Layout.
  *
- *   header   wordmark · [buyer: navigation row · search box] · who you act as · account menu
+ *   header   wordmark · [buyer: navigation row · search box · cart] · who you act as · account menu
  *            The buyer's search box (the `search` slot) is in the first row from `xl` and a full-width
  *            second row below it — the header is then taller than 56 px. It is in the page flow (never
  *            pinned), so no page offsets anything for its height (DESIGN.md → Header search).
@@ -30,6 +30,7 @@ export async function AppShell({
   orgName,
   organizations,
   search,
+  cart,
   children,
 }: {
   area: Area;
@@ -39,6 +40,8 @@ export async function AppShell({
   organizations: MyOrganization[];
   /** Buyer only: the catalogue's search box. Without it the header is exactly one 56 px row. */
   search?: ReactNode;
+  /** Buyer only: the cart link with its count (CartButton), before "who you act as". */
+  cart?: ReactNode;
   children: ReactNode;
 }) {
   const t = await getTranslations();
@@ -73,6 +76,7 @@ export async function AppShell({
           search ? "xl:order-last" : null,
         )}
       >
+        {cart}
         <OrgSlot area={area} orgName={orgName} organizations={organizations} />
         <UserMenu area={area} />
       </div>
