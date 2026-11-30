@@ -877,6 +877,27 @@
       "no": "Ne"
     }
   },
+  "cart": {
+    "title": "Korpa",
+    "header": {
+      "label": "Korpa: {count, plural, =0 {prazna} one {# stavka} few {# stavke} other {# stavki}}"
+    },
+    "empty": "Vaša korpa je prazna.",
+    "emptyAction": "Otvorite katalog",
+    "lineQuantity": "{qty} {unit}",
+    "lines": "Stavke dobavljača {name}",
+    "subtotal": "Međuzbir",
+    "total": "Ukupno",
+    "netNote": "bez PDV-a",
+    "vatNote": "PDV se obračunava pri poručivanju.",
+    "unavailable": "{count, plural, one {# stavka u korpi više nije dostupna} few {# stavke u korpi više nisu dostupne} other {# stavki u korpi više nije dostupno}}.",
+    "errors": {
+      "quantity": "Ova količina nije moguća: najmanje {min}, u koracima od {step}, najviše {max} u korpi.",
+      "notFound": "Ovaj proizvod više nije dostupan. Osvježite stranicu.",
+      "forbidden": "Korpu mogu koristiti samo firme kupci.",
+      "generic": "Korpu nismo uspjeli da izmijenimo. Pokušajte ponovo."
+    }
+  },
   "email": {
     "layout": {
       "brand": "HoReCa Marketplace",
