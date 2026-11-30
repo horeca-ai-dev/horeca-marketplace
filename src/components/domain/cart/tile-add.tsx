@@ -69,8 +69,8 @@ export function TileAdd({
   }
 
   return (
-    // Above the tile's link layer; the drawer returns the focus here when it closes.
-    <div data-cart-product={productId} className="relative z-10">
+    // Above the tile's link layer. The drawer returns the focus to this tile's quantity field when it closes.
+    <div data-cart-return={productId} className="relative z-10">
       {inCart ? (
         <QuantityStepper
           value={line.quantity}

@@ -57,7 +57,6 @@ export function AddToCart({
   return (
     <div
       data-slot="add-to-cart"
-      data-cart-product={productId}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:z-auto lg:border-0 lg:p-0"
     >
       <div className="flex items-start gap-2 lg:flex-col lg:items-stretch lg:gap-3">
