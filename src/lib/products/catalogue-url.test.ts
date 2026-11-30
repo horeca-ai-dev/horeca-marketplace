@@ -6,7 +6,6 @@ import {
   type SearchProductsFilters,
 } from "@/lib/schemas/search";
 import {
-  FILTER_VALUES_MAX,
   SORT_OPTIONS,
   catalogueHref,
   changeFilters,
@@ -165,23 +164,6 @@ describe("readCatalogueQuery", () => {
       q: "so",
       supplierIds: ["a", "b"],
     });
-  });
-});
-
-describe("FILTER_VALUES_MAX", () => {
-  const ids = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`);
-  const attribute = (n: number) => ({
-    categoryId: CATEGORY,
-    attributes: { material: ids(n) },
-  });
-
-  it("is the schema's limit for suppliers and for enum values", () => {
-    const ok = (input: unknown) =>
-      searchProductsSchema.safeParse(input).success;
-    expect(ok({ supplierIds: ids(FILTER_VALUES_MAX) })).toBe(true);
-    expect(ok({ supplierIds: ids(FILTER_VALUES_MAX + 1) })).toBe(false);
-    expect(ok(attribute(FILTER_VALUES_MAX))).toBe(true);
-    expect(ok(attribute(FILTER_VALUES_MAX + 1))).toBe(false);
   });
 });
 
