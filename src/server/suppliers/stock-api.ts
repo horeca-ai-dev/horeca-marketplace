@@ -36,6 +36,16 @@ export function parseStockAnswer(body: unknown): Map<string, number> {
   return new Map(parsed.data.map((row) => [row.sku, row.available]));
 }
 
+/** `{SUPPLIER_API_URL}/suppliers/{code}/{path}` — shared with the order submission (orders-api.ts). */
+export function supplierApiUrl(supplierCode: string, path: string): URL {
+  return new URL(
+    `suppliers/${encodeURIComponent(supplierCode)}/${path}`,
+    env.SUPPLIER_API_URL.endsWith("/")
+      ? env.SUPPLIER_API_URL
+      : `${env.SUPPLIER_API_URL}/`,
+  );
+}
+
 /** Available quantity per SKU, as the supplier says now. SKUs the answer does not mention are simply missing. */
 export async function fetchSupplierStock(
   supplierCode: string,
@@ -46,12 +56,7 @@ export async function fetchSupplierStock(
   const unique = [...new Set(skus)];
   for (let i = 0; i < unique.length; i += MAX_SKUS_PER_REQUEST) {
     const chunk = unique.slice(i, i + MAX_SKUS_PER_REQUEST);
-    const url = new URL(
-      `suppliers/${encodeURIComponent(supplierCode)}/stock`,
-      env.SUPPLIER_API_URL.endsWith("/")
-        ? env.SUPPLIER_API_URL
-        : `${env.SUPPLIER_API_URL}/`,
-    );
+    const url = supplierApiUrl(supplierCode, "stock");
     url.searchParams.set("skus", chunk.join(","));
 
     let response: Response;
