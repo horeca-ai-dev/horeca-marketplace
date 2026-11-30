@@ -43,6 +43,7 @@ const { IbanForm } = await import("@/app/supplier/company/bank-details");
 function render(component: ComponentType) {
   const props = {
     locale: "sr-Latn-ME",
+    timeZone: "Europe/Podgorica",
     messages,
     children: createElement(component),
   } as const;
