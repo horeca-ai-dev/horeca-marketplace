@@ -34,16 +34,13 @@ import {
   parsePriceInput,
   readRangeInput,
 } from "@/lib/products/catalogue-range";
+import { changeFilters, type FilterChange } from "@/lib/products/catalogue-url";
+import type { CategoryStep } from "@/lib/products/category-path";
 import {
   FILTER_VALUES_MAX,
-  changeFilters,
-  type FilterChange,
-} from "@/lib/products/catalogue-url";
-import type { CategoryStep } from "@/lib/products/category-path";
-import type {
-  AttributeFacet,
-  AttributeFilter,
-  SearchFacets,
+  type AttributeFacet,
+  type AttributeFilter,
+  type SearchFacets,
 } from "@/lib/schemas/search";
 import { FilterLink, useCatalogueUrl } from "./catalogue-navigation";
 
