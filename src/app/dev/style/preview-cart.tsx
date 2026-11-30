@@ -18,8 +18,15 @@ const EMPTY_VIEW: CartApi["view"] = {
   totalCents: 0,
 };
 
-export function PreviewCart({ children }: { children: ReactNode }) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+export function PreviewCart({
+  quantities: initial = {},
+  children,
+}: {
+  /** Products that are already in the pretend cart (the cart page's sample). */
+  quantities?: Record<string, number>;
+  children: ReactNode;
+}) {
+  const [quantities, setQuantities] = useState(initial);
   const api = useMemo<CartApi>(() => {
     const put = (productId: string, quantity: number) => {
       setQuantities((all) => ({ ...all, [productId]: quantity }));
@@ -32,6 +39,7 @@ export function PreviewCart({ children }: { children: ReactNode }) {
         put(productId, (quantities[productId] ?? 0) + quantity),
       setQuantity: put,
       remove: (productId) => put(productId, 0),
+      replace: () => {},
       drawer: { open: false, addedProductId: null },
       closeDrawer: () => {},
     };

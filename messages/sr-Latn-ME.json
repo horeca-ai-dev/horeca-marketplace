@@ -896,6 +896,48 @@
       "inCart": "U korpi: {qty} {unit}",
       "outOfStock": "Proizvod trenutno nije na stanju, pa ga ne možete dodati u korpu."
     },
+    "line": {
+      "remove": "Uklonite",
+      "removeLabel": "Uklonite iz korpe: {name}",
+      "removing": "Uklanjamo iz korpe…",
+      "priceChanged": "Cijena je promijenjena. Ranije: {old}."
+    },
+    "group": {
+      "net": "Neto",
+      "vat": "PDV",
+      "gross": "Ukupno sa PDV-om",
+      "stockNote": "Za neke stavke dostupnost trenutno nije potvrđena. Provjeravamo je ponovo pri poručivanju."
+    },
+    "mode": {
+      "label": "Način kupovine — {name}",
+      "platform": {
+        "title": "Platite odmah karticom",
+        "consequence": "{amount} naplaćujemo sa Vaše kartice čim potvrdite porudžbinu."
+      },
+      "direct": {
+        "title": "Dobavljač Vam fakturiše direktno",
+        "consequence": "Plaćate dobavljaču po uslovima Vašeg ugovora. Platforma Vam ne naplaćuje ništa.",
+        "term": "Rok plaćanja po ugovoru: {days, plural, one {# dan} few {# dana} other {# dana}}.",
+        "unavailable": "Nije dostupno: za direktnu kupovinu potreban je aktivan ugovor sa dobavljačem.",
+        "requested": "Vaš zahtjev za ugovor čeka odgovor dobavljača. Do tada možete platiti karticom.",
+        "request": "Zatražite ugovor",
+        "requestSoon": "Slanje zahtjeva za ugovor iz korpe stiže uskoro."
+      }
+    },
+    "summary": {
+      "title": "Pregled korpe",
+      "net": "Neto",
+      "vat": "PDV",
+      "gross": "Ukupno sa PDV-om",
+      "checkout": "Nastavite na porudžbinu",
+      "checkoutSoon": "Poručivanje stiže uskoro. Način kupovine koji ste izabrali ostaje sačuvan u adresi ove stranice."
+    },
+    "gone": {
+      "title": "Više nije dostupno",
+      "description": "Ovi proizvodi više nisu u ponudi, pa ih nije moguće poručiti. Uklonite ih iz korpe.",
+      "line": "Proizvod koji više nije u ponudi · količina {qty}",
+      "removeLabel": "Uklonite iz korpe proizvod koji više nije u ponudi (količina {qty})"
+    },
     "drawer": {
       "added": "Dodato u korpu: {name}",
       "close": "Zatvorite korpu",

@@ -1,23 +1,26 @@
 /**
  * /buyer/cart (D8-A1; matrix: cart.view) — the buyer organization's cart.
  *
- * FIRST PART of D8-A1: a read-only view (the lines by supplier, sub-totals, the net total), so the header's
- * cart link and the drawer's "Pregledajte korpu" have a real page to open. The second part turns it into the
- * full cart: quantity stepper and remove per line, stock badges, the purchase mode per supplier group, VAT
- * and gross totals. Until then a quantity is changed where the product is (catalogue tile, product page).
+ * One read, through the domain, in one transaction (rule 4): `getCart`. The amounts with VAT are then
+ * computed from that view by the checkout's pure code (`cartAmounts` — no query, no stock API). `loadPage`
+ * turns a domain error into the buyer area's status page.
  *
- * One read, through the domain, in one transaction (rule 4); `loadPage` turns a domain error into the
- * buyer area's status page.
+ * The purchase mode per supplier group lives in `?direct=` and is read in the browser (ModeOptions), so this
+ * page does not read its search parameters. CartPageSync hands the fresh cart to the header count and the
+ * steppers, and renders this page again after every cart change.
  */
+import { Suspense } from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { CartLines, CartTotal } from "@/components/domain/cart/cart-lines";
+import { CartPageSync } from "@/components/domain/cart/cart-page-sync";
+import { CartPageView } from "@/components/domain/cart/cart-page-view";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 import { requireArea } from "@/server/auth/guard";
+import { cartAmounts } from "@/server/checkout/cart-amounts";
 import { withTx } from "@/server/db/tx";
 import { getCart } from "@/server/domain/cart";
 import { loadPage } from "@/server/http/load-page";
@@ -34,6 +37,7 @@ export default async function CartPage() {
   return (
     <>
       <PageHeader title={t("title")} />
+      <CartPageSync view={view} />
       {view.lineCount === 0 ? (
         <EmptyState
           message={t("empty")}
@@ -44,10 +48,10 @@ export default async function CartPage() {
           }
         />
       ) : (
-        <div className="flex max-w-2xl flex-col gap-6">
-          <CartLines view={view} heading="h2" />
-          <CartTotal view={view} />
-        </div>
+        // ModeOptions reads the URL's search parameters in the browser.
+        <Suspense>
+          <CartPageView view={view} amounts={cartAmounts(view)} />
+        </Suspense>
       )}
     </>
   );
