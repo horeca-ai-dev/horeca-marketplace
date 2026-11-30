@@ -18,6 +18,7 @@ import { processImagePurge } from "@/server/jobs/image-purge";
 import { processImageResize } from "@/server/jobs/image-resize";
 import { processInvoiceRender } from "@/server/jobs/invoice-render";
 import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
+import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
 import {
   parseSearchSyncBatch,
@@ -64,6 +65,12 @@ async function main() {
   await handle("image.purge", (data) => processImagePurge(data));
 
   await handle("invoice.render", (data) => processInvoiceRender(data));
+
+  await handle("supplier.submit", (data, job) =>
+    processSupplierSubmit(data, {
+      isLastAttempt: job.retryCount >= job.retryLimit,
+    }),
+  );
 
   await handle("image.resize", (data, job) =>
     processImageResize(data, {

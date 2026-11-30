@@ -5,7 +5,8 @@
  * It is told WHAT to order (the supplier groups, each with its mode and lines, already checked by the caller against
  * the cart, the prices and the stock) and writes, in this order:
  *   orders → per group: sub_orders, order_lines, the `pending` event, the ledger entries → the pro-forma for the
- *   PLATFORM part (only if there is one) → app.recompute_order() → the jobs (e-mails, the PDF).
+ *   PLATFORM part (only if there is one) → app.recompute_order() → the jobs (e-mails, the PDF, and the submission of
+ *   every DIRECT sub-order to its supplier — D9-B1d).
  * It checks again what is a rule of ANY order, whatever its source (the cart today, an RFQ quote in S5): the delivery
  * location is the buyer's own and not archived, `direct` only under an active contract, the buyer does not buy from its
  * own company (same tax ID, decision 3). RLS checks the rest a second time (insert policies of every table, the
@@ -40,6 +41,7 @@ import {
 } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import { enqueue } from "@/server/jobs/enqueue";
+import { SUPPLIER_SUBMIT_RETRY } from "@/server/jobs/queues";
 import type { Actor } from "./actor";
 import { loadAgreementStates } from "./agreements";
 import { Conflict, NotFound } from "./errors";
@@ -301,6 +303,15 @@ export async function createOrder(
       template: "supplier-new-sub-order",
       id: subOrderId,
     });
+    // Direct: sent to the supplier's API right after the commit (decision 012 §7). Platform: only once paid (D11-B2).
+    if (group.mode === "direct") {
+      await enqueue(
+        tx,
+        "supplier.submit",
+        { subOrderId },
+        SUPPLIER_SUBMIT_RETRY,
+      );
+    }
 
     placed.subOrders.push({
       id: subOrderId,

@@ -8,7 +8,7 @@
  * horeca_app may insert any job, so a processor treats its payload as untrusted input: it re-reads the
  * rows by ID and re-checks their state before doing anything.
  *
- * Planned (added by their own tasks): supplier.submit (D9-B1d).
+ * Planned (added by their own tasks): none at the moment.
  */
 import { z } from "zod";
 
@@ -45,6 +45,11 @@ export const queues = {
    * invoice (D9-B1c); until D13-B1 the processor only logs. The processor re-reads the invoice row by id.
    */
   "invoice.render": z.strictObject({ invoiceId: z.uuid() }),
+  /**
+   * Sends one sub-order to its supplier's order API (D9-B1d). Enqueued by the checkout for direct sub-orders, by the
+   * payment processing for paid platform ones (D11-B2); the processor re-reads the sub-order and its state.
+   */
+  "supplier.submit": z.strictObject({ subOrderId: z.uuid() }),
   "csv.import": z.object({
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),
@@ -70,3 +75,6 @@ export type QueueName = keyof typeof queues;
 export type Payload<Q extends QueueName> = z.infer<(typeof queues)[Q]>;
 
 export const QUEUE_NAMES = Object.keys(queues) as QueueName[];
+
+/** pg-boss retries of one supplier submission: 5 more tries, a minute apart; the last one marks it `failed`. */
+export const SUPPLIER_SUBMIT_RETRY = { retryLimit: 5, retryDelay: 60 } as const;

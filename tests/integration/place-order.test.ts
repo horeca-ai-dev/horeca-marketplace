@@ -292,9 +292,10 @@ afterAll(async () => {
   const mine = sql`select id from orders where buyer_org_id in (${ids})`;
   const subs = sql`select id from sub_orders where order_id in (${mine})`;
   await owner.execute(
-    sql`delete from pgboss.job where name in ('email.send', 'invoice.render')
+    sql`delete from pgboss.job where name in ('email.send', 'invoice.render', 'supplier.submit')
         and (data->>'id' in (select id::text from orders where buyer_org_id in (${ids}))
              or data->>'id' in (select id::text from sub_orders where buyer_org_id in (${ids}))
+             or data->>'subOrderId' in (select id::text from sub_orders where buyer_org_id in (${ids}))
              or data->>'invoiceId' in (select id::text from proforma_invoices where buyer_org_id in (${ids})))`,
   );
   await owner.execute(
@@ -562,7 +563,7 @@ describe("placeOrder: one order, one sub-order per supplier, each in its mode", 
     expect(cartAfter).toEqual(["DE-1×1"]);
   });
 
-  it("jobs in the same transaction: the buyer's confirmation, one e-mail per sub-order, the pro-forma PDF", async () => {
+  it("jobs in the same transaction: the buyer's confirmation, one e-mail per sub-order, the pro-forma PDF, the direct sub-order's submission", async () => {
     expect(await jobs("email.send", "id", order.id)).toEqual([
       { template: "order-confirmation", id: order.id },
     ]);
@@ -578,6 +579,14 @@ describe("placeOrder: one order, one sub-order per supplier, each in its mode", 
     expect(await jobs("invoice.render", "invoiceId", invoice!.id)).toHaveLength(
       1,
     );
+    // Only the DIRECT sub-order goes to its supplier now; the platform one waits for the payment (D11-B2).
+    const [platformSub, directSub] = order.subOrders;
+    expect(await jobs("supplier.submit", "subOrderId", directSub!.id)).toEqual([
+      { subOrderId: directSub!.id },
+    ]);
+    expect(
+      await jobs("supplier.submit", "subOrderId", platformSub!.id),
+    ).toEqual([]);
   });
 });
 
