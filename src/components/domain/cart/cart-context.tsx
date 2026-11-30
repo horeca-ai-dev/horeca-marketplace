@@ -31,6 +31,7 @@ import {
   removeCartItemAction,
   updateCartItemAction,
 } from "@/server/actions/cart";
+import { CartDrawer } from "./cart-drawer";
 
 export type CartApi = {
   view: CartView;
@@ -44,7 +45,10 @@ export type CartApi = {
     quantity: number,
   ) => Promise<CartErrorKey | null>;
   remove: (productId: string) => Promise<CartErrorKey | null>;
-  /** The drawer that slides in after an add, and the product that was just added (named in it). */
+  /**
+   * The drawer that slides in after an add, and the product added last — named in the drawer, and where the
+   * focus returns when it closes (so it is kept after closing).
+   */
   drawer: { open: boolean; addedProductId: string | null };
   closeDrawer: () => void;
 };
@@ -125,10 +129,15 @@ export function CartProvider({
         run(() => updateCartItemAction({ productId, quantity })),
       remove: (productId) => run(() => removeCartItemAction({ productId })),
       drawer,
-      closeDrawer: () => setDrawer(CLOSED),
+      closeDrawer: () => setDrawer((now) => ({ ...now, open: false })),
     }),
     [view, quantities, drawer, run],
   );
 
-  return <CartContext.Provider value={api}>{children}</CartContext.Provider>;
+  return (
+    <CartContext.Provider value={api}>
+      {children}
+      <CartDrawer />
+    </CartContext.Provider>
+  );
 }

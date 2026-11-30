@@ -896,6 +896,12 @@
       "inCart": "U korpi: {qty} {unit}",
       "outOfStock": "Proizvod trenutno nije na stanju, pa ga ne možete dodati u korpu."
     },
+    "drawer": {
+      "added": "Dodato u korpu: {name}",
+      "close": "Zatvorite korpu",
+      "review": "Pregledajte korpu",
+      "continue": "Nastavite kupovinu"
+    },
     "errors": {
       "quantity": "Ova količina nije moguća: najmanje {min}, u koracima od {step}, najviše {max} u korpi.",
       "notFound": "Ovaj proizvod više nije dostupan. Osvježite stranicu.",
