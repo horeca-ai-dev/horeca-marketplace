@@ -6,11 +6,13 @@
  *   Sigma (suspended): p5 — invisible to buyers
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "@/env.core";
+import type { CartView } from "@/lib/schemas/cart";
 import { closeDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { withTx, type Tx } from "@/server/db/tx";
@@ -24,6 +26,14 @@ import {
   updateCartItem,
 } from "@/server/domain/cart";
 import { NotFound, Validation } from "@/server/domain/errors";
+import {
+  ACTORS,
+  expectedOutcome,
+  outcomeOf,
+  parseAllowed,
+  parseMatrixRows,
+} from "@/server/domain/testing/authz-harness";
+import { failsWith } from "./helpers";
 
 const ownerPool = new Pool({ connectionString: env.DATABASE_MIGRATE_URL });
 const owner = drizzle(ownerPool, { schema });
@@ -442,5 +452,214 @@ describe("the cart's view", () => {
     );
     expect(after.unavailableLines).toEqual([]);
     expect(after.lineCount).toBe(2);
+  });
+});
+
+// ───────────────────────── authorization (D8-B2) ─────────────────────────
+// The cart belongs to the buyer ORGANIZATION: every member uses it, nobody else reaches it — not through the
+// services, and not through a direct query either (RLS is the second layer).
+
+const alfaOwner = actor(alfa, "supplier");
+const alfaMember = actor(alfa, "supplier", "member");
+const platformActor = actor(`t_cP_${run}`, "platform");
+
+/** The five kinds of actor of the matrix, played by real fixtures (ACTORS gives the kinds, these the organizations). */
+const AS_KIND: Record<keyof typeof ACTORS, Actor> = {
+  buyerOwner: aOwner,
+  buyerMember: aMember,
+  supplierOwner: alfaOwner,
+  supplierMember: alfaMember,
+  platform: platformActor,
+};
+
+const quantityOf = (cart: CartView, productId: string) =>
+  cart.groups.flatMap((g) => g.lines).find((l) => l.productId === productId)
+    ?.quantity;
+const cartIdOf = async (buyerOrgId: string) =>
+  (await owner.select().from(carts).where(eq(carts.buyerOrgId, buyerOrgId)))[0]
+    ?.id;
+
+describe("authorization (D8-B2)", () => {
+  beforeAll(async () => {
+    await owner.execute(
+      sql`delete from cart_items where buyer_org_id in (${buyerA}, ${buyerB})`,
+    );
+  });
+
+  it("every cart action × every kind of actor answers what permission-matrix.md says", async () => {
+    const document = readFileSync(
+      new URL(
+        "../../docs/decisions-9-11/permission-matrix.md",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const rows = parseMatrixRows(document);
+    const ruleOf = (action: string) =>
+      parseAllowed(rows.find((row) => row.actions.includes(action))!.allowed);
+
+    // In this order, so each allowed call finds what it needs (the line to update, then to remove).
+    const calls: [string, (tx: Tx, a: Actor) => Promise<unknown>][] = [
+      [
+        "cart.addItem",
+        (tx, a) => addCartItem(tx, a, { productId: p.p2!, quantity: 1 }),
+      ],
+      ["cart.view", (tx, a) => getCart(tx, a)],
+      ["cart.view", (tx, a) => getCartCount(tx, a)],
+      [
+        "cart.updateItem",
+        (tx, a) => updateCartItem(tx, a, { productId: p.p2!, quantity: 2 }),
+      ],
+      [
+        "cart.removeItem",
+        (tx, a) => removeCartItem(tx, a, { productId: p.p2! }),
+      ],
+    ];
+    const seen: string[] = [];
+    for (const kind of Object.keys(AS_KIND) as (keyof typeof ACTORS)[]) {
+      for (const [action, call] of calls) {
+        const expected = expectedOutcome(ruleOf(action), ACTORS[kind], "own");
+        const who = AS_KIND[kind];
+        const got = await outcomeOf(() => as(who, (tx) => call(tx, who)));
+        seen.push(`${kind} ${action} ${got}`);
+        expect(got, `${kind} ${action}`).toBe(
+          expected === "allow" ? "allowed" : expected,
+        );
+      }
+    }
+    // The document really says "buyers only": both buyer kinds were allowed, the other three were not.
+    expect(seen.filter((s) => s.endsWith("allowed"))).toHaveLength(10);
+    expect(seen.filter((s) => s.endsWith("not_found"))).toHaveLength(15);
+  });
+
+  it("buyer B never reaches buyer A's lines: same product → its own line; update → NotFound; remove → no-op", async () => {
+    await as(aOwner, (tx) =>
+      addCartItem(tx, aOwner, { productId: p.p1!, quantity: 6 }),
+    );
+    await as(aOwner, (tx) =>
+      addCartItem(tx, aOwner, { productId: p.p2!, quantity: 2 }),
+    );
+
+    const bCart = await as(bOwner, (tx) =>
+      addCartItem(tx, bOwner, { productId: p.p1!, quantity: 9 }),
+    );
+    expect(quantityOf(bCart, p.p1!)).toBe(9);
+    expect(bCart.lineCount).toBe(1);
+    expect(
+      await failure(
+        as(bOwner, (tx) =>
+          updateCartItem(tx, bOwner, { productId: p.p2!, quantity: 5 }),
+        ),
+      ),
+    ).toBeInstanceOf(NotFound);
+    const afterRemove = await as(bOwner, (tx) =>
+      removeCartItem(tx, bOwner, { productId: p.p2! }),
+    );
+    expect(afterRemove.lineCount).toBe(1);
+    await as(bOwner, (tx) =>
+      updateCartItem(tx, bOwner, { productId: p.p1!, quantity: 12 }),
+    );
+
+    const aCart = await as(aOwner, (tx) => getCart(tx, aOwner));
+    expect(quantityOf(aCart, p.p1!)).toBe(6);
+    expect(quantityOf(aCart, p.p2!)).toBe(2);
+    expect(aCart.lineCount).toBe(2);
+    expect(await as(bOwner, (tx) => getCartCount(tx, bOwner))).toBe(1);
+  });
+
+  it("member and owner share the cart: a member changes and removes a line the owner added", async () => {
+    await as(aMember, (tx) =>
+      updateCartItem(tx, aMember, { productId: p.p2!, quantity: 5 }),
+    );
+    expect(
+      quantityOf(await as(aOwner, (tx) => getCart(tx, aOwner)), p.p2!),
+    ).toBe(5);
+    await as(aMember, (tx) =>
+      removeCartItem(tx, aMember, { productId: p.p2! }),
+    );
+    const cart = await as(aOwner, (tx) => getCart(tx, aOwner));
+    expect(quantityOf(cart, p.p2!)).toBeUndefined();
+    expect(cart.lineCount).toBe(1);
+  });
+
+  it("RLS without the services: buyer B reads, changes and deletes nothing of A's cart, and cannot slip a line into it", async () => {
+    const aCart = (await cartIdOf(buyerA))!;
+    const bCart = (await cartIdOf(buyerB))!;
+    const line = {
+      productId: p.p2!,
+      quantity: 1,
+      unitPriceCentsSeen: 2500,
+      addedByUserId: bOwner.userId,
+    };
+    await as(bOwner, async (tx) => {
+      expect(
+        await tx.select().from(cartItems).where(eq(cartItems.cartId, aCart)),
+      ).toEqual([]);
+      expect((await tx.select().from(carts)).map((c) => c.buyerOrgId)).toEqual([
+        buyerB,
+      ]);
+      expect(
+        await tx
+          .update(cartItems)
+          .set({ quantity: 999 })
+          .where(eq(cartItems.cartId, aCart))
+          .returning(),
+      ).toEqual([]);
+      expect(
+        await tx
+          .delete(cartItems)
+          .where(eq(cartItems.cartId, aCart))
+          .returning(),
+      ).toEqual([]);
+    });
+    // Each refused write in its own transaction (a refused statement ends the transaction).
+    await failsWith("42501", () =>
+      as(bOwner, (tx) =>
+        tx
+          .insert(cartItems)
+          .values({ ...line, cartId: aCart, buyerOrgId: buyerA }),
+      ),
+    );
+    await failsWith("42501", () =>
+      as(bOwner, (tx) =>
+        // B's own buyer_org_id, but A's cart: the policy checks the cart's owner too.
+        tx
+          .insert(cartItems)
+          .values({ ...line, cartId: aCart, buyerOrgId: buyerB }),
+      ),
+    );
+    await failsWith("42501", () =>
+      as(bOwner, (tx) =>
+        tx
+          .update(cartItems)
+          .set({ cartId: aCart })
+          .where(eq(cartItems.cartId, bCart)),
+      ),
+    );
+    expect(
+      quantityOf(await as(aOwner, (tx) => getCart(tx, aOwner)), p.p1!),
+    ).toBe(6);
+    expect(await as(aOwner, (tx) => getCartCount(tx, aOwner))).toBe(1);
+  });
+
+  it("RLS without the services: a supplier reads no cart, not even one holding its own products; nor does the platform", async () => {
+    for (const who of [alfaOwner, alfaMember, platformActor]) {
+      await as(who, async (tx) => {
+        expect(await tx.select().from(carts)).toEqual([]);
+        expect(await tx.select().from(cartItems)).toEqual([]);
+      });
+    }
+  });
+
+  it("a user in two buyer organizations uses the cart of the one they act for", async () => {
+    // A's owner, acting for B (as after an organization switch; resolveActor checks the membership).
+    const switched: Actor = { ...aOwner, orgId: buyerB, role: "member" };
+    const cart = await as(switched, (tx) => getCart(tx, switched));
+    expect(quantityOf(cart, p.p1!)).toBe(12); // B's line, not A's 6
+    await as(switched, (tx) =>
+      addCartItem(tx, switched, { productId: p.p2!, quantity: 1 }),
+    );
+    expect(await as(bOwner, (tx) => getCartCount(tx, bOwner))).toBe(2);
+    expect(await as(aOwner, (tx) => getCartCount(tx, aOwner))).toBe(1);
   });
 });
