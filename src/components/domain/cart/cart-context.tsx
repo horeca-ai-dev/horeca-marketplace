@@ -45,6 +45,8 @@ export type CartApi = {
     quantity: number,
   ) => Promise<CartErrorKey | null>;
   remove: (productId: string) => Promise<CartErrorKey | null>;
+  /** Takes a cart the SERVER just read (the cart page) — it may hold another member's changes. */
+  replace: (view: CartView) => void;
   /**
    * The drawer that slides in after an add, and the product added last — named in the drawer, and where the
    * focus returns when it closes (so it is kept after closing).
@@ -128,6 +130,7 @@ export function CartProvider({
       setQuantity: (productId, quantity) =>
         run(() => updateCartItemAction({ productId, quantity })),
       remove: (productId) => run(() => removeCartItemAction({ productId })),
+      replace: setView,
       drawer,
       closeDrawer: () => setDrawer((now) => ({ ...now, open: false })),
     }),
