@@ -8,7 +8,7 @@
  * horeca_app may insert any job, so a processor treats its payload as untrusted input: it re-reads the
  * rows by ID and re-checks their state before doing anything.
  *
- * Planned (added by their own tasks): invoice.render (PDF).
+ * Planned (added by their own tasks): supplier.submit (D9-B1d).
  */
 import { z } from "zod";
 
@@ -40,6 +40,11 @@ export const queues = {
    * upserts the valid rows. It acts FOR the supplier: the processor reads the import row by id and builds the actor
    * from it (user + organization), re-checked against `member` — the payload carries no actor.
    */
+  /**
+   * Renders one pro-forma invoice to PDF and stores it (D13-B1). Enqueued by the checkout in the same transaction as the
+   * invoice (D9-B1c); until D13-B1 the processor only logs. The processor re-reads the invoice row by id.
+   */
+  "invoice.render": z.strictObject({ invoiceId: z.uuid() }),
   "csv.import": z.object({
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),

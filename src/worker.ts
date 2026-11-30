@@ -16,6 +16,7 @@ import { processCsvImport } from "@/server/jobs/csv-import";
 import { processEmailSend } from "@/server/jobs/email-send";
 import { processImagePurge } from "@/server/jobs/image-purge";
 import { processImageResize } from "@/server/jobs/image-resize";
+import { processInvoiceRender } from "@/server/jobs/invoice-render";
 import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
 import {
@@ -61,6 +62,8 @@ async function main() {
   await handle("email.send", (data) => processEmailSend(data));
 
   await handle("image.purge", (data) => processImagePurge(data));
+
+  await handle("invoice.render", (data) => processInvoiceRender(data));
 
   await handle("image.resize", (data, job) =>
     processImageResize(data, {
