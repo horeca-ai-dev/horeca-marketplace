@@ -12,6 +12,8 @@
  *   arithmetic (rule 7). Amounts stack in columns: tabular figures, right-aligned.
  * - The stock badge is the cart's own (`CartView`, the 5-minute cache). It blocks nothing here: the checkout
  *   asks every supplier again. A group with a line that is out of stock or unknown says so in one sentence.
+ * - The `data-cart-*` attributes (group, heading, line) are what cart-focus.ts reads to move the keyboard
+ *   focus when a line is removed; the headings take the focus by script only (`tabIndex={-1}`).
  * - "Nastavite na porudžbinu" is switched off with a visible reason until the checkout screen exists (D9-A1).
  *
  * No "use client": a Server Component; the steppers, the remove buttons and the mode radios are client code.
@@ -89,7 +91,7 @@ function Line({
   const t = useTranslations();
   const unit = t(`catalogue.units.${line.unit}`);
   return (
-    <li className="flex gap-3 py-4">
+    <li data-cart-line="" className="flex gap-3 py-4">
       <ProductImage
         imageId={line.mainImage?.imageId ?? null}
         // The name is right next to it.
@@ -160,9 +162,15 @@ function SupplierGroup({
     <section
       aria-labelledby={titleId}
       data-slot="cart-supplier-group"
+      data-cart-group=""
       className={CART_CARD}
     >
-      <h2 id={titleId} className="text-lg">
+      <h2
+        id={titleId}
+        tabIndex={-1}
+        data-cart-heading=""
+        className="rounded-md text-lg"
+      >
         {group.supplierName}
       </h2>
       <ul
@@ -233,8 +241,17 @@ export function CartPageView({
           />
         ))}
         {view.unavailableLines.length > 0 ? (
-          <section aria-labelledby={goneId} className={CART_CARD}>
-            <h2 id={goneId} className="text-lg">
+          <section
+            aria-labelledby={goneId}
+            data-cart-group=""
+            className={CART_CARD}
+          >
+            <h2
+              id={goneId}
+              tabIndex={-1}
+              data-cart-heading=""
+              className="rounded-md text-lg"
+            >
               {t("gone.title")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -244,6 +261,7 @@ export function CartPageView({
               {view.unavailableLines.map((line) => (
                 <li
                   key={line.productId}
+                  data-cart-line=""
                   className="flex items-center justify-between gap-4 py-2"
                 >
                   <span className="text-sm">

@@ -8,12 +8,16 @@
  * when the server has answered (CartPageSync). A refused change is explained under the control
  * (`role="alert"`) and the stepper goes back to the stored quantity. While a removed line is still on the
  * page, it says so (`role="status"`) instead of offering the controls again.
+ *
+ * Removing takes the controls away, so the keyboard focus is moved first (cart-focus.ts): to the next line's
+ * remove button, else the previous line's, else the next group, else the empty cart's "Otvorite katalog".
  */
 import { useTranslations } from "next-intl";
 import { QuantityStepper } from "@/components/domain/product/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import type { QuantityRules } from "@/lib/products/quantity";
 import { CartError } from "./cart-error";
+import { moveFocusAfterRemove } from "./cart-focus";
 import { useLineQuantity } from "./use-line-quantity";
 
 export function CartLineControls({
@@ -50,8 +54,12 @@ export function CartLineControls({
         <Button
           type="button"
           variant="ghost"
+          data-cart-remove=""
           aria-label={t("removeLabel", { name })}
-          onClick={line.remove}
+          onClick={(event) => {
+            moveFocusAfterRemove(event.currentTarget);
+            line.remove();
+          }}
         >
           {t("remove")}
         </Button>
@@ -82,8 +90,12 @@ export function RemoveGoneLine({
         <Button
           type="button"
           variant="ghost"
+          data-cart-remove=""
           aria-label={t("gone.removeLabel", { qty: quantity })}
-          onClick={line.remove}
+          onClick={(event) => {
+            moveFocusAfterRemove(event.currentTarget);
+            line.remove();
+          }}
         >
           {t("line.remove")}
         </Button>

@@ -10,14 +10,13 @@
  * steppers, and renders this page again after every cart change.
  */
 import { Suspense } from "react";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { CartPageSync } from "@/components/domain/cart/cart-page-sync";
 import { CartPageView } from "@/components/domain/cart/cart-page-view";
+import { EmptyCartAction } from "@/components/domain/cart/empty-cart-action";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { PageHeader } from "@/components/domain/shell/page-header";
-import { Button } from "@/components/ui/button";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 import { requireArea } from "@/server/auth/guard";
 import { cartAmounts } from "@/server/checkout/cart-amounts";
@@ -41,10 +40,11 @@ export default async function CartPage() {
       {view.lineCount === 0 ? (
         <EmptyState
           message={t("empty")}
+          // Takes the focus when the buyer has just removed the last line.
           action={
-            <Button asChild>
-              <Link href={CATALOGUE_HREF}>{t("emptyAction")}</Link>
-            </Button>
+            <EmptyCartAction href={CATALOGUE_HREF}>
+              {t("emptyAction")}
+            </EmptyCartAction>
           }
         />
       ) : (
