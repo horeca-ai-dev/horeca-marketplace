@@ -25,18 +25,12 @@ import {
 } from "./layout";
 import { ProductTile } from "./product-tile";
 
-export function ProductGrid({
-  items,
-  addNoticeId,
-}: {
-  items: ProductCard[];
-  addNoticeId: string;
-}) {
+export function ProductGrid({ items }: { items: ProductCard[] }) {
   return (
     <ul className={GRID}>
       {items.map((product) => (
         <li key={product.id} className="min-w-0">
-          <ProductTile product={product} addNoticeId={addNoticeId} />
+          <ProductTile product={product} />
         </li>
       ))}
     </ul>

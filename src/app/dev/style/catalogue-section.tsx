@@ -30,6 +30,7 @@ import {
   sampleSearchResult,
   type CatalogueSample,
 } from "./catalogue-fixture";
+import { PreviewCart } from "./preview-cart";
 import { parseSampleImageIds } from "./product-detail-fixture";
 import { Section } from "./section";
 
@@ -73,7 +74,7 @@ export function CatalogueSection({
     <div id="catalogue">
       <Section
         title="Catalogue"
-        note="The buyer's catalogue (D7-A1) from a sample search result: 20 products in pages of 8. Low stock and out of stock sit next to each other (tiles 5 and 6). Add ?images=<uuid>,<uuid> to see real photos. Choose a category in the panel to get the attribute filters (one of each type). The filters and chips write the URL, but the sample tiles are never filtered. The add buttons stay off until the cart exists (D8-A1)."
+        note="The buyer's catalogue (D7-A1) from a sample search result: 20 products in pages of 8. Low stock and out of stock sit next to each other (tiles 5 and 6). Add ?images=<uuid>,<uuid> to see real photos. Choose a category in the panel to get the attribute filters (one of each type). The filters and chips write the URL, but the sample tiles are never filtered. The add buttons work on a pretend cart kept in this page's memory (nothing is saved, no drawer)."
       >
         <div className="mb-6 flex flex-wrap gap-2">
           {STATES.map((state) => (
@@ -97,11 +98,13 @@ export function CatalogueSection({
         <CatalogueNavigation>
           {/* On /buyer this box is in the header (D7-A4); here it searches the sample in place. */}
           <HeaderSearch cataloguePath={PATH} className="mb-6 max-w-md" />
-          <CatalogueView
-            result={result}
-            filters={filters}
-            categoryPath={sampleCategoryPath(filters.categoryId)}
-          />
+          <PreviewCart>
+            <CatalogueView
+              result={result}
+              filters={filters}
+              categoryPath={sampleCategoryPath(filters.categoryId)}
+            />
+          </PreviewCart>
         </CatalogueNavigation>
       </Section>
     </div>

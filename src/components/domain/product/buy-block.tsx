@@ -69,6 +69,8 @@ export function BuyBlock({ product }: { product: ProductDetail }) {
       </dl>
 
       <AddToCart
+        productId={product.id}
+        outOfStock={product.stock === "out_of_stock"}
         minOrderQty={product.minOrderQty}
         orderStep={product.orderStep}
         unitLabel={unit}

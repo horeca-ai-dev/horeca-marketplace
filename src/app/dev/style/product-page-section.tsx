@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ProductDetailView } from "@/components/domain/product/product-detail-view";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PreviewCart } from "./preview-cart";
 import {
   SAMPLE_VARIANTS,
   parseSampleImageIds,
@@ -46,7 +47,7 @@ export function ProductPageSection({ searchParams }: { searchParams: Params }) {
     <div id="product-page">
       <Section
         title="Product page"
-        note="The buyer's product page (D7-A2) from a sample ProductDetail. Add ?images=<uuid>,<uuid> (ready image ids from your database) to see real photos. The add button stays off until the cart exists (D8-A1)."
+        note="The buyer's product page (D7-A2) from a sample ProductDetail. Add ?images=<uuid>,<uuid> (ready image ids from your database) to see real photos. The add button works on a pretend cart kept in this page's memory (nothing is saved, no drawer)."
       >
         <div className="mb-6 flex flex-wrap gap-2">
           {SAMPLE_VARIANTS.map((name) => (
@@ -69,10 +70,12 @@ export function ProductPageSection({ searchParams }: { searchParams: Params }) {
         <div className="max-lg:h-[85dvh] max-lg:[transform:translateZ(0)] max-lg:overflow-hidden max-lg:rounded-md max-lg:border max-lg:border-border">
           <div className="max-lg:h-full max-lg:overflow-y-auto max-lg:px-4">
             {/* The key resets the gallery and the stepper when another sample is chosen. */}
-            <ProductDetailView
-              key={`${variant}:${imageIds.join(",")}`}
-              product={sampleProduct(variant, imageIds)}
-            />
+            <PreviewCart>
+              <ProductDetailView
+                key={`${variant}:${imageIds.join(",")}`}
+                product={sampleProduct(variant, imageIds)}
+              />
+            </PreviewCart>
           </div>
         </div>
       </Section>

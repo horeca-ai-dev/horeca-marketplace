@@ -8,10 +8,17 @@
  * taken when the field loses focus or on Enter: it is rounded down to the step and kept inside the limits, and
  * if that changed what was typed, a short message says so (announced to screen readers).
  *
+ * Every change made here is also ANNOUNCED ("Količina: 12 kom", a polite live region): − and + change the
+ * number in a field the screen reader is not on, so without it nothing would be heard.
+ *
+ * In the cart (`onRemove`): at the minimum, − becomes "Uklonite iz korpe" instead of switching off — the way
+ * a line goes back to quantity 0 (DESIGN.md → Tile). `dense` is for the catalogue tile, which is too narrow
+ * for the unit next to the number (the unit stays in the field's accessible name and in the tile's price).
+ *
  * Figures are proportional (DESIGN.md → Figures: the stepper is not a column of amounts).
  */
 import { useId, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -29,6 +36,8 @@ export function QuantityStepper({
   onChange,
   rules,
   unitLabel,
+  onRemove,
+  dense = false,
   className,
 }: {
   value: number;
@@ -36,6 +45,10 @@ export function QuantityStepper({
   rules: QuantityRules;
   /** The short unit next to the number ("kom", "kg"). */
   unitLabel: string;
+  /** In the cart: at the minimum, − takes the product out instead of being switched off. */
+  onRemove?: () => void;
+  /** Narrow places (the catalogue tile): no visible unit, less padding. */
+  dense?: boolean;
   className?: string;
 }) {
   const t = useTranslations("catalogue.product.quantity");
@@ -43,10 +56,18 @@ export function QuantityStepper({
   // What is being typed; null = the field shows `value`.
   const [draft, setDraft] = useState<string | null>(null);
   const [adjusted, setAdjusted] = useState(false);
+  // What the live region says: the quantity after the last change made here.
+  const [announced, setAnnounced] = useState("");
+  const atMinimum = value <= rules.minOrderQty;
+  const removes = onRemove !== undefined && atMinimum;
+
+  const announce = (quantity: number) =>
+    setAnnounced(t("announce", { qty: quantity, unit: unitLabel }));
 
   const set = (quantity: number) => {
     setDraft(null);
     setAdjusted(false);
+    announce(quantity);
     onChange(quantity);
   };
 
@@ -59,6 +80,7 @@ export function QuantityStepper({
     );
     setDraft(null);
     setAdjusted(quantity !== typed);
+    announce(quantity);
     onChange(quantity);
   };
 
@@ -68,13 +90,20 @@ export function QuantityStepper({
         <Button
           type="button"
           size="icon"
-          aria-label={t("decrease")}
-          disabled={value <= rules.minOrderQty}
-          onClick={() => set(previousQuantity(value, rules))}
+          aria-label={removes ? t("remove") : t("decrease")}
+          disabled={atMinimum && !removes}
+          onClick={() =>
+            removes ? onRemove() : set(previousQuantity(value, rules))
+          }
         >
-          <Icon icon={Minus} size={16} />
+          <Icon icon={removes ? Trash2 : Minus} size={16} />
         </Button>
-        <label className="flex h-(--control-h) min-w-0 flex-1 items-center gap-1 rounded-md border border-input bg-background px-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+        <label
+          className={cn(
+            "flex h-(--control-h) min-w-0 flex-1 items-center gap-1 rounded-md border border-input bg-background text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
+            dense ? "px-1" : "px-3",
+          )}
+        >
           <span className="sr-only">{t("input", { unit: unitLabel })}</span>
           <input
             type="text"
@@ -89,11 +118,16 @@ export function QuantityStepper({
             onKeyDown={(event) => {
               if (event.key === "Enter") commit();
             }}
-            className="w-full min-w-0 bg-transparent text-right font-medium outline-none"
+            className={cn(
+              "w-full min-w-0 bg-transparent font-medium outline-none",
+              dense ? "text-center" : "text-right",
+            )}
           />
-          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
-            {unitLabel}
-          </span>
+          {dense ? null : (
+            <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+              {unitLabel}
+            </span>
+          )}
         </label>
         <Button
           type="button"
@@ -113,6 +147,9 @@ export function QuantityStepper({
         {adjusted
           ? t("adjusted", { min: rules.minOrderQty, step: rules.orderStep })
           : ""}
+      </p>
+      <p role="status" className="sr-only">
+        {announced}
       </p>
     </div>
   );

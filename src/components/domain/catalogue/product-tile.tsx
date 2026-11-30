@@ -8,19 +8,17 @@
  * - The price is the product's NET base price in proportional figures; `BigInt()` is a type conversion
  *   for MoneyText, not arithmetic (rule 7).
  * - Stock is a StatusBadge without a quantity — buyers never see one.
- * - UNTIL THE CART EXISTS (D8-A1) the add button is off. It is `aria-disabled`, not `disabled`, so it
- *   stays reachable by Tab, and it is described by the ONE notice above the grid (`addNoticeId`) instead
- *   of repeating the sentence on every tile. D8-A1 turns it into add → QuantityStepper and adds the stock
- *   reasons (out of stock / availability unknown: the badge says why).
+ * - The add control (TileAdd, D8-A1): "Dodajte" → QuantityStepper once the product is in the cart. Out of
+ *   stock switches it off, and the stock badge — the visible reason — describes it (`stockBadgeId`).
  *
- * No "use client": a Server Component (only the photo is client code).
+ * No "use client": a Server Component (only the photo and the add control are client code).
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { TileAdd } from "@/components/domain/cart/tile-add";
 import { MoneyText } from "@/components/domain/money-text";
 import { ProductImage } from "@/components/domain/product-image";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
-import { Button } from "@/components/ui/button";
 import { productHref } from "@/lib/products/catalogue-href";
 import type { ProductCard } from "@/lib/schemas/search";
 import {
@@ -33,15 +31,9 @@ import {
   TILE_SUPPLIER,
 } from "./layout";
 
-export function ProductTile({
-  product,
-  addNoticeId,
-}: {
-  product: ProductCard;
-  /** The id of the visible sentence that says why the add button is off. */
-  addNoticeId: string;
-}) {
+export function ProductTile({ product }: { product: ProductCard }) {
   const t = useTranslations("catalogue");
+  const stockBadgeId = `stock-${product.id}`;
   return (
     <article className={TILE}>
       <ProductImage
@@ -61,7 +53,7 @@ export function ProductTile({
           </Link>
         </h3>
         <p className={TILE_SUPPLIER}>{product.supplierName}</p>
-        <p className={TILE_BADGE}>
+        <p id={stockBadgeId} className={TILE_BADGE}>
           <StatusBadge entity="stock" status={product.stock} />
         </p>
         <p className={TILE_PRICE}>
@@ -76,15 +68,17 @@ export function ProductTile({
             {t("list.priceNote")}
           </span>
         </p>
-        <Button
-          type="button"
-          aria-disabled="true"
-          aria-describedby={addNoticeId}
-          aria-label={t("list.addLabel", { name: product.name })}
-          className="relative z-10 w-full cursor-not-allowed opacity-50 hover:bg-background"
-        >
-          {t("list.add")}
-        </Button>
+        <TileAdd
+          productId={product.id}
+          name={product.name}
+          rules={{
+            minOrderQty: product.minOrderQty,
+            orderStep: product.orderStep,
+          }}
+          unitLabel={t(`units.${product.unit}`)}
+          outOfStock={product.stock === "out_of_stock"}
+          stockBadgeId={stockBadgeId}
+        />
       </div>
     </article>
   );
