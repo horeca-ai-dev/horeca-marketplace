@@ -29,6 +29,7 @@ function render(component: ComponentType) {
   // The provider's props type requires `children`, so it goes in the props object.
   const props = {
     locale: "sr-Latn-ME",
+    timeZone: "Europe/Podgorica",
     messages,
     children: createElement(component),
   } as const;
