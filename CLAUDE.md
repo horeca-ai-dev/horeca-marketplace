@@ -30,7 +30,7 @@ scripts/garage-setup.sh  # once per Garage volume: layout, bucket horeca-media, 
 pnpm db:migrate          # apply migrations
 pnpm db:generate         # new migration from the Drizzle schema (add the new tables' grants by hand)
 pnpm auth:generate       # regenerate the Better Auth tables after changing its config
-pnpm db:seed             # category tree + demo organizations, users and generated products (safe to repeat); production needs a real SEED_DEMO_PASSWORD
+pnpm db:seed             # category tree + demo organizations, users, generated products and one active demo contract (safe to repeat); production needs a real SEED_DEMO_PASSWORD
 pnpm dev                 # web app → http://localhost:3000
 pnpm worker:dev          # pg-boss worker (separate terminal)
 pnpm mock:dev            # mock-services: supplier stock API → http://127.0.0.1:4010 (separate terminal; no database)
