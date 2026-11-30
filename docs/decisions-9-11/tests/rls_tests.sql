@@ -1,4 +1,4 @@
--- RLS integration tests for migrations 0005 (RLS), 0006 (D5-B0: contracts, payments, stock, system cancel) and 0007 (member read of org_profiles); run after ALL migrations, as the superuser.
+-- RLS integration tests for migrations 0005 (RLS), 0006 (D5-B0: contracts, payments, stock, system cancel), 0007 (member read of org_profiles) and 0009 (contract parties read each other's profile); run after ALL migrations, as the superuser.
 -- Edited for D4-B2 exactly as docs/decisions-9-11/APPLIED.md lists (decision 012, invoice sequence, no thumb_key,
 -- checkout locking); run by scripts/test-rls.sh against the real migrations — never by run_db_tests.sh.
 -- Every block switches to the app (or worker) role and sets the actor context exactly like withTx() does.
@@ -785,6 +785,60 @@ ROLLBACK;
 -- The platform and the worker are unaffected (they have their own policies).
 BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-admin', 'o-platform', 'platform', 'owner');
 SELECT expect_eq('the platform still reads every profile (7 fixtures)', (SELECT count(*) FROM org_profiles), 7::bigint);
+ROLLBACK;
+
+-- ═════════════ 11. D8-B4: the parties of a contract read each other's profile (migration 0009) ═════════════
+-- Fixtures from the seed: ACTIVE contracts hotel–B and cafe–B; supplier A has none; supplier P is pending.
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-b-owner', 'o-sup-b', 'supplier', 'owner');
+SELECT expect_eq('a supplier reads the profiles of the buyers it has a contract with',
+  (SELECT string_agg(organization_id, ',' ORDER BY organization_id) FROM org_profiles WHERE type = 'buyer'), 'o-cafe,o-hotel');
+SELECT expect_eq('… their names, too (the inbox needs them)',
+  (SELECT legal_name FROM org_profiles WHERE organization_id = 'o-hotel'), 'Hotel Main d.o.o.');
+SELECT expect_eq('reading is all it gets: the buyer''s profile cannot be changed (0 rows)',
+  rows_affected($q$UPDATE org_profiles SET legal_name = 'hacked' WHERE organization_id = 'o-hotel'$q$), 0::bigint);
+SELECT expect_eq('the policy opens org_profiles ONLY: the buyer''s delivery locations stay closed',
+  (SELECT count(*) FROM buyer_locations WHERE organization_id = 'o-hotel'), 0::bigint);
+SELECT expect_eq('a contract with buyers opens no other supplier''s profile (pending P stays hidden)',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-sup-p'), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-a-member', 'o-sup-a', 'supplier', 'member');
+SELECT expect_eq('a supplier without contracts reads no buyer profile', (SELECT count(*) FROM org_profiles WHERE type = 'buyer'), 0::bigint);
+ROLLBACK;
+
+-- A request is enough, and only for that one pair (superuser inserts it, then the actors look).
+BEGIN;
+INSERT INTO supplier_agreements (buyer_org_id, supplier_org_id, requested_by_user_id) VALUES ('o-hotel', 'o-sup-a', 'u-hotel');
+SET LOCAL ROLE horeca_app; SELECT actor('u-a-member', 'o-sup-a', 'supplier', 'member');
+SELECT expect_eq('a REQUESTED contract already shows the supplier (any member) that buyer, and only that buyer',
+  (SELECT string_agg(organization_id, ',' ORDER BY organization_id) FROM org_profiles WHERE type = 'buyer'), 'o-hotel');
+ROLLBACK;
+
+-- The buyer's side: a supplier that is not approved (any more) stays readable to a buyer it has a contract with.
+BEGIN;
+INSERT INTO supplier_agreements (buyer_org_id, supplier_org_id, status, requested_by_user_id, decided_by_user_id, decided_at)
+VALUES ('o-hotel', 'o-sup-p', 'rejected', 'u-hotel', 'u-p-owner', now());
+SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'member');
+SELECT expect_eq('a buyer reads a non-approved supplier it has a contract with (even a rejected one: the history keeps its names)',
+  (SELECT legal_name FROM org_profiles WHERE organization_id = 'o-sup-p'), 'Supplier P d.o.o.');
+SELECT expect_eq('… but still not another buyer, nor the supplier''s bank details',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-cafe') + (SELECT count(*) FROM supplier_profiles WHERE organization_id = 'o-sup-p'), 0::bigint);
+SELECT actor('u-cafe', 'o-cafe', 'buyer', 'owner');
+SELECT expect_eq('another buyer, without that contract, does not see the non-approved supplier',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-sup-p'), 0::bigint);
+ROLLBACK;
+
+-- The org type of the ACTOR matters, not only the org id: a supplier context never matches the buyer branch.
+BEGIN;
+INSERT INTO supplier_agreements (buyer_org_id, supplier_org_id, status, requested_by_user_id, decided_by_user_id, decided_at)
+VALUES ('o-hotel', 'o-sup-p', 'rejected', 'u-hotel', 'u-p-owner', now());
+SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'supplier', 'owner');
+SELECT expect_eq('a forged org type (hotel as a "supplier") opens nothing through the contract',
+  (SELECT count(*) FROM org_profiles WHERE organization_id IN ('o-sup-p', 'o-cafe')), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app;
+SELECT expect_eq('no actor: still nothing with the contract policy', (SELECT count(*) FROM org_profiles), 0::bigint);
 ROLLBACK;
 
 SELECT 'ALL RLS TESTS PASSED' AS result;

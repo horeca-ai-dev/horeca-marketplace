@@ -64,6 +64,13 @@
       "when": 1795893326752,
       "tag": "0008_product_images_position_deferrable",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796037083597,
+      "tag": "0009_agreement_parties_read_profiles",
+      "breakpoints": true
     }
   ]
 }

@@ -75,7 +75,8 @@ describe("cart: who may call, and input checks", () => {
   });
 });
 
-describe("agreements (writes and the list are still stubs until D8-B4)", () => {
+// The services with a real database: tests/integration/agreements.test.ts. Here only what happens before any query.
+describe("agreements: checks before the database is touched", () => {
   it("a supplier or the platform has no standing as a buyer: none", async () => {
     for (const actor of [supplierOwner, platform]) {
       await expect(getAgreementWith(tx, actor, "org-1")).resolves.toEqual({
@@ -84,13 +85,13 @@ describe("agreements (writes and the list are still stubs until D8-B4)", () => {
     }
   });
 
-  it("the list answers an empty page", async () => {
-    await expect(listAgreements(tx, buyerOwner)).resolves.toEqual({
-      items: [],
-      total: 0,
-      page: 1,
-      pageSize: 25,
-    });
+  it("the list validates its paging and status filter", async () => {
+    await expect(
+      listAgreements(tx, buyerOwner, { pageSize: 101 }),
+    ).rejects.toBeInstanceOf(Validation);
+    await expect(
+      listAgreements(tx, buyerOwner, { status: "paused" as never }),
+    ).rejects.toBeInstanceOf(Validation);
   });
 
   it("only a buyer requests; only a supplier accepts or rejects (NotFound otherwise)", async () => {
@@ -105,7 +106,7 @@ describe("agreements (writes and the list are still stubs until D8-B4)", () => {
     ).rejects.toBeInstanceOf(NotFound);
   });
 
-  it("writes validate their input first, then say they are not implemented", async () => {
+  it("writes validate their input first", async () => {
     await expect(
       requestAgreement(tx, buyerOwner, { supplierOrgId: "" }),
     ).rejects.toBeInstanceOf(Validation);
@@ -116,11 +117,8 @@ describe("agreements (writes and the list are still stubs until D8-B4)", () => {
       }),
     ).rejects.toBeInstanceOf(Validation);
     await expect(
-      requestAgreement(tx, buyerOwner, { supplierOrgId: "org-1" }),
-    ).rejects.toThrow(/not implemented/);
-    await expect(
-      endAgreement(tx, buyerOwner, { agreementId: ID }),
-    ).rejects.toThrow(/not implemented/);
+      endAgreement(tx, buyerOwner, { agreementId: "not-a-uuid" }),
+    ).rejects.toBeInstanceOf(Validation);
   });
 
   it("ending needs an owner: a member is refused", async () => {

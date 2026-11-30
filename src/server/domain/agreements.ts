@@ -1,10 +1,19 @@
 /**
  * Contract services (matrix: agreement.request / .accept / .reject / .end / .view) — D8-B4, decision 012 §3.
  *
- * D8-B1a: the final signatures with STUB bodies, so the cart screen (D8-A1) and the contract screens (D9-A3) can be
- * written now. `getAgreementWith` / `loadAgreementStates` are real since D8-B1 (the cart needs them); `listAgreements`
- * answers an empty page and the writes throw "not implemented" until D8-B4 (state changes guarded by the database
- * trigger, e-mails to the supplier and the buyer).
+ * Lifecycle: `requested` → `active` | `rejected`; `active` → `ended`. The buyer asks, a member of the supplier
+ * decides, the OWNER of either side ends an active contract. At most one `requested` or `active` contract per
+ * buyer and supplier (partial unique index `supplier_agreements_one_open_uq`).
+ *
+ * Two layers, as everywhere: these functions check the policy, the ownership and the status and answer with the
+ * matrix's errors (another organization's contract → NotFound, wrong status → Conflict); the database checks the
+ * same again — the insert policy (only `requested`, only with an approved supplier), the column grant and the guard
+ * trigger `app.supplier_agreements_guard` (legal transitions; `decided_by_user_id` must be the acting user).
+ *
+ * E-mails (012 §3: request → supplier, decision → buyer) are `email.send` jobs enqueued in the SAME transaction,
+ * so they exist exactly when the change commits. The job carries the contract id only; the worker reads the rest.
+ * Ending a contract sends nothing (012 asks for no e-mail there).
+ *
  * Every function is `(tx, actor, input)` and runs inside the caller's transaction (withTx(actor)).
  */
 import {
@@ -17,20 +26,27 @@ import {
   type AgreementPage,
   type AgreementRecord,
   type AgreementState,
+  type AgreementStatusValue,
   type EndAgreementInput,
   type ListAgreementsInput,
   type RejectAgreementInput,
   type RequestAgreementInput,
 } from "@/lib/schemas/agreement";
-import { and, eq, inArray } from "drizzle-orm";
-import { supplierAgreements } from "@/server/db/schema";
+import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { warnIfEmptyRead } from "@/server/db/rls-debug";
+import { orgProfiles, supplierAgreements } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
+import { enqueue } from "@/server/jobs/enqueue";
+import { getLogger } from "@/server/logger";
 import type { Actor } from "./actor";
+import { Conflict, NotFound } from "./errors";
 import { assertCan } from "./policy";
 import { parseInput } from "./validation";
 
-const notImplemented = (name: string) =>
-  new Error(`${name} is not implemented yet (D8-B4)`);
+const log = getLogger("agreements");
+
+const ONE_OPEN = "supplier_agreements_one_open_uq";
 
 /**
  * A buyer's standing with each of these suppliers (D8-B1, used by the cart): the open contract (`requested` or
@@ -87,57 +103,271 @@ export async function getAgreementWith(
   return states.get(supplierOrgId) ?? { status: "none" };
 }
 
-/** The actor's own contracts, as the buyer or as the supplier (the platform reads all). */
+// ───────────────────────── reads ─────────────────────────
+
+const buyerProfile = alias(orgProfiles, "buyer_profile");
+const supplierProfile = alias(orgProfiles, "supplier_profile");
+
+/** One contract with both company names. The names are readable to both parties (migration 0009) and to the platform. */
+function selectRecords(tx: Tx) {
+  return tx
+    .select({
+      id: supplierAgreements.id,
+      buyerOrgId: supplierAgreements.buyerOrgId,
+      buyerName: buyerProfile.legalName,
+      supplierOrgId: supplierAgreements.supplierOrgId,
+      supplierName: supplierProfile.legalName,
+      status: supplierAgreements.status,
+      paymentTermDays: supplierAgreements.paymentTermDays,
+      buyerNote: supplierAgreements.buyerNote,
+      supplierNote: supplierAgreements.supplierNote,
+      requestedAt: supplierAgreements.requestedAt,
+      decidedAt: supplierAgreements.decidedAt,
+      endedAt: supplierAgreements.endedAt,
+    })
+    .from(supplierAgreements)
+    .leftJoin(
+      buyerProfile,
+      eq(buyerProfile.organizationId, supplierAgreements.buyerOrgId),
+    )
+    .leftJoin(
+      supplierProfile,
+      eq(supplierProfile.organizationId, supplierAgreements.supplierOrgId),
+    );
+}
+
+type RecordRow = Awaited<ReturnType<typeof selectRecords>>[number];
+
+function toRecord(row: RecordRow): AgreementRecord {
+  return {
+    ...row,
+    buyerName: row.buyerName ?? "",
+    supplierName: row.supplierName ?? "",
+    requestedAt: row.requestedAt.toISOString(),
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+    endedAt: row.endedAt?.toISOString() ?? null,
+  };
+}
+
+async function loadRecord(tx: Tx, id: string): Promise<AgreementRecord> {
+  const [row] = await selectRecords(tx).where(eq(supplierAgreements.id, id));
+  if (!row) throw new NotFound();
+  return toRecord(row);
+}
+
+/** The actor's side of a contract: a buyer sees its own requests, a supplier the ones addressed to it, the platform all. */
+function ownSide(actor: Actor): SQL | undefined {
+  if (actor.orgType === "buyer")
+    return eq(supplierAgreements.buyerOrgId, actor.orgId);
+  if (actor.orgType === "supplier")
+    return eq(supplierAgreements.supplierOrgId, actor.orgId);
+  return undefined;
+}
+
+/** The actor's own contracts, as the buyer or as the supplier (the platform reads all), newest request first. */
 export async function listAgreements(
-  _tx: Tx,
+  tx: Tx,
   actor: Actor,
   rawInput: ListAgreementsInput = {},
 ): Promise<AgreementPage> {
   assertCan(actor, "agreement.view");
   const input = parseInput(listAgreementsSchema, rawInput);
-  return { items: [], total: 0, page: input.page, pageSize: input.pageSize };
+  const where = and(
+    ownSide(actor),
+    input.status ? eq(supplierAgreements.status, input.status) : undefined,
+  );
+  const [total] = await tx
+    .select({ n: count() })
+    .from(supplierAgreements)
+    .where(where);
+  const rows = warnIfEmptyRead(
+    log,
+    actor,
+    "agreements.list",
+    await selectRecords(tx)
+      .where(where)
+      .orderBy(
+        desc(supplierAgreements.requestedAt),
+        desc(supplierAgreements.id),
+      )
+      .limit(input.pageSize)
+      .offset((input.page - 1) * input.pageSize),
+  );
+  return {
+    items: rows.map(toRecord),
+    total: total?.n ?? 0,
+    page: input.page,
+    pageSize: input.pageSize,
+  };
 }
 
-/** The buyer asks a supplier for a contract (status `requested`). */
+// ───────────────────────── writes ─────────────────────────
+
+/** The buyer asks a supplier for a contract (status `requested`); the supplier gets an e-mail. */
 export async function requestAgreement(
-  _tx: Tx,
+  tx: Tx,
   actor: Actor,
   rawInput: RequestAgreementInput,
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.request");
-  parseInput(requestAgreementSchema, rawInput);
-  throw notImplemented("requestAgreement");
+  const input = parseInput(requestAgreementSchema, rawInput);
+
+  // Only an approved supplier (the insert policy says it again). A pending, suspended or unknown one, or a
+  // buyer's id, is "not found" — the buyer cannot tell them apart.
+  const [supplier] = await tx
+    .select({ id: orgProfiles.organizationId })
+    .from(orgProfiles)
+    .where(
+      and(
+        eq(orgProfiles.organizationId, input.supplierOrgId),
+        eq(orgProfiles.type, "supplier"),
+        eq(orgProfiles.status, "approved"),
+      ),
+    );
+  if (!supplier) throw new NotFound();
+
+  const [open] = await tx
+    .select({ id: supplierAgreements.id })
+    .from(supplierAgreements)
+    .where(
+      and(
+        eq(supplierAgreements.buyerOrgId, actor.orgId),
+        eq(supplierAgreements.supplierOrgId, supplier.id),
+        inArray(supplierAgreements.status, ["requested", "active"]),
+      ),
+    );
+  if (open) throw alreadyOpen();
+
+  let id: string;
+  try {
+    const [row] = await tx
+      .insert(supplierAgreements)
+      .values({
+        buyerOrgId: actor.orgId,
+        supplierOrgId: supplier.id,
+        buyerNote: input.buyerNote,
+        requestedByUserId: actor.userId,
+      })
+      .returning({ id: supplierAgreements.id });
+    id = row!.id;
+  } catch (error) {
+    // Two requests at the same moment: the second one hits the partial unique index.
+    if (isUniqueViolation(error, ONE_OPEN)) throw alreadyOpen();
+    throw error;
+  }
+
+  await enqueue(tx, "email.send", { template: "agreement-requested", id });
+  return loadRecord(tx, id);
 }
 
-/** The supplier accepts a requested contract (→ `active`). */
+/** The supplier accepts a requested contract (→ `active`); the buyer gets an e-mail. */
 export async function acceptAgreement(
-  _tx: Tx,
+  tx: Tx,
   actor: Actor,
   rawInput: AcceptAgreementInput,
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.accept");
-  parseInput(acceptAgreementSchema, rawInput);
-  throw notImplemented("acceptAgreement");
+  const input = parseInput(acceptAgreementSchema, rawInput);
+  return decide(tx, actor, input.agreementId, {
+    status: "active",
+    paymentTermDays: input.paymentTermDays ?? null,
+    supplierNote: input.supplierNote,
+  });
 }
 
-/** The supplier rejects a requested contract (→ `rejected`). */
+/** The supplier rejects a requested contract (→ `rejected`); the buyer gets an e-mail. */
 export async function rejectAgreement(
-  _tx: Tx,
+  tx: Tx,
   actor: Actor,
   rawInput: RejectAgreementInput,
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.reject");
-  parseInput(rejectAgreementSchema, rawInput);
-  throw notImplemented("rejectAgreement");
+  const input = parseInput(rejectAgreementSchema, rawInput);
+  return decide(tx, actor, input.agreementId, {
+    status: "rejected",
+    paymentTermDays: null,
+    supplierNote: input.supplierNote,
+  });
 }
 
-/** The owner of either side ends an active contract (→ `ended`). */
+/** The owner of either side ends an active contract (→ `ended`). No e-mail. */
 export async function endAgreement(
-  _tx: Tx,
+  tx: Tx,
   actor: Actor,
   rawInput: EndAgreementInput,
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.end");
-  parseInput(endAgreementSchema, rawInput);
-  throw notImplemented("endAgreement");
+  const input = parseInput(endAgreementSchema, rawInput);
+  await lockOwn(tx, actor, input.agreementId, "active");
+  await tx
+    .update(supplierAgreements)
+    .set({ status: "ended", endedAt: sql`now()` })
+    .where(eq(supplierAgreements.id, input.agreementId));
+  return loadRecord(tx, input.agreementId);
+}
+
+/** accept / reject: the supplier's decision on a `requested` contract, made in the acting user's name. */
+async function decide(
+  tx: Tx,
+  actor: Actor,
+  agreementId: string,
+  decision: {
+    status: "active" | "rejected";
+    paymentTermDays: number | null;
+    supplierNote: string | null;
+  },
+): Promise<AgreementRecord> {
+  await lockOwn(tx, actor, agreementId, "requested");
+  await tx
+    .update(supplierAgreements)
+    .set({
+      ...decision,
+      decidedByUserId: actor.userId,
+      decidedAt: sql`now()`,
+    })
+    .where(eq(supplierAgreements.id, agreementId));
+  await enqueue(tx, "email.send", {
+    template: "agreement-decided",
+    id: agreementId,
+  });
+  return loadRecord(tx, agreementId);
+}
+
+/**
+ * Locks the actor's own contract for the change (`FOR UPDATE`: two clicks at once are decided one after the other,
+ * and the second one sees the first one's status). Another organization's contract, or none → NotFound; own, but
+ * not in the status the change needs → Conflict.
+ */
+async function lockOwn(
+  tx: Tx,
+  actor: Actor,
+  agreementId: string,
+  needed: AgreementStatusValue,
+): Promise<void> {
+  const [row] = await tx
+    .select({ status: supplierAgreements.status })
+    .from(supplierAgreements)
+    .where(and(eq(supplierAgreements.id, agreementId), ownSide(actor)))
+    .for("update");
+  if (!row) throw new NotFound();
+  if (row.status !== needed) {
+    throw new Conflict(
+      "The contract has changed its status in the meantime. Reload the page and try again.",
+      { reason: "AGREEMENT_STATE_INVALID" },
+    );
+  }
+}
+
+const alreadyOpen = () =>
+  new Conflict(
+    "You already have a contract or a pending request with this supplier.",
+    { reason: "AGREEMENT_ALREADY_OPEN" },
+  );
+
+/** Postgres unique_violation (23505) on the given constraint; Drizzle wraps the driver error in `cause`. */
+function isUniqueViolation(error: unknown, constraint: string): boolean {
+  const cause = (
+    error as { cause?: { code?: string; constraint?: string } } | null
+  )?.cause;
+  return cause?.code === "23505" && cause.constraint === constraint;
 }
