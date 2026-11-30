@@ -12,3 +12,13 @@ export function emailTranslator() {
 }
 
 export type EmailTranslator = ReturnType<typeof emailTranslator>;
+
+/**
+ * The whole catalogue, for wording the UI already fixes (D8-A2): the purchase-mode texts of the cart, the mode
+ * badge, the short units. An e-mail reads those keys instead of keeping a second copy that could drift.
+ */
+export function sharedTranslator() {
+  return createTranslator({ locale: APP_LOCALE, messages });
+}
+
+export type SharedTranslator = ReturnType<typeof sharedTranslator>;
