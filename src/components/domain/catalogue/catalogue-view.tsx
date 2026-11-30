@@ -5,7 +5,7 @@
  *   rail         the filter panel, from `lg`; below it the same panel in a bottom sheet ("Filteri")
  *   toolbar      sort · the "Filteri" button (below `lg`); the search box is in the buyer header (D7-A4)
  *   chips        the active filters, each removable, and "Poništite sve"
- *   summary      "61 proizvod" · the one notice that explains the switched-off add buttons
+ *   summary      "61 proizvod"
  *   grid         tiles, 1 / 2 / 3 / 4 columns — skeleton tiles while a change is loading
  *   pagination   only when there is more than one page
  *
@@ -37,7 +37,7 @@ import { CataloguePagination } from "./catalogue-pagination";
 import { CatalogueToolbar } from "./catalogue-toolbar";
 import { FilterPanel } from "./filter-panel";
 import { FilterSheet } from "./filter-sheet";
-import { ADD_NOTICE_ID, RAIL, RESULTS_ID, SUMMARY, WITH_RAIL } from "./layout";
+import { RAIL, RESULTS_ID, SUMMARY, WITH_RAIL } from "./layout";
 import { ProductGrid, ProductGridSkeleton } from "./product-grid";
 
 const RAIL_TITLE_ID = "catalogue-filters-title";
@@ -98,7 +98,6 @@ export function CatalogueView({
           {nothing ? null : (
             <div className={SUMMARY}>
               <p>{count}</p>
-              <p id={ADD_NOTICE_ID}>{t("addUnavailable")}</p>
             </div>
           )}
           <CatalogueResults
@@ -116,7 +115,7 @@ export function CatalogueView({
                 }
               />
             ) : (
-              <ProductGrid items={result.items} addNoticeId={ADD_NOTICE_ID} />
+              <ProductGrid items={result.items} />
             )}
           </CatalogueResults>
           <CataloguePagination page={result.page} pageCount={range.pageCount} />

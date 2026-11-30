@@ -32,13 +32,12 @@ export const TILE_PRICE = "mt-auto pt-1";
 export const TOOLBAR = "mb-4 flex items-end gap-4 md:justify-end";
 export const TOOLBAR_SORT = "min-w-0 flex-1 md:w-56 md:flex-none";
 
-/** The line above the grid: the result count and the notice about the add buttons. */
+/** The line above the grid: the result count. */
 export const SUMMARY =
   "mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground";
 
-/** The element a page change scrolls back to, and the notice every add button is described by. */
+/** The element a page change scrolls back to. */
 export const RESULTS_ID = "catalogue-results";
-export const ADD_NOTICE_ID = "catalogue-add-notice";
 
 /** Tiles a skeleton draws when it cannot know how many will come (the first load). */
 export const SKELETON_TILES = 8;
