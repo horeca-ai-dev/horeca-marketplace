@@ -954,7 +954,8 @@
   "email": {
     "layout": {
       "brand": "HoReCa Marketplace",
-      "footer": "Ovu poruku automatski šalje HoReCa Marketplace. Na nju nije potrebno odgovarati."
+      "footer": "Ovu poruku automatski šalje HoReCa Marketplace. Na nju nije potrebno odgovarati.",
+      "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:"
     },
     "passwordReset": {
       "subject": "Postavite novu lozinku",
@@ -987,6 +988,37 @@
         "paymentTerm": "Rok plaćanja: {days, plural, one {# dan} other {# dana}}",
         "supplierNote": "Napomena dobavljača:",
         "button": "Pogledajte ugovore"
+      }
+    },
+    "order": {
+      "greeting": "Poštovani,",
+      "placedOn": "Datum porudžbine: {date}",
+      "delivery": "Mjesto isporuke",
+      "contact": "Kontakt: {contact}",
+      "mode": "Način kupovine: {mode}",
+      "subOrderNumber": "Porudžbina {number}",
+      "item": "Stavka",
+      "net": "Neto",
+      "vat": "PDV",
+      "gross": "Ukupno sa PDV-om",
+      "lineMeta": "{sku} · {quantity} {unit} × {price} · PDV {rate} %",
+      "button": "Pogledajte porudžbinu",
+      "confirmation": {
+        "subject": "Primili smo Vašu porudžbinu {number}",
+        "preview": "{suppliers, plural, one {# dobavljač} few {# dobavljača} other {# dobavljača}} · ukupno {total} sa PDV-om",
+        "intro": "primili smo Vašu porudžbinu {number}. Podijeljena je po dobavljačima: svaki dio ima svoj broj i način kupovine, a dobavljač ga obrađuje i šalje zasebno.",
+        "total": "Ukupno za porudžbinu"
+      },
+      "supplier": {
+        "subject": "Nova porudžbina {number}: {buyer}",
+        "preview": "{buyer} · ukupno {total} sa PDV-om",
+        "intro": "kupac {buyer} je poručio Vaše proizvode. Broj porudžbine: {number}.",
+        "buyer": "Kupac",
+        "taxId": "PIB: {taxId}",
+        "vatNumber": "PDV broj: {vatNumber}",
+        "direct": "Kupac kupuje po ugovoru sa Vama: Vi mu fakturišete direktno, a on Vam plaća po uslovima ugovora.",
+        "platform": "Kupac plaća karticom preko platforme, a platforma Vam isplaćuje iznos umanjen za proviziju. Porudžbinu pripremite kad plaćanje bude potvrđeno.",
+        "total": "Ukupno za ovu porudžbinu"
       }
     }
   },
