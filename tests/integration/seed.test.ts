@@ -1,6 +1,7 @@
 /**
  * The seed against a real, migrated database (D3-B1): what it creates, that every demo user can really
- * sign in with the seed password, that the demo products exist (D8-A3), that a second run changes nothing,
+ * sign in with the seed password, that the demo products exist (D8-A3) and the demo contract is active
+ * (D8-A1), that a second run changes nothing,
  * that it works with registration closed, and that production refuses a missing password before touching
  * anything.
  */
@@ -65,6 +66,21 @@ const demoProductsOf = async (key: string) => {
 };
 
 const demoProductTotal = Object.values(DEMO_PRODUCTS).flat().length;
+
+/** Every contract of the demo hotel, read as the owner (no RLS). */
+const demoAgreements = async () =>
+  owner
+    .select({
+      status: schema.supplierAgreements.status,
+      paymentTermDays: schema.supplierAgreements.paymentTermDays,
+    })
+    .from(schema.supplierAgreements)
+    .where(
+      eq(
+        schema.supplierAgreements.buyerOrgId,
+        (await orgBySlug("buyer-hotel")).id,
+      ),
+    );
 
 let first: Awaited<ReturnType<typeof runSeed>>;
 
@@ -248,6 +264,29 @@ describe("generated demo products (D8-A3)", () => {
   });
 });
 
+describe("the demo contract (through the contract services)", () => {
+  it("is one ACTIVE contract between the demo hotel and supplier A, decided by the supplier's owner", async () => {
+    expect(first.agreementsCreated).toBe(1);
+    expect(await demoAgreements()).toEqual([
+      { status: "active", paymentTermDays: 30 },
+    ]);
+    const [row] = await owner
+      .select()
+      .from(schema.supplierAgreements)
+      .where(
+        eq(
+          schema.supplierAgreements.buyerOrgId,
+          (await orgBySlug("buyer-hotel")).id,
+        ),
+      );
+    expect(row).toMatchObject({
+      supplierOrgId: (await orgBySlug("supplier-a")).id,
+    });
+    expect(row!.decidedByUserId).not.toBeNull();
+    expect(row!.requestedByUserId).not.toBe(row!.decidedByUserId);
+  });
+});
+
 describe("running the seed again", () => {
   it("adds nothing, and never resets a password", async () => {
     const before = [
@@ -265,6 +304,7 @@ describe("running the seed again", () => {
       usersCreated: 0,
       organizationsCreated: 0,
       productsCreated: 0,
+      agreementsCreated: 0,
     });
     const after = [
       await demoUserCount(),
@@ -277,6 +317,10 @@ describe("running the seed again", () => {
         DEMO_PRODUCTS[key]!.length,
       );
     }
+    // Still exactly one contract, still active.
+    expect(await demoAgreements()).toEqual([
+      { status: "active", paymentTermDays: 30 },
+    ]);
     // The first password still works — the second run did not touch existing users.
     await getAuth().api.signInEmail({
       body: { email: "buyer-hotel@demo.local", password: PASSWORD },
