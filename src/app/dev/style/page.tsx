@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import { CONTRAST_PAIRS, contrastRatio } from "@/lib/design/contrast";
 import { COLOR_TOKENS, tokenHex } from "@/lib/design/tokens";
+import { CartSection } from "./cart-section";
 import { CatalogueSection } from "./catalogue-section";
 import { ComponentsSection } from "./components-section";
 import { ImportSection } from "./import-section";
@@ -706,6 +707,7 @@ export default async function StylePreviewPage({
       <ComponentsSection searchParams={await searchParams} />
       <ProductPageSection searchParams={await searchParams} />
       <CatalogueSection searchParams={await searchParams} />
+      <CartSection />
       <ImportSection searchParams={await searchParams} />
     </main>
   );
