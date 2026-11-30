@@ -284,7 +284,9 @@
         "CSV_IMPORT_STATE_INVALID": "Uvoz je u međuvremenu promijenio stanje. Osvježite stranicu i pokušajte ponovo.",
         "IMAGES_CHANGED": "Slike ovog proizvoda su se u međuvremenu promijenile. Osvježite stranicu i pokušajte ponovo.",
         "AGREEMENT_ALREADY_OPEN": "Sa ovim dobavljačem već imate ugovor ili zahtjev koji čeka odgovor.",
-        "AGREEMENT_STATE_INVALID": "Ugovor je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo."
+        "AGREEMENT_STATE_INVALID": "Ugovor je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
+        "DELIVERY_LOCATION_ARCHIVED": "Ova adresa za dostavu je u međuvremenu arhivirana. Izaberite drugu adresu.",
+        "SAME_COMPANY": "Ne možete naručiti od sopstvene firme."
       }
     },
     "validation": {

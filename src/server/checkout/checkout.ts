@@ -7,10 +7,13 @@
  * actor and open their own transactions (`withTx(actor)`): the cart is read, the transaction ends, THEN the suppliers
  * are asked. The Server Action resolves the actor and calls them; it opens no transaction itself.
  *
- * D9-B1b: `getCheckout` is real. `placeOrder` is still a stub (validates, then "not implemented") until D9-B1c, which
- * reuses `buildCheckoutView` and `checkSupplierStock` for its fresh check before the checkout transaction.
+ * placeOrder (D9-B1c, decision 11.8): idempotency → a fresh stock check (no transaction open) → ONE transaction that
+ * locks the cart lines, rebuilds the view from the cart as it is NOW (with the stock answers just received) and
+ * compares it with what the buyer confirmed; anything different rolls back and answers `changed` with that view.
+ * Otherwise `createOrder` writes the order and the ordered lines leave the cart.
  */
-import { inArray } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   placeOrderSchema,
   type CheckoutGroup,
@@ -20,13 +23,23 @@ import {
   type CheckoutView,
   type PlaceOrderInput,
   type PlaceOrderResult,
+  type PlacedOrder,
   type PurchaseMode,
 } from "@/lib/schemas/checkout";
 import type { CartView } from "@/lib/schemas/cart";
-import { organization } from "@/server/db/schema";
-import { withTx } from "@/server/db/tx";
+import {
+  cartItems,
+  carts,
+  orders,
+  organization,
+  orgProfiles,
+  subOrders,
+} from "@/server/db/schema";
+import { withTx, type Tx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
-import { getCart } from "@/server/domain/cart";
+import { getCart, quantityProblem } from "@/server/domain/cart";
+import { createOrder } from "@/server/domain/create-order";
+import { NotFound, Validation } from "@/server/domain/errors";
 import { lineAmounts, sumAmounts } from "@/server/domain/money";
 import { assertCan } from "@/server/domain/policy";
 import { parseInput } from "@/server/domain/validation";
@@ -52,9 +65,6 @@ export type StockRequest = {
   code: string;
   skus: string[];
 };
-
-const notImplemented = (name: string) =>
-  new Error(`${name} is not implemented yet (D9-B1)`);
 
 // ───────────────────────── pure parts ─────────────────────────
 
@@ -200,12 +210,247 @@ export async function getCheckout(actor: Actor): Promise<CheckoutView> {
   return buildCheckoutView(cart, stock);
 }
 
+// ───────────────────────── placeOrder ─────────────────────────
+
+type PlaceOrderData = ReturnType<typeof placeOrderSchema.parse>;
+
+/** Thrown inside the checkout transaction to roll it back and answer `changed` with this view. */
+class CheckoutChanged extends Error {
+  constructor(readonly view: CheckoutView) {
+    super("the checkout changed");
+  }
+}
+
+const IDEMPOTENCY_INDEX = "orders_buyer_idempotency_uq";
+
+/**
+ * The hash of what is ordered (decision 11.8 step 2): groups sorted by supplier, lines by product, so the same order
+ * sent in another order of groups is the same request. The key itself is not part of it.
+ */
+export function requestHashOf(input: PlaceOrderData): string {
+  const canonical = {
+    deliveryLocationId: input.deliveryLocationId,
+    groups: [...input.groups]
+      .sort((a, b) => a.supplierOrgId.localeCompare(b.supplierOrgId))
+      .map((group) => ({
+        supplierOrgId: group.supplierOrgId,
+        mode: group.mode,
+        lines: [...group.lines]
+          .sort((a, b) => a.productId.localeCompare(b.productId))
+          .map((l) => [l.productId, l.quantity, l.unitPriceCents]),
+      })),
+  };
+  return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
+}
+
+/**
+ * Does the view (built from the cart and the stock NOW) still show exactly what the buyer confirmed? Every ordered
+ * group must exist, be orderable (`ok`), allow the chosen mode, and hold the same lines — no line more or less, the
+ * same quantities and the same net unit prices.
+ */
+export function confirmedMatches(
+  input: PlaceOrderData,
+  view: CheckoutView,
+): boolean {
+  return input.groups.every((wanted) => {
+    const group = view.groups.find(
+      (g) => g.supplierOrgId === wanted.supplierOrgId,
+    );
+    if (!group || group.availability !== "ok") return false;
+    if (!group.modes.includes(wanted.mode)) return false;
+    if (group.lines.length !== wanted.lines.length) return false;
+    return wanted.lines.every((line) => {
+      const now = group.lines.find((l) => l.productId === line.productId);
+      return (
+        now !== undefined &&
+        now.quantity === line.quantity &&
+        now.unitPriceCents === line.unitPriceCents
+      );
+    });
+  });
+}
+
+/** An order of this buyer placed with this key: the same request → the order; another request → Validation. */
+async function orderForKey(
+  tx: Tx,
+  actor: Actor,
+  input: PlaceOrderData,
+  requestHash: string,
+): Promise<PlacedOrder | null> {
+  const [existing] = await tx
+    .select({ id: orders.id, requestHash: orders.requestHash })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.buyerOrgId, actor.orgId),
+        eq(orders.idempotencyKey, input.idempotencyKey),
+      ),
+    );
+  if (!existing) return null;
+  if (existing.requestHash !== requestHash) {
+    throw new Validation(undefined, {
+      idempotencyKey: ["This key was already used for a different order."],
+    });
+  }
+  return loadPlacedOrder(tx, existing.id);
+}
+
+/** A placed order as `placeOrder` answers it (also for a repeated request). */
+async function loadPlacedOrder(tx: Tx, orderId: string): Promise<PlacedOrder> {
+  const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
+  if (!order) throw new NotFound();
+  const subs = await tx
+    .select({
+      id: subOrders.id,
+      number: subOrders.number,
+      supplierOrgId: subOrders.supplierOrgId,
+      supplierName: orgProfiles.legalName,
+      mode: subOrders.mode,
+      grossCents: subOrders.grossCents,
+    })
+    .from(subOrders)
+    .leftJoin(
+      orgProfiles,
+      eq(orgProfiles.organizationId, subOrders.supplierOrgId),
+    )
+    .where(eq(subOrders.orderId, orderId))
+    .orderBy(asc(subOrders.number));
+  const sumOf = (mode: PurchaseMode) =>
+    subs
+      .filter((s) => s.mode === mode)
+      .reduce((sum, s) => sum + s.grossCents, 0);
+  return {
+    id: order.id,
+    number: order.number,
+    subOrders: subs.map((s) => ({ ...s, supplierName: s.supplierName ?? "" })),
+    netCents: order.netCents,
+    vatCents: order.vatCents,
+    grossCents: order.grossCents,
+    platformGrossCents: sumOf("platform"),
+    directGrossCents: sumOf("direct"),
+    paymentRedirectUrl: null,
+  };
+}
+
+/** Is this the unique index on (buyer, idempotency key)? Then another request with the same key won the race. */
+function isIdempotencyRace(error: unknown): boolean {
+  const cause = (
+    error as { cause?: { code?: string; constraint?: string } } | null
+  )?.cause;
+  return cause?.code === "23505" && cause.constraint === IDEMPOTENCY_INDEX;
+}
+
+/** The checkout transaction (decision 11.8 steps 2–8). Throws `CheckoutChanged` to roll back with a fresh view. */
+async function checkoutTransaction(
+  actor: Actor,
+  input: PlaceOrderData,
+  requestHash: string,
+  stock: ReadonlyMap<string, SupplierStock>,
+): Promise<PlacedOrder> {
+  return withTx(actor, async (tx) => {
+    // Two checkouts of one cart take turns here; the second one then sees the first one's result.
+    await tx
+      .select({ id: cartItems.id })
+      .from(cartItems)
+      .where(eq(cartItems.buyerOrgId, actor.orgId))
+      .for("update");
+    // A request with the same key that held the lock before us has committed by now.
+    const already = await orderForKey(tx, actor, input, requestHash);
+    if (already) return already;
+
+    const cart = await getCart(tx, actor);
+    const view = buildCheckoutView(cart, stock);
+    if (!confirmedMatches(input, view)) throw new CheckoutChanged(view);
+
+    // Quantities were checked when the lines went in; the product's minimum or step may have changed since.
+    const cartLine = new Map(
+      cart.groups.flatMap((g) => g.lines).map((l) => [l.productId, l]),
+    );
+    const fieldErrors: Record<string, string[]> = {};
+    input.groups.forEach((group, g) =>
+      group.lines.forEach((line, l) => {
+        const problem = quantityProblem(
+          line.quantity,
+          cartLine.get(line.productId)!,
+        );
+        if (problem) fieldErrors[`groups.${g}.lines.${l}.quantity`] = [problem];
+      }),
+    );
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new Validation(undefined, fieldErrors);
+    }
+
+    const modeOf = new Map(input.groups.map((g) => [g.supplierOrgId, g.mode]));
+    const ordered = view.groups.filter((g) => modeOf.has(g.supplierOrgId));
+    const placed = await createOrder(tx, actor, {
+      source: "cart",
+      idempotencyKey: input.idempotencyKey,
+      requestHash,
+      deliveryLocationId: input.deliveryLocationId,
+      groups: ordered.map((group) => ({
+        supplierOrgId: group.supplierOrgId,
+        supplierName: group.supplierName,
+        mode: modeOf.get(group.supplierOrgId)!,
+        lines: group.lines,
+      })),
+    });
+
+    // The ordered lines leave the cart; the groups not ordered stay.
+    const orderedProducts = ordered.flatMap((g) =>
+      g.lines.map((l) => l.productId),
+    );
+    await tx
+      .delete(cartItems)
+      .where(
+        and(
+          eq(cartItems.buyerOrgId, actor.orgId),
+          inArray(cartItems.productId, orderedProducts),
+        ),
+      );
+    await tx
+      .update(carts)
+      .set({ updatedAt: new Date() })
+      .where(eq(carts.buyerOrgId, actor.orgId));
+    return placed;
+  });
+}
+
 /** Places one order from the chosen groups — or answers `changed` with a fresh view (nothing ordered). */
 export async function placeOrder(
   actor: Actor,
   rawInput: PlaceOrderInput,
 ): Promise<PlaceOrderResult> {
   assertCan(actor, "checkout.placeOrder");
-  parseInput(placeOrderSchema, rawInput);
-  throw notImplemented("placeOrder");
+  const input = parseInput(placeOrderSchema, rawInput);
+  const requestHash = requestHashOf(input);
+
+  // A repeated request (double click, lost answer) gets its order back without asking any supplier again.
+  const replay = await withTx(actor, (tx) =>
+    orderForKey(tx, actor, input, requestHash),
+  );
+  if (replay) return { status: "placed", order: replay };
+
+  // The stock check, with no transaction open (rule 11): the whole cart, so a `changed` view is complete.
+  const { cart, requests } = await loadCart(actor);
+  const stock = await checkSupplierStock(requests);
+  const view = buildCheckoutView(cart, stock);
+  if (!confirmedMatches(input, view)) {
+    return { status: "changed", checkout: view };
+  }
+
+  try {
+    const order = await checkoutTransaction(actor, input, requestHash, stock);
+    return { status: "placed", order };
+  } catch (error) {
+    if (error instanceof CheckoutChanged) {
+      return { status: "changed", checkout: error.view };
+    }
+    if (isIdempotencyRace(error)) {
+      const winner = await withTx(actor, (tx) =>
+        orderForKey(tx, actor, input, requestHash),
+      );
+      if (winner) return { status: "placed", order: winner };
+    }
+    throw error;
+  }
 }

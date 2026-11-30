@@ -8,12 +8,19 @@ import type {
   CartSupplierGroup,
   CartView,
 } from "@/lib/schemas/cart";
+import { placeOrderSchema, type PlaceOrderInput } from "@/lib/schemas/checkout";
+import {
+  paymentReferenceOf,
+  vatBreakdownOf,
+} from "@/server/domain/create-order";
 import { NotFound, Validation } from "@/server/domain/errors";
 import { ACTORS } from "@/server/domain/testing/authz-harness";
 import {
   buildCheckoutView,
   getCheckout,
   placeOrder,
+  confirmedMatches,
+  requestHashOf,
   type SupplierStock,
 } from "./checkout";
 
@@ -217,7 +224,7 @@ describe("checkout: who may call, and input checks", () => {
     }
   });
 
-  it("placeOrder validates its input first (still a stub until D9-B1c)", async () => {
+  it("placeOrder validates its input before anything is read", async () => {
     await expect(
       placeOrder(buyerMember, {
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
@@ -225,5 +232,214 @@ describe("checkout: who may call, and input checks", () => {
         groups: [],
       }),
     ).rejects.toBeInstanceOf(Validation);
+  });
+});
+
+// ───────────────────────── placeOrder's pure parts (D9-B1c) ─────────────────────────
+
+const KEY = "11111111-1111-4111-8111-111111111111";
+const LOCATION = "22222222-2222-4222-8222-222222222222";
+const P1 = "33333333-3333-4333-8333-000000000001";
+const P2 = "33333333-3333-4333-8333-000000000002";
+const P3 = "33333333-3333-4333-8333-000000000003";
+
+const parsed = (groups: PlaceOrderInput["groups"], location = LOCATION) =>
+  placeOrderSchema.parse({
+    idempotencyKey: KEY,
+    deliveryLocationId: location,
+    groups,
+  });
+
+describe("requestHashOf", () => {
+  const a = {
+    supplierOrgId: "org-a",
+    mode: "platform" as const,
+    lines: [
+      { productId: P1, quantity: 1, unitPriceCents: 100 },
+      { productId: P2, quantity: 2, unitPriceCents: 200 },
+    ],
+  };
+  const b = {
+    supplierOrgId: "org-b",
+    mode: "direct" as const,
+    lines: [{ productId: P3, quantity: 3, unitPriceCents: 300 }],
+  };
+
+  it("the same order in another order of groups and lines is the same request", () => {
+    const reordered = { ...a, lines: [...a.lines].reverse() };
+    expect(requestHashOf(parsed([a, b]))).toBe(
+      requestHashOf(parsed([b, reordered])),
+    );
+  });
+
+  it("any change in what is ordered, or where, is another request", () => {
+    const base = requestHashOf(parsed([a, b]));
+    const variants = [
+      parsed([a, { ...b, mode: "platform" }]),
+      parsed([a, { ...b, lines: [{ ...b.lines[0]!, quantity: 4 }] }]),
+      parsed([a, { ...b, lines: [{ ...b.lines[0]!, unitPriceCents: 301 }] }]),
+      parsed([a]),
+      parsed([a, b], "44444444-4444-4444-8444-444444444444"),
+    ];
+    for (const variant of variants) {
+      expect(requestHashOf(variant)).not.toBe(base);
+    }
+  });
+});
+
+describe("confirmedMatches", () => {
+  const view = buildCheckoutView(
+    cartOf(
+      group("s1", [
+        line("A", { productId: P1, unitPriceCents: 100 }),
+        line("B", { productId: P2, quantity: 2, unitPriceCents: 200 }),
+      ]),
+      group("s2", [line("C", { productId: "p3" })], {
+        agreement: {
+          status: "active",
+          agreementId: "x",
+          paymentTermDays: null,
+        },
+      }),
+      group("down", [line("D", { productId: "p4" })]),
+    ),
+    new Map([
+      [
+        "s1",
+        answered([
+          ["A", 9],
+          ["B", 9],
+        ]),
+      ],
+      ["s2", answered([["C", 9]])],
+      ["down", { answered: false }],
+    ]),
+  );
+  const s1 = (
+    over: Partial<{ mode: "platform" | "direct" }> = {},
+    lines = [
+      { productId: P1, quantity: 1, unitPriceCents: 100 },
+      { productId: P2, quantity: 2, unitPriceCents: 200 },
+    ],
+  ) => ({ supplierOrgId: "s1", mode: "platform" as const, lines, ...over });
+
+  it("exactly what the view shows → true (other groups of the cart may stay out)", () => {
+    expect(confirmedMatches(parsed([s1()]), view)).toBe(true);
+  });
+
+  it("false for: a price, a quantity, a line less, a line more, a mode not allowed, a group not orderable or not in the cart", () => {
+    const cases = [
+      parsed([
+        s1({}, [
+          { productId: P1, quantity: 1, unitPriceCents: 99 },
+          { productId: P2, quantity: 2, unitPriceCents: 200 },
+        ]),
+      ]),
+      parsed([
+        s1({}, [
+          { productId: P1, quantity: 2, unitPriceCents: 100 },
+          { productId: P2, quantity: 2, unitPriceCents: 200 },
+        ]),
+      ]),
+      parsed([s1({}, [{ productId: P1, quantity: 1, unitPriceCents: 100 }])]),
+      parsed([
+        s1({}, [
+          { productId: P1, quantity: 1, unitPriceCents: 100 },
+          { productId: P2, quantity: 2, unitPriceCents: 200 },
+          {
+            productId: "55555555-5555-4555-8555-555555555555",
+            quantity: 1,
+            unitPriceCents: 1,
+          },
+        ]),
+      ]),
+      parsed([s1({ mode: "direct" })]),
+      parsed([
+        {
+          supplierOrgId: "down",
+          mode: "platform",
+          lines: [
+            {
+              productId: "66666666-6666-4666-8666-666666666666",
+              quantity: 1,
+              unitPriceCents: 1000,
+            },
+          ],
+        },
+      ]),
+      parsed([
+        {
+          supplierOrgId: "nobody",
+          mode: "platform",
+          lines: [{ productId: P1, quantity: 1, unitPriceCents: 100 }],
+        },
+      ]),
+    ];
+    for (const input of cases)
+      expect(confirmedMatches(input, view)).toBe(false);
+  });
+
+  it("direct is accepted where the contract is active", () => {
+    const viewLine = view.groups[1]!.lines[0]!;
+    expect(
+      confirmedMatches(
+        placeOrderSchema.parse({
+          idempotencyKey: KEY,
+          deliveryLocationId: LOCATION,
+          groups: [
+            {
+              supplierOrgId: "s2",
+              mode: "direct",
+              lines: [
+                {
+                  productId: "77777777-7777-4777-8777-777777777777",
+                  quantity: 1,
+                  unitPriceCents: viewLine.unitPriceCents,
+                },
+              ],
+            },
+          ],
+        }),
+        // the view's product id is not a UUID here; build a matching view line instead
+        {
+          ...view,
+          groups: [
+            {
+              ...view.groups[1]!,
+              lines: [
+                {
+                  ...viewLine,
+                  productId: "77777777-7777-4777-8777-777777777777",
+                },
+              ],
+            },
+          ],
+        },
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("pro-forma helpers", () => {
+  it("VAT breakdown: per rate, sums of the rounded lines, lowest rate first", () => {
+    const lines = buildCheckoutView(
+      cartOf(
+        group("s", [
+          line("A", { quantity: 3, unitPriceCents: 333 }),
+          line("B", { unitPriceCents: 50, vatRateBps: 700 }),
+          line("C", { unitPriceCents: 50, vatRateBps: 700 }),
+        ]),
+      ),
+      new Map(),
+    ).groups[0]!.lines;
+    // 7 %: 3.5 → 4 per line, twice = 8 (not 7 % of 100 = 7: never re-rounded). 21 %: 209.79 → 210.
+    expect(vatBreakdownOf(lines)).toEqual([
+      { rate_bps: 700, net_cents: 100, vat_cents: 8 },
+      { rate_bps: 2100, net_cents: 999, vat_cents: 210 },
+    ]);
+  });
+
+  it("payment reference = the digits of the invoice number (format to verify)", () => {
+    expect(paymentReferenceOf("PF-2026-000123")).toBe("2026000123");
   });
 });

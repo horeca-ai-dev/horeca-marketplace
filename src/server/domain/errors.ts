@@ -73,6 +73,10 @@ export const CONFLICT_REASONS = [
   "AGREEMENT_ALREADY_OPEN",
   /** The contract's current status does not allow this (accept / reject a decided one, end one that is not active). */
   "AGREEMENT_STATE_INVALID",
+  /** The chosen delivery location was archived in the meantime (checkout). */
+  "DELIVERY_LOCATION_ARCHIVED",
+  /** The buyer and the supplier are the same company (same tax ID, decision 3): no order to oneself. */
+  "SAME_COMPANY",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
