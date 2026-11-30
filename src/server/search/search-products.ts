@@ -350,7 +350,15 @@ async function loadCards(
             name: orgProfiles.legalName,
           })
           .from(orgProfiles)
-          .where(inArray(orgProfiles.organizationId, wantedSuppliers));
+          .where(
+            // Said explicitly: since 0009 a buyer also reads a suspended supplier it has a contract with, and the
+            // index may still hold that supplier's products for a moment after the suspension.
+            and(
+              inArray(orgProfiles.organizationId, wantedSuppliers),
+              eq(orgProfiles.type, "supplier"),
+              eq(orgProfiles.status, "approved"),
+            ),
+          );
   const supplierNames = new Map(supplierRows.map((s) => [s.id, s.name]));
 
   const cards = new Map<string, ProductCard>();

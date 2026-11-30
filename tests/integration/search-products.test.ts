@@ -561,4 +561,42 @@ describe("Postgres has the last word", () => {
     expect(labels(result.items)).toEqual(["p7", "p4", "p3", "p1"]);
     expect(result.total).toBe(5); // Meilisearch's count until the sync runs
   });
+
+  it("a supplier suspended a moment ago is not offered as a facet — not even to a buyer with a contract with it", async () => {
+    // Since migration 0009 a buyer may read the profile of a supplier it has a contract with, whatever its status;
+    // the supplier names of a search must still be approved suppliers only (the query says so itself).
+    const users = [`u_${buyer}`, `u_${supplierB}`];
+    await owner.insert(schema.user).values(
+      users.map((id) => ({
+        id,
+        name: id,
+        email: `${id.toLowerCase()}@example.test`,
+      })),
+    );
+    await owner.insert(schema.supplierAgreements).values({
+      buyerOrgId: buyer,
+      supplierOrgId: supplierB,
+      status: "active",
+      requestedByUserId: users[0]!,
+      decidedByUserId: users[1]!,
+      decidedAt: new Date(),
+    });
+    await owner
+      .update(orgProfiles)
+      .set({ status: "suspended" })
+      .where(eq(orgProfiles.organizationId, supplierB)); // no sync job processed
+    try {
+      const result = await search({ categoryId: cat.root });
+      expect(result.facets.suppliers.map((s) => s.id)).toEqual([supplierA]);
+    } finally {
+      await owner
+        .update(orgProfiles)
+        .set({ status: "approved" })
+        .where(eq(orgProfiles.organizationId, supplierB));
+      await owner
+        .delete(schema.supplierAgreements)
+        .where(eq(schema.supplierAgreements.buyerOrgId, buyer));
+      await owner.delete(schema.user).where(inArray(schema.user.id, users));
+    }
+  });
 });

@@ -282,7 +282,9 @@
         "PRODUCT_STATUS_INVALID": "Proizvod je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
         "CSV_IMPORT_IN_PROGRESS": "Već imate uvoz u toku. Sačekajte da završi ili ga otkažite.",
         "CSV_IMPORT_STATE_INVALID": "Uvoz je u međuvremenu promijenio stanje. Osvježite stranicu i pokušajte ponovo.",
-        "IMAGES_CHANGED": "Slike ovog proizvoda su se u međuvremenu promijenile. Osvježite stranicu i pokušajte ponovo."
+        "IMAGES_CHANGED": "Slike ovog proizvoda su se u međuvremenu promijenile. Osvježite stranicu i pokušajte ponovo.",
+        "AGREEMENT_ALREADY_OPEN": "Sa ovim dobavljačem već imate ugovor ili zahtjev koji čeka odgovor.",
+        "AGREEMENT_STATE_INVALID": "Ugovor je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo."
       }
     },
     "validation": {
@@ -887,6 +889,29 @@
       "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
       "validity": "Link važi jedan sat i može se iskoristiti samo jednom.",
       "ignore": "Ako niste vi tražili promjenu lozinke, slobodno zanemarite ovu poruku. Vaša lozinka ostaje ista."
+    },
+    "agreement": {
+      "greeting": "Poštovani,",
+      "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
+      "requested": {
+        "subject": "Novi zahtjev za ugovor: {buyer}",
+        "preview": "{buyer} želi da kupuje od vas direktno, po ugovoru.",
+        "intro": "firma {buyer} traži ugovor sa vašom firmom na HoReCa Marketplace-u. Uz aktivan ugovor kupac može kupovati od vas direktno: vi mu fakturišete, a plaćanje ide po uslovima koje dogovorite.",
+        "buyerNote": "Napomena kupca:",
+        "action": "Zahtjev možete prihvatiti ili odbiti na stranici Ugovori.",
+        "button": "Pogledajte zahtjev"
+      },
+      "decided": {
+        "acceptedSubject": "Dobavljač {supplier} je prihvatio vaš zahtjev za ugovor",
+        "rejectedSubject": "Dobavljač {supplier} nije prihvatio vaš zahtjev za ugovor",
+        "acceptedPreview": "Od sada možete kupovati direktno od ovog dobavljača.",
+        "rejectedPreview": "Proizvode ovog dobavljača i dalje možete platiti karticom.",
+        "acceptedIntro": "dobavljač {supplier} je prihvatio vaš zahtjev za ugovor. U korpi sada za njegove proizvode možete izabrati direktnu kupovinu: dobavljač vam fakturiše i plaćate mu po uslovima ugovora.",
+        "rejectedIntro": "dobavljač {supplier} nije prihvatio vaš zahtjev za ugovor. Njegove proizvode i dalje možete kupiti plaćanjem karticom, a novi zahtjev možete poslati kad god želite.",
+        "paymentTerm": "Rok plaćanja: {days, plural, one {# dan} other {# dana}}",
+        "supplierNote": "Napomena dobavljača:",
+        "button": "Pogledajte ugovore"
+      }
     }
   },
   "csv": {

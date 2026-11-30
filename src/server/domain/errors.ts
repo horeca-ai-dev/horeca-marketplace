@@ -69,6 +69,10 @@ export const CONFLICT_REASONS = [
   "CSV_IMPORT_STATE_INVALID",
   /** The images of the product changed while the supplier was reordering them (an upload, a delete): reload. */
   "IMAGES_CHANGED",
+  /** The buyer already has a `requested` or `active` contract with this supplier (one open contract per pair). */
+  "AGREEMENT_ALREADY_OPEN",
+  /** The contract's current status does not allow this (accept / reject a decided one, end one that is not active). */
+  "AGREEMENT_STATE_INVALID",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
