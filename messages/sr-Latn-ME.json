@@ -751,6 +751,14 @@
       "empty": "Još niste uvozili proizvode. Prvi uvoz pokrenite iznad."
     }
   },
+  "agreements": {
+    "errors": {
+      "generic": "Nešto nije u redu. Pokušajte ponovo.",
+      "invalid": "Provjerite unijete podatke i pokušajte ponovo.",
+      "notFound": "Ovaj zahtjev ili dobavljač više nije dostupan. Osvježite stranicu.",
+      "forbidden": "Vaša firma ne može izvršiti ovu radnju."
+    }
+  },
   "catalogue": {
     "units": {
       "piece": "kom",
