@@ -4,6 +4,7 @@ import { placeOrderSchema } from "@/lib/schemas/checkout";
 import { contractGroup, group, line, view } from "./fixture";
 import {
   CARD_CHECKOUT_ENABLED,
+  forcedDirectParam,
   orderDraftOf,
   selectCheckout,
 } from "./selection";
@@ -88,13 +89,66 @@ describe("selectCheckout", () => {
     expect(selection.grossCents).toBe(1210);
   });
 
-  it("names the stock problem before the missing card payment", () => {
+  it("card off: a contract group is direct and orderable even when the URL says card", () => {
+    for (const choice of ["", "other"]) {
+      const selection = selectCheckout(
+        view([contractGroup("a")]),
+        readDirectChoice(choice),
+        false,
+      );
+      expect(states(selection)).toEqual([["a", "direct", "ordered"]]);
+      expect(selection.directGrossCents).toBe(1210);
+    }
+  });
+
+  it("card off: a group without an active contract cannot be ordered, whatever its stock", () => {
     const selection = selectCheckout(
-      view([group("b", { availability: "unknown" })]),
+      view([
+        group("b", { availability: "unknown" }),
+        group("c", { availability: "out_of_stock" }),
+        group("d", { agreement: { status: "requested", agreementId: "r" } }),
+      ]),
       null,
       false,
     );
-    expect(states(selection)).toEqual([["b", "platform", "stock_unknown"]]);
+    expect(states(selection)).toEqual([
+      ["b", "platform", "card_unavailable"],
+      ["c", "platform", "card_unavailable"],
+      ["d", "platform", "card_unavailable"],
+    ]);
+    expect(selection.subOrderCount).toBe(0);
+    expect(orderDraftOf(selection, LOCATION)).toBeNull();
+  });
+
+  it("card off: a contract group still names its stock problem", () => {
+    const selection = selectCheckout(
+      view([contractGroup("a", { availability: "unknown" })]),
+      readDirectChoice(""),
+      false,
+    );
+    expect(states(selection)).toEqual([["a", "direct", "stock_unknown"]]);
+  });
+});
+
+describe("forcedDirectParam", () => {
+  const cart = view([contractGroup("a"), group("b"), contractGroup("c")]);
+
+  it("card off: the address must name every contract group as direct", () => {
+    expect(forcedDirectParam(cart, "", false)).toBe("a,c");
+    expect(forcedDirectParam(cart, "a", false)).toBe("a,c");
+    expect(forcedDirectParam(cart, "c,a,x", false)).toBe("a,c");
+    expect(forcedDirectParam(view([group("b")]), "b", false)).toBe("");
+  });
+
+  it("needs no change when the address already says so, or has no choice at all", () => {
+    expect(forcedDirectParam(cart, "a,c", false)).toBeNull();
+    expect(forcedDirectParam(cart, null, false)).toBeNull();
+    expect(forcedDirectParam(view([group("b")]), "", false)).toBeNull();
+  });
+
+  it("card on: the buyer's choice stands", () => {
+    expect(forcedDirectParam(cart, "", true)).toBeNull();
+    expect(forcedDirectParam(cart, "a", true)).toBeNull();
   });
 });
 
