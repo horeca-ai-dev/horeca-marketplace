@@ -178,7 +178,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - *A ≈ 8h, B ≈ 8.5h.*
 
 ### D10 · Wed 02.12 — Order views, contracts, gateway page · **G2**
-- [ ] **D10-B1** (B · 3h) Buyer order queries + supplier sub-order queries (own only); authorization tests.
+- [ ] **D10-B1** (B · 3h) Buyer order queries + supplier sub-order queries (own only); authorization tests. *In progress, in parts: **a** (contract for D10-A1 and D9-A2: `src/lib/schemas/order.ts` — input schemas and the result types `OrderPage`, `OrderDetail`, `SubOrderPage`, `SubOrderDetail`; `listOrders` / `getOrder` / `listSubOrders` / `getSubOrder` in `src/server/domain/orders.ts` with their final signatures but stub bodies; issue #146); **b** (the real queries + the authorization tests).*
 - [ ] **D10-B2** (B · 1.5h) E2E happy path (Playwright) in the full suite — **direct order under an active contract**, stock badges visible.
 - [ ] **D10-B3** (B · 3h) **Gateway API** in `mock-services` (decision 012 §6): `POST /payments`, `GET /payments/{id}`, **signed callback** (HMAC-SHA256 over the raw body, timestamp) **with retry**, admin **"replay last callback"** (basic auth), test cards **success** / **declined**. Needed by D11-B2; the hosted page is D10-A3.
 - [ ] **D10-A1** (A · 3.5h) Buyer "My orders" list / detail (mode + payment status per sub-order); supplier sub-orders list / detail (mode, "order paid?").
