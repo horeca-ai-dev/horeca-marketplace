@@ -13,8 +13,8 @@
  * off, is never shown as chosen and says "Plaćanje karticom još nije dostupno." instead of what would be
  * charged. The cart page does not pass it — there the card option works as before.
  *
- * "Zatražite ugovor" is switched off with a visible reason until D9-A3 builds the request (`aria-disabled`:
- * it stays reachable by Tab, so the reason is read).
+ * "Zatražite ugovor" opens the request dialog (RequestAgreement, D9-A3). Once sent, the page is read again and
+ * this place shows the request's status — the button is gone, so there is no second request.
  *
  * The choice lives in the page's URL (`?direct=`, src/lib/cart/modes.ts): a reload keeps it. It is written
  * with `history.replaceState` — no new history entry and no request to the server; Next.js keeps
@@ -24,8 +24,8 @@
 import { useId, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { RequestAgreement } from "@/components/domain/agreements/request-agreement";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
-import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   DIRECT_PARAM,
@@ -192,21 +192,11 @@ export function ModeOptions({
               <StatusBadge entity="contract" status="requested" />
             </p>
           ) : (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Button
-                type="button"
-                aria-disabled="true"
-                aria-describedby={`${id}-request-reason`}
-                className="cursor-not-allowed opacity-50 hover:bg-background"
-              >
-                {t("direct.request")}
-              </Button>
-              <p
-                id={`${id}-request-reason`}
-                className="text-xs text-muted-foreground"
-              >
-                {t("direct.requestSoon")}
-              </p>
+            <div className="mt-2">
+              <RequestAgreement
+                supplierOrgId={supplierOrgId}
+                supplierName={supplierName}
+              />
             </div>
           )}
         </Option>
