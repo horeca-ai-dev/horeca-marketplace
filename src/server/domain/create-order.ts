@@ -5,8 +5,9 @@
  * It is told WHAT to order (the supplier groups, each with its mode and lines, already checked by the caller against
  * the cart, the prices and the stock) and writes, in this order:
  *   orders → per group: sub_orders, order_lines, the `pending` event, the ledger entries → the pro-forma for the
- *   PLATFORM part (only if there is one) → app.recompute_order() → the jobs (e-mails, the PDF, and the submission of
- *   every DIRECT sub-order to its supplier — D9-B1d).
+ *   PLATFORM part (only if there is one) → app.recompute_order() → the jobs (the buyer's confirmation e-mail, the PDF,
+ *   and for every DIRECT sub-order the supplier's e-mail and the submission to its API — D9-B1d; a PLATFORM
+ *   sub-order gets both only once paid, D11-B2).
  * It checks again what is a rule of ANY order, whatever its source (the cart today, an RFQ quote in S5): the delivery
  * location is the buyer's own and not archived, `direct` only under an active contract, the buyer does not buy from its
  * own company (same tax ID, decision 3). RLS checks the rest a second time (insert policies of every table, the
@@ -299,12 +300,13 @@ export async function createOrder(
         createdByUserId: actor.userId,
       })),
     );
-    await enqueue(tx, "email.send", {
-      template: "supplier-new-sub-order",
-      id: subOrderId,
-    });
-    // Direct: sent to the supplier's API right after the commit (decision 012 §7). Platform: only once paid (D11-B2).
+    // Direct: the supplier is told and the sub-order is sent to its API right after the commit (decision 012 §7).
+    // Platform: both only once the card payment is confirmed (D11-B2) — an unpaid card part may still expire.
     if (group.mode === "direct") {
+      await enqueue(tx, "email.send", {
+        template: "supplier-new-sub-order",
+        id: subOrderId,
+      });
       await enqueue(
         tx,
         "supplier.submit",
