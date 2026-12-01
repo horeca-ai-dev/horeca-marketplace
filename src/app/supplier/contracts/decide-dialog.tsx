@@ -1,0 +1,215 @@
+"use client";
+
+/**
+ * "Prihvatite" / "Odbijte" a contract request (D9-A3; matrix: agreement.accept / .reject).
+ *
+ * The fields are exactly the schemas' (src/lib/schemas/agreement.ts): accepting takes an optional payment
+ * term in days (0–365, informational — the platform collects nothing in direct mode) and an optional note;
+ * rejecting takes the optional note only. The note goes to the buyer in the decision e-mail. The input is
+ * checked with the same schema before it is sent, and the server validates again.
+ *
+ * The buyer's note is shown in full here. The solid button is the dialog's one action: green for accept,
+ * red for reject — a destructive button lives only inside a confirmation (DESIGN.md → Button).
+ *
+ * After the decision the inbox is read again (`router.refresh()`), so the row is gone. If someone else
+ * decided first (409 AGREEMENT_STATE_INVALID, or 404) the dialog closes, the reason stays in a toast and
+ * the inbox is read again. Any other failure is shown inside the dialog.
+ */
+import { useId, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Field } from "@/components/domain/form/field";
+import { TextField } from "@/components/domain/form/text-field";
+import { notify } from "@/components/domain/toaster";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  mapAgreementActionError,
+  type AgreementErrorKey,
+} from "@/lib/agreements/errors";
+import { loadPage } from "@/lib/auth/load-page";
+import { acceptAgreementSchema } from "@/lib/schemas/agreement";
+import {
+  acceptAgreementAction,
+  rejectAgreementAction,
+} from "@/server/actions/agreements";
+import type { RequestRow } from "./to-view";
+
+export type Decision = "accept" | "reject";
+type Target = { request: RequestRow; decision: Decision };
+
+/** `acceptAgreementSchema` / `rejectAgreementSchema`: the note's limit. */
+const NOTE_MAX = 500;
+
+/** The form of one decision. Mounted while the dialog is open, so every opening starts empty. */
+function DecideForm({
+  request,
+  decision,
+  onClose,
+}: Target & { onClose: () => void }) {
+  const t = useTranslations();
+  const router = useRouter();
+  const id = useId();
+  const [term, setTerm] = useState("");
+  const [note, setNote] = useState("");
+  const [termInvalid, setTermInvalid] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<AgreementErrorKey | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setError(null);
+    setTermInvalid(false);
+
+    let call;
+    if (decision === "accept") {
+      // "" = not stated. Anything else must be a whole number the schema accepts (0–365).
+      const input = acceptAgreementSchema.safeParse({
+        agreementId: request.id,
+        paymentTermDays: term.trim() === "" ? null : Number(term),
+        supplierNote: note,
+      });
+      if (!input.success) {
+        setTermInvalid(true);
+        return;
+      }
+      call = () => acceptAgreementAction(input.data);
+    } else {
+      call = () =>
+        rejectAgreementAction({ agreementId: request.id, supplierNote: note });
+    }
+
+    setPending(true);
+    const result = await call().catch(() => undefined);
+    if (result?.data) {
+      notify.success(
+        t(`agreements.decide.${decision}.done`, { name: request.buyerName }),
+      );
+      onClose();
+      router.refresh();
+      return;
+    }
+    const failure = mapAgreementActionError(result);
+    if (failure.kind === "unauthenticated") {
+      loadPage("/login");
+      return;
+    }
+    setPending(false);
+    if (failure.stale) {
+      notify.error(t(failure.key));
+      onClose();
+      router.refresh();
+      return;
+    }
+    setError(failure.key);
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>
+          {t(`agreements.decide.${decision}.title`, {
+            name: request.buyerName,
+          })}
+        </DialogTitle>
+        <DialogDescription>
+          {t(`agreements.decide.${decision}.description`)}
+        </DialogDescription>
+      </DialogHeader>
+      <dl className="text-sm">
+        <dt className="font-medium">{t("agreements.decide.buyerNote")}</dt>
+        <dd className="mt-1 break-words whitespace-pre-line text-muted-foreground">
+          {request.buyerNote ?? t("agreements.inbox.noNote")}
+        </dd>
+      </dl>
+      {decision === "accept" ? (
+        <TextField
+          id={`${id}-term`}
+          label={t("agreements.decide.term.label")}
+          help={t("agreements.decide.term.help")}
+          error={termInvalid ? t("agreements.decide.term.invalid") : undefined}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={365}
+          step={1}
+          value={term}
+          disabled={pending}
+          onChange={(event) => setTerm(event.target.value)}
+        />
+      ) : null}
+      <Field
+        id={`${id}-note`}
+        label={t("agreements.decide.note.label")}
+        help={t("agreements.decide.note.help", { max: NOTE_MAX })}
+      >
+        {(control) => (
+          <Textarea
+            {...control}
+            value={note}
+            maxLength={NOTE_MAX}
+            disabled={pending}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        )}
+      </Field>
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md bg-negative-bg p-3 text-sm text-negative-text"
+        >
+          {t(error)}
+        </p>
+      ) : null}
+      <DialogFooter>
+        <Button type="button" onClick={onClose} disabled={pending}>
+          {t("agreements.decide.cancel")}
+        </Button>
+        <Button
+          type="submit"
+          variant={decision === "accept" ? "primary" : "destructive"}
+          disabled={pending}
+        >
+          {pending ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+              />
+              {t("agreements.decide.submitting")}
+            </>
+          ) : (
+            t(`agreements.decide.${decision}.submit`)
+          )}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export function DecideDialog({
+  target,
+  onClose,
+}: {
+  /** The request and what to do with it; null = the dialog is closed. */
+  target: Target | null;
+  onClose: () => void;
+}) {
+  const t = useTranslations("agreements.decide");
+  return (
+    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent closeLabel={t("cancel")}>
+        {target ? <DecideForm {...target} onClose={onClose} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

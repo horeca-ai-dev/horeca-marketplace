@@ -752,6 +752,46 @@
     }
   },
   "agreements": {
+    "inbox": {
+      "description": "Zahtjevi kupaca za ugovor koji čekaju Vaš odgovor.",
+      "caption": "Zahtjevi za ugovor",
+      "columns": {
+        "buyer": "Kupac",
+        "note": "Napomena kupca",
+        "requested": "Zatraženo"
+      },
+      "noNote": "Bez napomene",
+      "accept": "Prihvatite",
+      "reject": "Odbijte",
+      "empty": "Nemate zahtjeva koji čekaju odgovor. Ovdje će se pojaviti kada kupac zatraži ugovor sa Vama.",
+      "emptyAction": "Otvorite proizvode"
+    },
+    "decide": {
+      "buyerNote": "Napomena kupca",
+      "term": {
+        "label": "Rok plaćanja u danima (neobavezno)",
+        "help": "Informativno: kupac ga vidi u korpi. Platforma ne naplaćuje direktne porudžbine.",
+        "invalid": "Unesite cio broj od 0 do 365 ili ostavite prazno."
+      },
+      "note": {
+        "label": "Napomena za kupca (neobavezno)",
+        "help": "Kupac je dobija e-poštom uz odgovor. Najviše {max} znakova."
+      },
+      "cancel": "Odustanite",
+      "submitting": "Šaljemo…",
+      "accept": {
+        "title": "Prihvatate zahtjev: {name}",
+        "description": "Ugovor postaje aktivan. Kupac od Vas može poručivati direktno: Vi mu fakturišete, a on Vam plaća po dogovorenim uslovima.",
+        "submit": "Prihvatite zahtjev",
+        "done": "Zahtjev prihvaćen: {name}"
+      },
+      "reject": {
+        "title": "Odbijate zahtjev: {name}",
+        "description": "Kupac i dalje može kupovati Vaše proizvode plaćanjem karticom i može poslati novi zahtjev.",
+        "submit": "Odbijte zahtjev",
+        "done": "Zahtjev odbijen: {name}"
+      }
+    },
     "request": {
       "button": "Zatražite ugovor",
       "title": "Zahtjev za ugovor: {name}",
