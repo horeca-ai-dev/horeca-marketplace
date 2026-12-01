@@ -9,6 +9,10 @@
  *             and offers "Zatražite ugovor" in the same place; while a request is waiting it shows the
  *             request's status instead.
  *
+ * `cardEnabled={false}` (the checkout, until the payment integration of D11-B2): the card option is switched
+ * off, is never shown as chosen and says "Plaćanje karticom još nije dostupno." instead of what would be
+ * charged. The cart page does not pass it — there the card option works as before.
+ *
  * "Zatražite ugovor" is switched off with a visible reason until D9-A3 builds the request (`aria-disabled`:
  * it stays reachable by Tab, so the reason is read).
  *
@@ -95,6 +99,7 @@ export function ModeOptions({
   agreement,
   grossCents,
   activeSupplierIds,
+  cardEnabled = true,
 }: {
   supplierOrgId: string;
   supplierName: string;
@@ -103,14 +108,22 @@ export function ModeOptions({
   grossCents: number;
   /** The cart's groups with an active contract, in the cart's order (only they can be `direct`). */
   activeSupplierIds: readonly string[];
+  /** `false`: card payment does not exist yet — the card option is off, with that reason. */
+  cardEnabled?: boolean;
 }) {
   const t = useTranslations("cart.mode");
   const id = useId();
   const params = useSearchParams();
-  const mode = modeOfGroup(
+  const chosen = modeOfGroup(
     { supplierOrgId, agreement },
     readDirectChoice(params.get(DIRECT_PARAM)),
   );
+  // Without card payment only `direct` can be the choice — and only under an active contract.
+  const mode: PurchaseMode | "" = cardEnabled
+    ? chosen
+    : agreement.status === "active"
+      ? "direct"
+      : "";
 
   function choose(next: string) {
     if (next !== "direct" && next !== "platform") return;
@@ -137,10 +150,15 @@ export function ModeOptions({
         id={`${id}-platform`}
         value="platform"
         chosen={mode === "platform"}
+        disabled={!cardEnabled}
         title={t("platform.title")}
-        consequence={t("platform.consequence", {
-          amount: formatMoney(BigInt(grossCents)),
-        })}
+        consequence={
+          cardEnabled
+            ? t("platform.consequence", {
+                amount: formatMoney(BigInt(grossCents)),
+              })
+            : t("platform.unavailable")
+        }
       />
       {agreement.status === "active" ? (
         <Option
