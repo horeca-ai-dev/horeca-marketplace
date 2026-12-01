@@ -656,7 +656,7 @@ describe("contracts: what the e-mail job sends", () => {
     const [mail, ...more] = await mailsTo(emailOf(buyerB));
     expect(more).toHaveLength(0);
     expect(mail!.subject).toBe(
-      `Dobavljač ${NAMES[alfa]} je prihvatio vaš zahtjev za ugovor`,
+      `Dobavljač ${NAMES[alfa]} je prihvatio Vaš zahtjev za ugovor`,
     );
     expect(mail!.text).toContain("Rok plaćanja: 15 dana");
     expect(mail!.text).toContain(

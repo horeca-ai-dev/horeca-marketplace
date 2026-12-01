@@ -60,7 +60,7 @@ describe("renderAgreementDecided", () => {
   it("accepted: says so, names the supplier, links to the buyer's contracts", async () => {
     const mail = await decided({});
     expect(mail.subject).toBe(
-      "Dobavljač Đurđevak d.o.o. je prihvatio vaš zahtjev za ugovor",
+      "Dobavljač Đurđevak d.o.o. je prihvatio Vaš zahtjev za ugovor",
     );
     for (const text of [mail.html, mail.text]) {
       expect(text).toContain("možete izabrati direktnu kupovinu");
@@ -95,7 +95,7 @@ describe("renderAgreementDecided", () => {
       supplierNote: "Trenutno ne primamo nove kupce.",
     });
     expect(mail.subject).toBe(
-      "Dobavljač Đurđevak d.o.o. nije prihvatio vaš zahtjev za ugovor",
+      "Dobavljač Đurđevak d.o.o. nije prihvatio Vaš zahtjev za ugovor",
     );
     for (const text of [mail.html, mail.text]) {
       expect(text).toContain("plaćanjem karticom");

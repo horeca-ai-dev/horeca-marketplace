@@ -1101,30 +1101,30 @@
       "subject": "Postavite novu lozinku",
       "preview": "Link za postavljanje nove lozinke važi jedan sat.",
       "greeting": "Zdravo, {name},",
-      "intro": "primili smo zahtjev da postavite novu lozinku za vaš nalog na HoReCa Marketplace-u.",
+      "intro": "primili smo zahtjev da postavite novu lozinku za Vaš nalog na HoReCa Marketplace-u.",
       "button": "Postavite novu lozinku",
       "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
       "validity": "Link važi jedan sat i može se iskoristiti samo jednom.",
-      "ignore": "Ako niste vi tražili promjenu lozinke, slobodno zanemarite ovu poruku. Vaša lozinka ostaje ista."
+      "ignore": "Ako niste Vi tražili promjenu lozinke, slobodno zanemarite ovu poruku. Vaša lozinka ostaje ista."
     },
     "agreement": {
       "greeting": "Poštovani,",
       "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
       "requested": {
         "subject": "Novi zahtjev za ugovor: {buyer}",
-        "preview": "{buyer} želi da kupuje od vas direktno, po ugovoru.",
-        "intro": "firma {buyer} traži ugovor sa vašom firmom na HoReCa Marketplace-u. Uz aktivan ugovor kupac može kupovati od vas direktno: vi mu fakturišete, a plaćanje ide po uslovima koje dogovorite.",
+        "preview": "{buyer} želi da kupuje od Vas direktno, po ugovoru.",
+        "intro": "firma {buyer} traži ugovor sa Vašom firmom na HoReCa Marketplace-u. Uz aktivan ugovor kupac može kupovati od Vas direktno: Vi mu fakturišete, a plaćanje ide po uslovima koje dogovorite.",
         "buyerNote": "Napomena kupca:",
         "action": "Zahtjev možete prihvatiti ili odbiti na stranici Ugovori.",
         "button": "Pogledajte zahtjev"
       },
       "decided": {
-        "acceptedSubject": "Dobavljač {supplier} je prihvatio vaš zahtjev za ugovor",
-        "rejectedSubject": "Dobavljač {supplier} nije prihvatio vaš zahtjev za ugovor",
+        "acceptedSubject": "Dobavljač {supplier} je prihvatio Vaš zahtjev za ugovor",
+        "rejectedSubject": "Dobavljač {supplier} nije prihvatio Vaš zahtjev za ugovor",
         "acceptedPreview": "Od sada možete kupovati direktno od ovog dobavljača.",
         "rejectedPreview": "Proizvode ovog dobavljača i dalje možete platiti karticom.",
-        "acceptedIntro": "dobavljač {supplier} je prihvatio vaš zahtjev za ugovor. U korpi sada za njegove proizvode možete izabrati direktnu kupovinu: dobavljač vam fakturiše i plaćate mu po uslovima ugovora.",
-        "rejectedIntro": "dobavljač {supplier} nije prihvatio vaš zahtjev za ugovor. Njegove proizvode i dalje možete kupiti plaćanjem karticom, a novi zahtjev možete poslati kad god želite.",
+        "acceptedIntro": "dobavljač {supplier} je prihvatio Vaš zahtjev za ugovor. U korpi sada za njegove proizvode možete izabrati direktnu kupovinu: dobavljač Vam fakturiše i plaćate mu po uslovima ugovora.",
+        "rejectedIntro": "dobavljač {supplier} nije prihvatio Vaš zahtjev za ugovor. Njegove proizvode i dalje možete kupiti plaćanjem karticom, a novi zahtjev možete poslati kad god želite.",
         "paymentTerm": "Rok plaćanja: {days, plural, one {# dan} other {# dana}}",
         "supplierNote": "Napomena dobavljača:",
         "button": "Pogledajte ugovore"

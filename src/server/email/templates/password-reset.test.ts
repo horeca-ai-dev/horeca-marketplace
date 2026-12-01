@@ -47,7 +47,7 @@ describe("renderPasswordReset", () => {
       expect(text).not.toMatch(/\{name\}|passwordReset\.|layout\./);
       expect(text).toContain("Postavite novu lozinku");
       expect(text).toContain("Link važi jedan sat");
-      expect(text).toContain("Ako niste vi tražili promjenu lozinke");
+      expect(text).toContain("Ako niste Vi tražili promjenu lozinke");
     }
     expect(mail.html).toContain("HoReCa Marketplace");
   });
