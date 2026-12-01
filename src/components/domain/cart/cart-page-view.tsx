@@ -46,8 +46,8 @@ export const CART_SUMMARY = "rounded-md bg-surface p-4 lg:sticky lg:top-4";
 
 const ZERO: Amounts = { netCents: 0, vatCents: 0, grossCents: 0 };
 
-/** Net / VAT / gross as one right-aligned column; the gross row is the one that counts. */
-function AmountRows({
+/** Net / VAT / gross as one right-aligned column; the gross row is the one that counts. Also on the checkout. */
+export function AmountRows({
   amounts,
   labels,
   className,
