@@ -1074,7 +1074,23 @@
     "confirmation": {
       "title": "Porudžbina je primljena",
       "message": "Vaša porudžbina je sačuvana i proslijeđena dobavljačima. Pregled porudžbina stiže uskoro.",
-      "action": "Otvorite katalog"
+      "action": "Otvorite katalog",
+      "description": "Broj porudžbine {number} · {date} u {time}",
+      "intro": "Porudžbina je podijeljena po dobavljačima: svaki dio ima svoj broj, način kupovine i status, a dobavljač ga obrađuje zasebno.",
+      "subOrder": {
+        "number": "Broj",
+        "mode": "Način kupovine",
+        "status": "Status",
+        "payment": "Plaćanje"
+      },
+      "next": {
+        "direct": "Dobavljač Vam fakturiše direktno po uslovima Vašeg ugovora. Plaćate dobavljaču, ne platformi.",
+        "platform": "Ovaj dio plaćate karticom preko platforme. Dobavljač ga priprema kad plaćanje bude potvrđeno.",
+        "cancelled": "Ovaj dio porudžbine je otkazan. Razlog: {reason}",
+        "cancelledNoReason": "Ovaj dio porudžbine je otkazan."
+      },
+      "contact": "Kontakt: {contact}",
+      "continue": "Nastavite kupovinu"
     }
   },
   "email": {
