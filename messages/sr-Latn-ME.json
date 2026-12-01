@@ -951,6 +951,66 @@
       "generic": "Korpu nismo uspjeli da izmijenimo. Pokušajte ponovo."
     }
   },
+  "checkout": {
+    "title": "Porudžbina",
+    "description": "Provjerite stavke, način kupovine i lokaciju isporuke, pa potvrdite porudžbinu.",
+    "editCart": "Izmijenite korpu",
+    "group": {
+      "unknown": "Dostupnost nepoznata: dobavljač trenutno ne odgovara na provjeru stanja. Ovu grupu sada ne možete poručiti i ona ostaje u korpi. Ostale grupe možete poručiti.",
+      "outOfStock": "Dobavljač nema dovoljno na stanju za označene stavke. Smanjite količinu ili uklonite stavku u korpi. Do tada ova grupa ostaje u korpi.",
+      "cardUnavailable": "Plaćanje karticom još nije dostupno. Ova grupa se sada ne poručuje i ostaje u korpi.",
+      "retry": "Provjerite ponovo",
+      "retrying": "Provjeravamo…"
+    },
+    "line": {
+      "quantityPrice": "{qty} {unit} × {price}",
+      "priceChanged": "Cijena je promijenjena otkako ste proizvod dodali u korpu."
+    },
+    "location": {
+      "title": "Lokacija isporuke",
+      "default": "{label} (podrazumijevana)",
+      "manage": "Upravljajte lokacijama",
+      "none": "Nemate nijednu lokaciju isporuke. Dodajte je da biste mogli da poručite.",
+      "add": "Dodajte lokaciju isporuke"
+    },
+    "summary": {
+      "title": "Pregled porudžbine",
+      "net": "Neto",
+      "vat": "PDV",
+      "card": "Naplaćujemo sa Vaše kartice sada",
+      "direct": "Fakturišu Vam dobavljači",
+      "gross": "Ukupno sa PDV-om",
+      "cardSoon": "Plaćanje karticom još nije dostupno.",
+      "left": "{count, plural, one {# grupa ostaje u korpi i nije} few {# grupe ostaju u korpi i nisu} other {# grupa ostaje u korpi i nije}} dio ove porudžbine.",
+      "submit": "Potvrdite porudžbinu ({count, plural, one {# dobavljač} few {# dobavljača} other {# dobavljača}})",
+      "submitting": "Šaljemo…",
+      "nothing": "Trenutno ne možete poručiti nijednu grupu. Razlog je naveden uz svaku grupu.",
+      "noLocation": "Za porudžbinu je potrebna lokacija isporuke."
+    },
+    "changed": {
+      "title": "Porudžbina nije poslata: podaci su se u međuvremenu promijenili",
+      "description": "Ništa nije poručeno. Provjerite izmjene i potvrdite porudžbinu ponovo.",
+      "price": "{name}: cijena je promijenjena sa {old} na {new}.",
+      "quantity": "{name}: količina je promijenjena sa {old} na {new}.",
+      "removed": "{name}: stavka više nije u korpi.",
+      "added": "{name}: nova stavka u korpi.",
+      "groupGone": "Stavke ovog dobavljača više nisu u korpi.",
+      "unknown": "Dostupnost trenutno nije potvrđena, pa ovu grupu sada ne možete poručiti.",
+      "outOfStock": "Dobavljač nema dovoljno na stanju, pa ovu grupu sada ne možete poručiti.",
+      "directLost": "Direktna kupovina više nije moguća, jer ugovor nije aktivan."
+    },
+    "errors": {
+      "generic": "Porudžbinu nismo uspjeli da pošaljemo. Pokušajte ponovo — ista porudžbina neće biti poslata dva puta.",
+      "invalid": "Porudžbina više ne odgovara korpi. Osvježite stranicu i pokušajte ponovo.",
+      "locationGone": "Izabrana lokacija isporuke više ne postoji. Izaberite drugu.",
+      "forbidden": "Poručivati mogu samo firme kupci."
+    },
+    "confirmation": {
+      "title": "Porudžbina je primljena",
+      "message": "Vaša porudžbina je sačuvana i proslijeđena dobavljačima. Pregled porudžbina stiže uskoro.",
+      "action": "Otvorite katalog"
+    }
+  },
   "email": {
     "layout": {
       "brand": "HoReCa Marketplace",
