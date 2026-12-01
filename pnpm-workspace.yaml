@@ -16,9 +16,16 @@ allowBuilds:
 # resolved to 0.11.4 (+ @tanstack/store 0.11.3), published 22.11.2026 — younger than our 14-day
 # minimum. Pinned to 0.11.2 (29.09.2026), the version table-core 9.3.1 was released against.
 # Drop the pins once a newer pair is old enough and the update is checked.
+#
+# cross-spawn: SECURITY (issue #148). 7.0.x has a critical Windows-only command injection
+# (GHSA-ghv9-86vm-4v8m, published 01.12.2026; fixed in 7.1.0) and another one fixed in 7.1.1
+# (GHSA-w3gc-668g-rf8f); 7.1.2 also fixes a batch-file regression of 7.1.0. We get it only through dev
+# tools (eslint, testcontainers, …), all of which ask for ^7. A security release of something we already
+# use may be younger than two weeks (CLAUDE.md rule 17) — see minimumReleaseAgeExclude below.
 overrides:
   "@tanstack/react-store": 0.11.2
   "@tanstack/store": 0.11.2
+  cross-spawn: 7.1.2
 
 # Our two-week rule (CLAUDE.md rule 17) enforced by pnpm itself: a version is only resolved once it has been
 # published for 14 days (the value is in minutes). Needed since @aws-sdk/client-s3 (D5-B3b): its dependency
@@ -31,6 +38,9 @@ minimumReleaseAge: 20160
 # TEMPORARY: the newest of them (typescript-eslint 8.74.0, 23.11.) turns 14 days old on 7.12.2026 — on that
 # day delete this whole list (TASKS.md has the reminder). Never add a name here to get a NEW package past the rule.
 minimumReleaseAgeExclude:
+  # The one exception to "never add": the security override above (published 29.11.2026, 14 days old on
+  # 13.12.2026). It stays when the TEMPORARY list below is deleted on 7.12; remove it after 13.12.
+  - "cross-spawn@7.1.2"
   - "@babel/generator@7.29.15"
   - "@babel/helper-string-parser@7.29.15"
   - "@babel/helpers@7.29.15"
