@@ -51,7 +51,7 @@ Stretch work starts only after G3. Each item plugs into a **seam built during th
 | S5 | Request for quote (RFQ) — not the same as contracts (012 §3) | `createOrder(source, lines)` (D9) |
 
 **Only if time** (not in the brief's stretch list): **S2** product compare · **S7** member invitations — tasks at the end of this file.
-Whatever is not finished at G4 goes into README → Known limitations. If something slips, the last planned stretch goal moves out first (S5, then S1).
+Whatever is not finished at G4 goes into `docs/limitations.md`. If something slips, the last planned stretch goal moves out first (S5, then S1).
 
 ## After the project (not scheduled — do not open before the project is finished)
 | Item | ≈ Time |
@@ -261,7 +261,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 ### D19 · Fri 11.12 — Stretch finish · **G4 freeze (EOD)**
 - [ ] **D19-B1** (B · 2h) E2E for finished stretch features.
 - [ ] **D19-A1** (A · 3h) Stretch UI polish; production deploy.
-- [ ] **D19-AB1** (A+B · 0.5h) **Feature freeze.** Unfinished stretch → Known limitations.
+- [ ] **D19-AB1** (A+B · 0.5h) **Feature freeze.** Unfinished stretch → `docs/limitations.md`.
 - *A ≈ 3.5h, B ≈ 2.5h.*
 
 ### Only if time (before G4) — in this order

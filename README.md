@@ -487,33 +487,21 @@ Locally: `pnpm build:entries && node dist/pdf-probe.mjs ./probe.pdf` (needs `pnp
 
 Full ADRs: [`docs/decisions/`](docs/decisions/).
 
-## Known limitations *(keep honest; update before the demo)*
-- No real payments, payouts or licensing; **holding third-party funds is a regulated activity** and needs legal review before any real launch.
-- No fiscalization (Montenegrin Tax Administration); VAT rates and PIB rules are configuration and must be verified before real use.
-- Single currency (EUR); Montenegrin UI only (English only if time allows).
-- VAT on the platform commission is not modelled.
-- The card gateway and the supplier APIs are **mocks** (test cards only; in-memory state reset on restart). 3-D Secure and the extra failure cards arrive after G3.
-- Stock is cached every 5 minutes; a badge may be up to 5 minutes old (the checkout re-checks it).
-- Refunds happen only by cancelling a paid platform sub-order before shipping; there is no separate admin refund action.
-- Direct-mode commission is netted against platform payouts and charged at order placement — **to confirm with the mentors**.
-- A new supplier's set-password link stays in Mailpit; the admin hands it over.
-- Product data is scraped from two real Montenegrin suppliers into a private, uncommitted seed; **production uses fictional supplier names and closed registration** unless the companies agree.
-- Buyer-specific prices (S1) are not filterable or sortable in search (the index holds the base price).
-- Buyers cannot be suspended; only suppliers.
-- E-mails go only to the Mailpit inbox (no real delivery).
-- Password reset: the request endpoint has no limit of its own (only Better Auth's general one), so somebody can send many reset e-mails to a known address; the reset mail is built by the worker and a retry after a crash can send it twice. A request for an existing account takes about 10 ms longer than one for an unknown address (two more database writes; no SMTP in the request).
-- CSV import (`POST /api/csv-imports`, D6-B2a): the file is stored **before** the database row, like an image, so a crash between the two leaves an orphaned object; a cancelled or failed import keeps its file in the bucket (nothing sweeps them yet). The 10-uploads-per-hour limit of the permission matrix is not implemented (no Redis); the one-active-import rule is. If the user who uploaded a file has left the company before the validation job runs, the import stays `uploaded` until the 30-minute recovery marks it failed.
+## Known limitations
+The serious ones — legal and tax points to verify, MVP shortcuts, infrastructure risks — are in
+**[`docs/limitations.md`](docs/limitations.md)**. In short: no real money, payments or e-mail (mocks and Mailpit); VAT,
+pro-forma content and holding buyers' funds are not verified by an accountant or a lawyer; no fiscalization; one server
+for staging, production and their backups.
+
+### Smaller technical notes
+- Password reset: a request for an existing account takes about 10 ms longer than one for an unknown address (two more database writes; no SMTP in the request); the reset mail is built by the worker and a retry after a crash can send it twice.
+- CSV import (`POST /api/csv-imports`, D6-B2a): the one-active-import rule is enforced. If the user who uploaded a file has left the company before the validation job runs, the import stays `uploaded` until the 30-minute recovery marks it failed.
 - CSV import, second half (D6-B2b): the whole import runs in ONE transaction through the product services — all or nothing, and the search sync that D7 adds to those services applies to imports — but it is not fast: about 24 ms per new and 36 ms per changed row (measured on the local database), so a file of 5,000 rows takes a few minutes, a usual one seconds. An import that is already `importing` cannot be cancelled. Products are never moved between categories by an import, and an archived product is not restored by one: such rows are reported.
 - CSV downloads (D6-B2c): the error export is rebuilt from the stored file against the category as it is NOW (so a changed attribute can add or remove a line), and rows that were valid but not imported appear in it only through the import's own report (at most 1,000 lines). Every cell of both downloads that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front — a legitimate `-12` comes back as `'-12` in the error file.
-- Product image upload (`POST /api/products/{id}/images`) stores the original **before** the database row (no storage call inside a transaction). A crash between the two leaves an orphaned object in the bucket; nothing sweeps those yet. The 60-uploads-per-hour limit of the permission matrix is not implemented (no Redis).
 - The image job (`image.resize`, sharp) does not enlarge a small original: a 400 px picture gives a 320 px file and then `640.webp` / `1280.webp` that are also 400 px wide (the row's `width` / `height` hold the original's size). Pictures over 40 megapixels or that sharp cannot read become `failed`; there is no "try again" action — the supplier uploads the picture again.
+- Buyer-specific prices (S1) are not filterable or sortable in search (the index holds the base price).
 - The generated seed products have no photos yet (dummy images per category: D10-A4).
-- The pro-forma covers only the platform part; direct sub-orders are invoiced by the supplier outside the platform. After a cancellation the stored PDF keeps the original total; the order page shows the amount due.
-- The public proxy (friend's server) terminates HTTPS and could see traffic; fine for a demo with fake data, not for real customers. If that server is down, the site is down.
-- Media files (images, PDFs) live in a single-node Garage on the same server (replication factor 1) — no redundancy beyond the nightly S3 copy; moving them to an external S3 provider is a configuration change plus one `rclone sync` (decision 013).
-- Backups are stored on the same server — a disk failure loses data and backups together.
-- Staging and production share one server — a server outage takes down both.
-- *(Add every stretch feature not finished by the feature freeze.)*
+- After a cancellation the stored pro-forma PDF keeps the original total; the order page shows the amount due.
 
 ## Working with Claude
 Rules are in [`CLAUDE.md`](CLAUDE.md): spec first, every change through a PR with green CI, never paste secrets, both members must explain all code.

@@ -11,7 +11,8 @@ A multi-vendor B2B web platform; everything except login/registration requires l
 | `docs/specification/` | The programme's specification (filled in on D3; it links to the decision files instead of copying them). Until it exists, `docs/decisions-9-11/` + `APPLIED.md` are the source of truth for the schema, permissions and money |
 | `TASKS.md` | Timeline, gates, stretch order, today's tasks |
 | `DESIGN.md` | UI tokens, components, screens, copy, accessibility |
-| `README.md` | Setup, environment rules, deployment, known limitations |
+| `README.md` | Setup, environment rules, deployment, smaller technical notes |
+| `docs/limitations.md` | The project's **serious** known limitations: legal / tax questions to verify, MVP shortcuts, infrastructure risks |
 | `docs/decisions-9-11/` | Decisions 9–11: `DECISIONS-9-11.md`, `permission-matrix.md`, `money-rules.md` + `money-vectors.json`, `seed-categories.md`, schema drafts (`schema/*.ts`, `schema/rls.sql`), RLS tests — **source for the schema, policies and money code** |
 | `docs/decisions/` | ADRs for later decisions — why things are the way they are. **012** (purchase modes, contracts, card payments, stock, onboarding, language) wins over older text everywhere; its schema / policy consequences are listed per task in `APPLIED.md` §4. **013** (S3-compatible storage via self-hosted Garage) replaces decision J (media on a Docker volume) |
 
@@ -134,6 +135,7 @@ messages/           # next-intl catalogues: sr-Latn-ME.json (complete), en.json 
 - **Explain as you go** in plain language: what, why, trade-offs. End non-trivial changes with 2–3 "explain-back" questions.
 - **State assumptions**; when blocked, ask one focused question instead of guessing.
 - **Be honest:** flag bugs, risky shortcuts and missing tests in your own output. Never claim something works unless you ran it — say what you did not verify.
+- **Keep `docs/limitations.md` current.** A PR that introduces a serious limitation adds it there (something that could cost money, break the law, lose data, mislead a user, or block a real launch — including every legal / tax point marked "verify"); the PR that fixes it removes the line. Small technical details do not belong there — they go in code comments or README → "Smaller technical notes".
 - Prefer boring, well-documented solutions. Match existing code style.
 - Respect the **gates and stretch order in `TASKS.md`**: no stretch work while the MVP gate is red; no new features after the feature freeze.
 - When reviewing: check authorization, transactions (`tx` usage), rounding, failure paths and tests first.
