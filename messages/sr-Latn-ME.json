@@ -1073,8 +1073,6 @@
     },
     "confirmation": {
       "title": "Porudžbina je primljena",
-      "message": "Vaša porudžbina je sačuvana i proslijeđena dobavljačima. Pregled porudžbina stiže uskoro.",
-      "action": "Otvorite katalog",
       "description": "Broj porudžbine {number} · {date} u {time}",
       "intro": "Porudžbina je podijeljena po dobavljačima: svaki dio ima svoj broj, način kupovine i status, a dobavljač ga obrađuje zasebno.",
       "subOrder": {
