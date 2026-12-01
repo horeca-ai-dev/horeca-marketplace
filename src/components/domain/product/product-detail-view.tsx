@@ -10,13 +10,21 @@
  * No "use client": a Server Component; only the gallery and the add area are client code.
  */
 import { useTranslations } from "next-intl";
+import type { AgreementState } from "@/lib/schemas/agreement";
 import type { ProductDetail } from "@/lib/schemas/search";
 import { Breadcrumb } from "./breadcrumb";
 import { BuyBlock } from "./buy-block";
 import { ProductGallery } from "./product-gallery";
 import { SpecificationList } from "./specification-list";
 
-export function ProductDetailView({ product }: { product: ProductDetail }) {
+export function ProductDetailView({
+  product,
+  agreement,
+}: {
+  product: ProductDetail;
+  /** Only for a buyer: the contract state with the product's supplier (BuyBlock). */
+  agreement?: AgreementState;
+}) {
   const t = useTranslations("catalogue.product");
   return (
     <article className="max-lg:pb-24">
@@ -24,7 +32,7 @@ export function ProductDetailView({ product }: { product: ProductDetail }) {
       <div className="grid gap-8 lg:grid-cols-2">
         <ProductGallery images={product.images} productName={product.name} />
         <div className="lg:sticky lg:top-4 lg:self-start">
-          <BuyBlock product={product} />
+          <BuyBlock product={product} agreement={agreement} />
         </div>
       </div>
 

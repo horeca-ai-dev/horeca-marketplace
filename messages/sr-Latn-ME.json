@@ -876,6 +876,12 @@
       "minOrder": "Minimalna količina",
       "orderStep": "Korak poručivanja",
       "quantityValue": "{qty} {unit}",
+      "contract": {
+        "title": "Ugovor sa dobavljačem",
+        "none": "Sa ovim dobavljačem nemate ugovor za direktnu kupovinu.",
+        "requested": "Zahtjev poslat. Čeka odgovor dobavljača.",
+        "active": "Imate aktivan ugovor: u korpi možete izabrati direktnu kupovinu."
+      },
       "gallery": {
         "label": "Fotografije proizvoda",
         "show": "Prikažite fotografiju {n} od {total}",

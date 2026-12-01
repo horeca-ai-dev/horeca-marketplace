@@ -9,15 +9,56 @@
  * - Stock is a StatusBadge like every other status (no quantity: buyers never see one), with a
  *   "Provjereno u 14:32" caption when the supplier's stock service has been asked. The time is formatted in
  *   the app's time zone (`formatTime`), never the server's.
+ * - `agreement` (D9-A3) is given only when a BUYER looks at the page: the contract with this supplier — the
+ *   request action, "Zahtjev poslat" or the active contract. Without it (a supplier or the platform admin
+ *   looking at the product) nothing about contracts is drawn.
  */
 import { useTranslations } from "next-intl";
+import { RequestAgreement } from "@/components/domain/agreements/request-agreement";
 import { MoneyText } from "@/components/domain/money-text";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatNumber, formatTime } from "@/lib/format";
+import type { AgreementState } from "@/lib/schemas/agreement";
 import type { ProductDetail } from "@/lib/schemas/search";
 import { AddToCart } from "./add-to-cart";
 
-export function BuyBlock({ product }: { product: ProductDetail }) {
+/** Where the buyer stands with the product's supplier, and the one next step (DESIGN.md → ContractStatus). */
+function ContractBlock({
+  product,
+  agreement,
+}: {
+  product: ProductDetail;
+  agreement: AgreementState;
+}) {
+  const t = useTranslations("catalogue.product.contract");
+  return (
+    <section
+      aria-label={t("title")}
+      data-slot="product-contract"
+      className="flex flex-col items-start gap-2 border-t border-border pt-4"
+    >
+      {agreement.status === "none" ? null : (
+        <StatusBadge entity="contract" status={agreement.status} />
+      )}
+      <p className="text-sm text-muted-foreground">{t(agreement.status)}</p>
+      {agreement.status === "none" ? (
+        <RequestAgreement
+          supplierOrgId={product.supplierOrgId}
+          supplierName={product.supplierName}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+export function BuyBlock({
+  product,
+  agreement,
+}: {
+  product: ProductDetail;
+  /** The buyer's contract state with the supplier; `undefined` = the viewer is not a buyer. */
+  agreement?: AgreementState;
+}) {
   const t = useTranslations("catalogue");
   const unit = t(`units.${product.unit}`);
   const quantity = (qty: number) =>
@@ -75,6 +116,10 @@ export function BuyBlock({ product }: { product: ProductDetail }) {
         orderStep={product.orderStep}
         unitLabel={unit}
       />
+
+      {agreement ? (
+        <ContractBlock product={product} agreement={agreement} />
+      ) : null}
     </div>
   );
 }
