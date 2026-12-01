@@ -1,32 +1,29 @@
 /**
- * /buyer/orders/{orderId}/confirmation — where the checkout sends the buyer after an order was placed.
+ * /buyer/orders/{orderId}/confirmation (D9-A2; matrix: order.view) — where the checkout sends the buyer after an
+ * order was placed.
  *
- * PLACEHOLDER until D9-A2: there is no order read yet (`order.view` queries are D10-B1), so this page shows a
- * general "received" text and reads nothing — not even the id in its address, which it therefore cannot
- * check. D9-A2 replaces it with the order (number, sub-orders per mode, amounts) read through the domain.
+ * Reads the order through `getOrder` (D10-B1) only, as the actor, inside `withTx` — this page has no query of its
+ * own. Who may see it is decided there and by RLS: the buying organization's members only. Another buyer's order,
+ * an unknown id and an id that is not a UUID are all NotFound from `getOrder` → `loadPage` → the buyer area's 404
+ * (never 403, rule 6); a supplier or the platform never gets past `requireArea`.
+ *
+ * The drawing is `OrderConfirmationView`; the /dev preview draws the same component with a sample order.
  */
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
-import { EmptyState } from "@/components/domain/empty-state";
-import { PageHeader } from "@/components/domain/shell/page-header";
-import { Button } from "@/components/ui/button";
-import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
+import { ForbiddenPage } from "@/components/domain/errors/status-pages";
+import { OrderConfirmationView } from "@/components/domain/orders/order-confirmation-view";
 import { requireArea } from "@/server/auth/guard";
+import { withTx } from "@/server/db/tx";
+import { getOrder } from "@/server/domain/orders";
+import { loadPage } from "@/server/http/load-page";
 
-export default async function OrderConfirmationPage() {
-  await requireArea("/buyer");
-  const t = await getTranslations("checkout.confirmation");
-  return (
-    <>
-      <PageHeader title={t("title")} />
-      <EmptyState
-        message={t("message")}
-        action={
-          <Button asChild>
-            <Link href={CATALOGUE_HREF}>{t("action")}</Link>
-          </Button>
-        }
-      />
-    </>
+export default async function OrderConfirmationPage({
+  params,
+}: PageProps<"/buyer/orders/[orderId]/confirmation">) {
+  const { actor } = await requireArea("/buyer");
+  const { orderId } = await params;
+  const result = await loadPage(() =>
+    withTx(actor, (tx) => getOrder(tx, actor, { orderId })),
   );
+  if (!result.ok) return <ForbiddenPage area="buyer" />;
+  return <OrderConfirmationView order={result.data} />;
 }
