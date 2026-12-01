@@ -6,6 +6,9 @@
  *   left    one card per supplier group — a future sub-order: its lines with the supplier's FRESH stock answer,
  *           the group's net / VAT / gross and the purchase mode (the cart's radio options, same `?direct=`).
  *           A group that cannot be ordered now says why and stays in the cart; the others are ordered.
+ *           While card payment is off (`cardEnabled`, until D11-B2): the card option is switched off with
+ *           its reason, a contract group is direct — the address's `?direct=` is rewritten to say so
+ *           (replaceState, no history entry) — and a group without a contract shows one reason, no radios.
  *   right   the delivery location and the summary: net, VAT, "charged to your card now" / "invoiced by
  *           suppliers", the total, and the page's ONE solid green button.
  *
@@ -58,6 +61,7 @@ import {
 } from "@/lib/checkout/errors";
 import { orderConfirmationHref, withDirectChoice } from "@/lib/checkout/href";
 import {
+  forcedDirectParam,
   orderDraftOf,
   selectCheckout,
   type SelectedGroup,
@@ -127,9 +131,11 @@ function Line({ line }: { line: CheckoutLine }) {
 function Group({
   selected,
   activeSupplierIds,
+  cardEnabled,
 }: {
   selected: SelectedGroup;
   activeSupplierIds: readonly string[];
+  cardEnabled: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -187,15 +193,19 @@ function Group({
         }}
         className="mt-3 ml-auto max-w-xs"
       />
-      <div className="mt-4">
-        <ModeOptions
-          supplierOrgId={group.supplierOrgId}
-          supplierName={group.supplierName}
-          agreement={group.agreement}
-          grossCents={group.grossCents}
-          activeSupplierIds={activeSupplierIds}
-        />
-      </div>
+      {/* No mode to choose: card payment is off and there is no contract — the reason above says so. */}
+      {state === "card_unavailable" ? null : (
+        <div className="mt-4">
+          <ModeOptions
+            supplierOrgId={group.supplierOrgId}
+            supplierName={group.supplierName}
+            agreement={group.agreement}
+            grossCents={group.grossCents}
+            activeSupplierIds={activeSupplierIds}
+            cardEnabled={cardEnabled}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -319,6 +329,15 @@ export function CheckoutScreen({
     (g) => g.state === "card_unavailable",
   );
 
+  // Card payment is off: the address must not keep saying "card" for a group that is ordered directly.
+  const forcedDirect = forcedDirectParam(view, direct, cardEnabled);
+  useEffect(() => {
+    if (forcedDirect === null) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set(DIRECT_PARAM, forcedDirect);
+    window.history.replaceState(null, "", url);
+  }, [forcedDirect]);
+
   async function submit() {
     if (busy.current || !draft) return;
     busy.current = true;
@@ -383,6 +402,7 @@ export function CheckoutScreen({
             key={selected.group.supplierOrgId}
             selected={selected}
             activeSupplierIds={activeSupplierIds}
+            cardEnabled={cardEnabled}
           />
         ))}
       </div>
