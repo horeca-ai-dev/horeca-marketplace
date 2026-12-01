@@ -19,7 +19,7 @@ export function CartSection() {
     <div id="cart">
       <Section
         title="Cart"
-        note="The buyer's cart page (D8-A1) from a sample cart: a group with an active contract (direct is the default), one without (direct is off, says why, 'Zatražite ugovor' is off until D9-A3) and one with a pending request. Also: a changed price, the stock badges, a line that is no longer on offer. Quantities change on a pretend cart; the amounts stay as computed for the sample."
+        note="The buyer's cart page (D8-A1) from a sample cart: a group with an active contract (direct is the default), one without (direct is off, says why, 'Zatražite ugovor' opens the request dialog — sending fails here, the sample supplier does not exist) and one with a pending request. Also: a changed price, the stock badges, a line that is no longer on offer. Quantities change on a pretend cart; the amounts stay as computed for the sample."
       >
         <PreviewCart quantities={sampleCartQuantities(view)}>
           <Suspense>
