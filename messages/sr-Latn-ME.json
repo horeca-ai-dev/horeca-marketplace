@@ -930,7 +930,7 @@
       "vat": "PDV",
       "gross": "Ukupno sa PDV-om",
       "checkout": "Nastavite na porudžbinu",
-      "checkoutSoon": "Poručivanje stiže uskoro. Način kupovine koji ste izabrali ostaje sačuvan u adresi ove stranice."
+      "checkoutNothing": "U korpi nema stavki koje možete poručiti. Uklonite proizvode koji više nisu u ponudi."
     },
     "gone": {
       "title": "Više nije dostupno",

@@ -14,7 +14,8 @@
  *   asks every supplier again. A group with a line that is out of stock or unknown says so in one sentence.
  * - The `data-cart-*` attributes (group, heading, line) are what cart-focus.ts reads to move the keyboard
  *   focus when a line is removed; the headings take the focus by script only (`tabIndex={-1}`).
- * - "Nastavite na porudžbinu" is switched off with a visible reason until the checkout screen exists (D9-A1).
+ * - "Nastavite na porudžbinu" leads to the checkout with the chosen modes (CheckoutLink, D9-A1); it is switched
+ *   off with a visible reason only when the cart holds nothing that can be ordered.
  *
  * No "use client": a Server Component; the steppers, the remove buttons and the mode radios are client code.
  */
@@ -35,6 +36,7 @@ import type {
 } from "@/lib/schemas/cart";
 import { cn } from "@/lib/utils";
 import { CartLineControls, RemoveGoneLine } from "./cart-line-controls";
+import { CheckoutLink } from "./checkout-link";
 import { ModeOptions } from "./mode-options";
 
 /** The page's two columns; the skeleton (loading.tsx) uses the same classes. */
@@ -295,18 +297,24 @@ export function CartPageView({
           }}
           className="mt-3"
         />
-        <Button
-          type="button"
-          variant="primary"
-          aria-disabled="true"
-          aria-describedby={reasonId}
-          className="mt-4 w-full cursor-not-allowed opacity-50 hover:bg-primary"
-        >
-          {t("summary.checkout")}
-        </Button>
-        <p id={reasonId} className="mt-2 text-xs text-muted-foreground">
-          {t("summary.checkoutSoon")}
-        </p>
+        {view.groups.length > 0 ? (
+          <CheckoutLink>{t("summary.checkout")}</CheckoutLink>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="primary"
+              aria-disabled="true"
+              aria-describedby={reasonId}
+              className="mt-4 w-full cursor-not-allowed opacity-50 hover:bg-primary"
+            >
+              {t("summary.checkout")}
+            </Button>
+            <p id={reasonId} className="mt-2 text-xs text-muted-foreground">
+              {t("summary.checkoutNothing")}
+            </p>
+          </>
+        )}
       </aside>
     </div>
   );
