@@ -18,14 +18,25 @@
  *   decided before the job ran, or a decision on a contract that has ended since, sends nothing. So a forged or
  *   repeated payload can only resend a true message to the company it was meant for.
  *
+ * order-confirmation (`id` = the order's id) / supplier-new-sub-order (`id` = the sub-order's id), D8-A2 templates:
+ *   The confirmation goes to the buyer's company contact e-mail with every sub-order and line, as checkout stored them
+ *   (rule 8). The supplier gets ITS sub-order only, at its company contact e-mail — and only once it may act on it:
+ *   a direct sub-order right away (`createOrder` enqueues it), a platform one only after the card payment (the
+ *   payment processing enqueues it, D11-B2), never a cancelled one. The same rule as `supplier.submit`; so a forged
+ *   or early payload cannot tell a supplier to prepare an unpaid order.
+ *
  * Sending twice (a retry after the SMTP server answered but the worker crashed) gives the same mail twice — accepted.
- * Other templates are not built yet (order e-mails come with the order tasks); they are logged, not sent.
  */
-import { and, desc, eq, gt, like } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, like, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { z } from "zod";
 import { env } from "@/env.core";
+import type { DeliverySnapshot, BuyerSnapshot } from "@/lib/schemas/proforma";
 import {
+  orderLines,
+  orders,
   orgProfiles,
+  subOrders,
   supplierAgreements,
   user,
   verification,
@@ -36,6 +47,11 @@ import {
   renderAgreementDecided,
   renderAgreementRequested,
 } from "@/server/email/templates/agreement";
+import {
+  renderOrderConfirmation,
+  renderSupplierNewSubOrder,
+  type OrderEmailLine,
+} from "@/server/email/templates/order";
 import { renderPasswordReset } from "@/server/email/templates/password-reset";
 import { getLogger } from "@/server/logger";
 import type { Payload } from "./queues";
@@ -62,10 +78,17 @@ export async function processEmailSend(
     await sendAgreementDecided(data.id);
     return;
   }
-  log.info(
-    { template: data.template, id: data.id },
-    "email template is not built yet; nothing sent",
-  );
+  if (data.template === "order-confirmation") {
+    await sendOrderConfirmation(data.id);
+    return;
+  }
+  if (data.template === "supplier-new-sub-order") {
+    await sendSupplierNewSubOrder(data.id);
+    return;
+  }
+  // Every template has its branch: a new one in queues.ts fails to compile here until it gets one.
+  const unhandled: never = data.template;
+  throw new Error(`no e-mail branch for template ${String(unhandled)}`);
 }
 
 /** The link in the e-mail: Better Auth's own `/reset-password/<token>` route, which then redirects to our page. */
@@ -192,4 +215,169 @@ async function sendAgreementDecided(agreementId: string): Promise<void> {
   });
   await sendEmail({ to: agreement.buyerEmail, subject, text, html });
   log.info({ agreementId }, "contract decision e-mail sent");
+}
+
+// ───────────────────────── orders (D8-A2 templates) ─────────────────────────
+
+/** The buyer's order page and the supplier's sub-orders (the screens come with D10-A1). */
+export const ORDER_PATHS = {
+  buyerOrder: (orderId: string) => `/buyer/orders/${orderId}`,
+  supplierSubOrders: "/supplier/orders",
+} as const;
+
+/** The payload id is untrusted (rule 11): anything but a UUID is "no such row", not a database error and a retry. */
+const isUuid = (id: string) => z.uuid().safeParse(id).success;
+
+/** Exactly what the templates print of a line (`OrderEmailLine`), plus the sub-order it belongs to. */
+const lineColumns = {
+  subOrderId: orderLines.subOrderId,
+  sku: orderLines.sku,
+  name: orderLines.name,
+  unit: orderLines.unit,
+  quantity: orderLines.quantity,
+  unitPriceCents: orderLines.unitPriceCents,
+  vatRateBps: orderLines.vatRateBps,
+  lineNetCents: orderLines.lineNetCents,
+};
+
+/**
+ * Sub-order numbers end in `-1` … `-N`; plain text order would put `-10` before `-2`. All numbers of one order share
+ * the prefix, so the shorter number comes first, then the text.
+ */
+const bySubOrderNumber = [
+  sql`length(${subOrders.number})`,
+  asc(subOrders.number),
+];
+
+async function sendOrderConfirmation(orderId: string): Promise<void> {
+  const found = !isUuid(orderId)
+    ? null
+    : await withSystemTx(async (tx) => {
+        const [order] = await tx
+          .select({
+            number: orders.number,
+            placedAt: orders.placedAt,
+            netCents: orders.netCents,
+            vatCents: orders.vatCents,
+            grossCents: orders.grossCents,
+            deliverySnapshot: orders.deliverySnapshot,
+            buyerEmail: orgProfiles.contactEmail,
+          })
+          .from(orders)
+          .innerJoin(
+            orgProfiles,
+            eq(orgProfiles.organizationId, orders.buyerOrgId),
+          )
+          .where(eq(orders.id, orderId));
+        if (!order) return null;
+        const subs = await tx
+          .select({
+            id: subOrders.id,
+            number: subOrders.number,
+            mode: subOrders.mode,
+            netCents: subOrders.netCents,
+            vatCents: subOrders.vatCents,
+            grossCents: subOrders.grossCents,
+            supplierName: orgProfiles.legalName,
+          })
+          .from(subOrders)
+          .innerJoin(
+            orgProfiles,
+            eq(orgProfiles.organizationId, subOrders.supplierOrgId),
+          )
+          .where(eq(subOrders.orderId, orderId))
+          .orderBy(...bySubOrderNumber);
+        const lines =
+          subs.length === 0
+            ? []
+            : await tx
+                .select(lineColumns)
+                .from(orderLines)
+                .where(
+                  inArray(
+                    orderLines.subOrderId,
+                    subs.map((s) => s.id),
+                  ),
+                )
+                .orderBy(asc(orderLines.position));
+        return { order, subs, lines };
+      });
+  if (!found) {
+    log.info({ orderId }, "no such order; nothing sent");
+    return;
+  }
+
+  // Outside the transaction: SMTP is an external call (rule 11).
+  const { order, subs, lines } = found;
+  const { subject, html, text } = await renderOrderConfirmation({
+    order,
+    delivery: order.deliverySnapshot as DeliverySnapshot,
+    subOrders: subs.map((sub) => ({
+      ...sub,
+      lines: lines.filter((line) => line.subOrderId === sub.id),
+    })),
+    url: new URL(ORDER_PATHS.buyerOrder(orderId), env.APP_URL).toString(),
+  });
+  await sendEmail({ to: order.buyerEmail, subject, text, html });
+  log.info({ orderId }, "order confirmation e-mail sent");
+}
+
+async function sendSupplierNewSubOrder(subOrderId: string): Promise<void> {
+  const found = !isUuid(subOrderId)
+    ? null
+    : await withSystemTx(async (tx) => {
+        const [sub] = await tx
+          .select({
+            number: subOrders.number,
+            mode: subOrders.mode,
+            status: subOrders.status,
+            paid: subOrders.orderPaymentStatus,
+            netCents: subOrders.netCents,
+            vatCents: subOrders.vatCents,
+            grossCents: subOrders.grossCents,
+            createdAt: subOrders.createdAt,
+            buyerSnapshot: subOrders.buyerSnapshot,
+            deliverySnapshot: subOrders.deliverySnapshot,
+            supplierEmail: orgProfiles.contactEmail,
+          })
+          .from(subOrders)
+          .innerJoin(
+            orgProfiles,
+            eq(orgProfiles.organizationId, subOrders.supplierOrgId),
+          )
+          .where(eq(subOrders.id, subOrderId));
+        if (!sub) return null;
+        const lines: OrderEmailLine[] = await tx
+          .select(lineColumns)
+          .from(orderLines)
+          .where(eq(orderLines.subOrderId, subOrderId))
+          .orderBy(asc(orderLines.position));
+        return { sub, lines };
+      });
+  if (!found) {
+    log.info({ subOrderId }, "no such sub-order; nothing sent");
+    return;
+  }
+  const { sub, lines } = found;
+  // The supplier hears of a sub-order only once it may act on it — the same rule as `supplier.submit`.
+  if (
+    sub.status === "cancelled" ||
+    (sub.mode === "platform" && sub.paid !== "paid")
+  ) {
+    log.info(
+      { subOrderId, status: sub.status, mode: sub.mode, paid: sub.paid },
+      "sub-order cancelled or its card payment not confirmed; nothing sent",
+    );
+    return;
+  }
+
+  const { subject, html, text } = await renderSupplierNewSubOrder({
+    subOrder: sub,
+    buyer: sub.buyerSnapshot as BuyerSnapshot,
+    delivery: sub.deliverySnapshot as DeliverySnapshot,
+    lines,
+    url: new URL(ORDER_PATHS.supplierSubOrders, env.APP_URL).toString(),
+  });
+  await sendEmail({ to: sub.supplierEmail, subject, text, html });
+  log.info({ subOrderId }, "new sub-order e-mail sent");
 }

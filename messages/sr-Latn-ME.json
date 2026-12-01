@@ -1143,7 +1143,7 @@
         "taxId": "PIB: {taxId}",
         "vatNumber": "PDV broj: {vatNumber}",
         "direct": "Kupac kupuje po ugovoru sa Vama: Vi mu fakturišete direktno, a on Vam plaća po uslovima ugovora.",
-        "platform": "Kupac plaća karticom preko platforme, a platforma Vam isplaćuje iznos umanjen za proviziju. Porudžbinu pripremite kad plaćanje bude potvrđeno.",
+        "platform": "Kupac je platio karticom preko platforme, a platforma Vam isplaćuje iznos umanjen za proviziju. Porudžbinu možete pripremiti.",
         "total": "Ukupno za ovu porudžbinu"
       }
     }

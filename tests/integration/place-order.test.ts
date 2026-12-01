@@ -1,6 +1,7 @@
 /**
  * placeOrder / createOrder (D9-B1c) and the checkout tests of D9-B2, against a real Postgres (RLS on), the REAL mock
- * supplier API and the cart services — as the buyer, the way the Server Action calls them.
+ * supplier API and the cart services — as the buyer, the way the Server Action calls them. The order e-mails run the
+ * real `email.send` processor and read Mailpit (docker compose: API on 8025).
  *
  *   Alfa  (API up, default commission 800 bps):  AL-1 10.00 € 21 % · AL-2 3.33 € 7 %
  *   Beta  (API up, override 650 bps):            BE-1 25.00 € 21 % — buyer A has an ACTIVE contract with Beta
@@ -44,7 +45,9 @@ import { createOrder } from "@/server/domain/create-order";
 import { Conflict, Validation } from "@/server/domain/errors";
 import { commissionCents, payableCents } from "@/server/domain/money";
 import { outcomeOf } from "@/server/domain/testing/authz-harness";
+import { closeEmail } from "@/server/email/send";
 import { stopWebBoss } from "@/server/jobs/boss";
+import { processEmailSend } from "@/server/jobs/email-send";
 import { createLogger } from "@/server/logger";
 
 const ownerPool = new Pool({ connectionString: env.DATABASE_MIGRATE_URL });
@@ -563,15 +566,10 @@ describe("placeOrder: one order, one sub-order per supplier, each in its mode", 
     expect(cartAfter).toEqual(["DE-1×1"]);
   });
 
-  it("jobs in the same transaction: the buyer's confirmation, one e-mail per sub-order, the pro-forma PDF, the direct sub-order's submission", async () => {
+  it("jobs in the same transaction: the buyer's confirmation, the pro-forma PDF, the direct sub-order's e-mail and submission", async () => {
     expect(await jobs("email.send", "id", order.id)).toEqual([
       { template: "order-confirmation", id: order.id },
     ]);
-    for (const sub of order.subOrders) {
-      expect(await jobs("email.send", "id", sub.id)).toEqual([
-        { template: "supplier-new-sub-order", id: sub.id },
-      ]);
-    }
     const [invoice] = await owner
       .select({ id: proformaInvoices.id })
       .from(proformaInvoices)
@@ -579,11 +577,16 @@ describe("placeOrder: one order, one sub-order per supplier, each in its mode", 
     expect(await jobs("invoice.render", "invoiceId", invoice!.id)).toHaveLength(
       1,
     );
-    // Only the DIRECT sub-order goes to its supplier now; the platform one waits for the payment (D11-B2).
+    // Only the DIRECT sub-order goes to its supplier now (e-mail + API); the platform one waits for the payment
+    // (D11-B2 enqueues both — an unpaid card part may still expire).
     const [platformSub, directSub] = order.subOrders;
+    expect(await jobs("email.send", "id", directSub!.id)).toEqual([
+      { template: "supplier-new-sub-order", id: directSub!.id },
+    ]);
     expect(await jobs("supplier.submit", "subOrderId", directSub!.id)).toEqual([
       { subOrderId: directSub!.id },
     ]);
+    expect(await jobs("email.send", "id", platformSub!.id)).toEqual([]);
     expect(
       await jobs("supplier.submit", "subOrderId", platformSub!.id),
     ).toEqual([]);
@@ -616,6 +619,165 @@ describe("placeOrder: a direct-only order", () => {
       .from(subOrders)
       .where(eq(subOrders.orderId, order.id));
     expect(sub!.orderPaymentStatus).toBe("not_applicable");
+  });
+});
+
+// ───────────────────────── the order e-mails (email.send processor) ─────────────────────────
+
+describe("order e-mails: what the email.send processor sends", () => {
+  const mailpitApi = `http://${new URL(env.SMTP_URL).hostname}:8025/api/v1`;
+  const mailIds: string[] = [];
+  type Mail = { subject: string; text: string };
+  const mailsTo = async (orgId: string): Promise<Mail[]> => {
+    const query = encodeURIComponent(`to:"${orgId}@example.test"`);
+    const found = (await (
+      await fetch(`${mailpitApi}/search?query=${query}`)
+    ).json()) as { messages: { ID: string }[] };
+    const mails: Mail[] = [];
+    for (const { ID } of found.messages) {
+      mailIds.push(ID);
+      const full = (await (
+        await fetch(`${mailpitApi}/message/${ID}`)
+      ).json()) as { Subject: string; Text: string };
+      mails.push({ subject: full.Subject, text: full.Text });
+    }
+    return mails;
+  };
+  const buyerName = `Kupac ${buyerA}`;
+  let order: PlacedOrder;
+  let platformSub: PlacedOrder["subOrders"][number];
+  let directSub: PlacedOrder["subOrders"][number];
+
+  beforeAll(async () => {
+    await fill(aOwner, [
+      ["AL-1", 3],
+      ["BE-1", 2],
+    ]);
+    order = placed(
+      await placeOrder(
+        aOwner,
+        confirm(await getCheckout(aOwner), {
+          [alfa]: "platform",
+          [beta]: "direct",
+        }),
+      ),
+    );
+    [platformSub, directSub] = order.subOrders;
+  });
+
+  afterAll(async () => {
+    if (mailIds.length > 0) {
+      await fetch(`${mailpitApi}/messages`, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ IDs: [...new Set(mailIds)] }),
+      });
+    }
+    closeEmail();
+  });
+
+  it("the buyer's confirmation: to the buyer's contact e-mail, every sub-order with its supplier and lines, the order page", async () => {
+    await processEmailSend({ template: "order-confirmation", id: order.id });
+    const mails = (await mailsTo(buyerA)).filter((m) =>
+      m.subject.includes(order.number),
+    );
+    expect(mails).toHaveLength(1);
+    const [mail] = mails;
+    expect(mail!.subject).toBe(`Primili smo Vašu porudžbinu ${order.number}`);
+    for (const piece of [
+      platformSub.number,
+      directSub.number,
+      "Alfa d.o.o.",
+      "Beta d.o.o.",
+      sku("AL-1"),
+      sku("BE-1"),
+      new URL(`/buyer/orders/${order.id}`, env.APP_URL).toString(),
+    ]) {
+      expect(mail!.text).toContain(piece);
+    }
+    // Each line once, under its own sub-order; sub-orders in number order: -1 (Alfa) before -2 (Beta).
+    expect(mail!.text.split(sku("AL-1")).length - 1).toBe(1);
+    expect(mail!.text.split(sku("BE-1")).length - 1).toBe(1);
+    expect(mail!.text.indexOf(sku("AL-1"))).toBeLessThan(
+      mail!.text.indexOf("Beta d.o.o."),
+    );
+    expect(mail!.text.indexOf("Beta d.o.o.")).toBeLessThan(
+      mail!.text.indexOf(sku("BE-1")),
+    );
+  });
+
+  it("a direct sub-order: to its supplier only, with its own lines only — nothing of the other supplier or the order", async () => {
+    await processEmailSend({
+      template: "supplier-new-sub-order",
+      id: directSub.id,
+    });
+    const [mail, ...more] = await mailsTo(beta);
+    expect(more).toHaveLength(0);
+    expect(mail!.subject).toBe(
+      `Nova porudžbina ${directSub.number}: ${buyerName}`,
+    );
+    expect(mail!.text).toContain(sku("BE-1"));
+    expect(mail!.text).toContain("Kupac kupuje po ugovoru sa Vama");
+    expect(mail!.text).toContain(
+      new URL("/supplier/orders", env.APP_URL).toString(),
+    );
+    expect(mail!.text).not.toContain(sku("AL-1"));
+    expect(mail!.text).not.toContain("Alfa d.o.o.");
+    expect(mail!.text).not.toContain(platformSub.number);
+    expect(await mailsTo(alfa)).toHaveLength(0);
+  });
+
+  it("a platform sub-order: nothing while unpaid; sent once the order is paid (what D11-B2 enqueues)", async () => {
+    await processEmailSend({
+      template: "supplier-new-sub-order",
+      id: platformSub.id,
+    });
+    expect(await mailsTo(alfa)).toHaveLength(0);
+
+    // What recompute_order writes after a receipt (D11-B2); the owner stands in for the worker here.
+    await owner
+      .update(subOrders)
+      .set({ orderPaymentStatus: "paid" })
+      .where(eq(subOrders.id, platformSub.id));
+    await processEmailSend({
+      template: "supplier-new-sub-order",
+      id: platformSub.id,
+    });
+    const [mail, ...more] = await mailsTo(alfa);
+    expect(more).toHaveLength(0);
+    expect(mail!.subject).toBe(
+      `Nova porudžbina ${platformSub.number}: ${buyerName}`,
+    );
+    expect(mail!.text).toContain("Kupac je platio karticom");
+    expect(mail!.text).toContain(sku("AL-1"));
+    expect(mail!.text).not.toContain(sku("BE-1"));
+  });
+
+  it("a cancelled sub-order (even a paid one), an unknown id or a non-UUID id: nothing sent, no error", async () => {
+    await owner
+      .update(subOrders)
+      .set({ status: "cancelled", cancelReason: "test" })
+      .where(inArray(subOrders.id, [directSub.id, platformSub.id]));
+    const before = {
+      alfa: (await mailsTo(alfa)).length,
+      beta: (await mailsTo(beta)).length,
+    };
+    for (const id of [directSub.id, platformSub.id]) {
+      await processEmailSend({ template: "supplier-new-sub-order", id });
+    }
+    expect((await mailsTo(alfa)).length).toBe(before.alfa);
+    expect((await mailsTo(beta)).length).toBe(before.beta);
+
+    for (const template of [
+      "order-confirmation",
+      "supplier-new-sub-order",
+    ] as const) {
+      for (const id of ["00000000-0000-4000-8000-000000000000", "not-a-uuid"]) {
+        await expect(
+          processEmailSend({ template, id }),
+        ).resolves.toBeUndefined();
+      }
+    }
   });
 });
 

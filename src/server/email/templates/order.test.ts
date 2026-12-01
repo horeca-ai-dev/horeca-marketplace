@@ -262,14 +262,15 @@ describe("renderSupplierNewSubOrder", () => {
     }
   });
 
-  it("platform: the badge's mode name and what it means for the supplier", async () => {
+  it("platform: the badge's mode name and what it means for the supplier (sent only once paid)", async () => {
     const mail = await renderSupplierNewSubOrder(newSubOrder());
     for (const text of [mail.html, mail.text]) {
       expect(text).toContain("Način kupovine: Kartica");
+      expect(text).toContain("Kupac je platio karticom");
       expect(text).toContain(
         "platforma Vam isplaćuje iznos umanjen za proviziju",
       );
-      expect(text).toContain("kad plaćanje bude potvrđeno");
+      expect(text).toContain("Porudžbinu možete pripremiti.");
       expect(text).not.toContain("fakturišete direktno");
     }
   });
