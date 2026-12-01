@@ -841,4 +841,38 @@ BEGIN; SET LOCAL ROLE horeca_app;
 SELECT expect_eq('no actor: still nothing with the contract policy', (SELECT count(*) FROM org_profiles), 0::bigint);
 ROLLBACK;
 
+-- ═════════════ 12. D10-B1b: a buyer reads the suppliers of its own sub-orders (migration 0010) ═════════════
+-- Supplier P is pending (not approved) and has no contract with anyone: only a sub-order can open its profile.
+BEGIN;
+INSERT INTO orders (id, number, buyer_org_id, placed_by_user_id, idempotency_key, request_hash,
+                    buyer_snapshot, delivery_snapshot, net_cents, vat_cents, gross_cents)
+VALUES ('55555555-0000-0000-0000-0000000000f1', 'ORD-2026-RLS012', 'o-hotel', 'u-hotel', 'idem-12', 'h12', '{}', '{}', 1000, 210, 1210);
+SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'member');
+SELECT expect_eq('an order without a sub-order of P: the buyer does not see P',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-sup-p'), 0::bigint);
+RESET ROLE;
+INSERT INTO sub_orders (id, order_id, number, buyer_org_id, supplier_org_id, mode, buyer_snapshot, delivery_snapshot,
+                        net_cents, vat_cents, gross_cents, commission_bps, commission_cents)
+VALUES ('66666666-0000-0000-0000-0000000000f1', '55555555-0000-0000-0000-0000000000f1', 'ORD-2026-RLS012-1', 'o-hotel', 'o-sup-p',
+        'platform', '{}', '{}', 1000, 210, 1210, 800, 80);
+SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'member');
+SELECT expect_eq('with a sub-order of P the buyer (any member) reads P''s profile, though P is not approved',
+  (SELECT legal_name FROM org_profiles WHERE organization_id = 'o-sup-p'), 'Supplier P d.o.o.');
+SELECT expect_eq('… reading is all it gets: P''s profile cannot be changed (0 rows)',
+  rows_affected($q$UPDATE org_profiles SET legal_name = 'hacked' WHERE organization_id = 'o-sup-p'$q$), 0::bigint);
+SELECT expect_eq('… and the policy opens org_profiles ONLY: P''s bank details stay closed',
+  (SELECT count(*) FROM supplier_profiles WHERE organization_id = 'o-sup-p'), 0::bigint);
+SELECT expect_eq('… nor does it show another buyer',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-cafe'), 0::bigint);
+SELECT actor('u-cafe', 'o-cafe', 'buyer', 'owner');
+SELECT expect_eq('another buyer, without a sub-order of P, does not see P',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-sup-p'), 0::bigint);
+SELECT actor('u-hotel', 'o-hotel', 'supplier', 'owner');
+SELECT expect_eq('a forged org type (hotel as a "supplier") opens nothing through the sub-order',
+  (SELECT count(*) FROM org_profiles WHERE organization_id IN ('o-sup-p', 'o-cafe')), 0::bigint);
+SELECT actor('u-p-owner', 'o-sup-p', 'supplier', 'owner');
+SELECT expect_eq('the supplier side gains nothing: P does not read the hotel''s profile through the sub-order',
+  (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-hotel'), 0::bigint);
+ROLLBACK;
+
 SELECT 'ALL RLS TESTS PASSED' AS result;

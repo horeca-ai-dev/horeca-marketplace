@@ -13,7 +13,7 @@
  * Otherwise `createOrder` writes the order and the ordered lines leave the cart.
  */
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   placeOrderSchema,
   type CheckoutGroup,
@@ -27,6 +27,7 @@ import {
   type PurchaseMode,
 } from "@/lib/schemas/checkout";
 import type { CartView } from "@/lib/schemas/cart";
+import { compareSubOrderNumbers } from "@/lib/orders/sub-order-number";
 import {
   cartItems,
   carts,
@@ -313,8 +314,9 @@ async function loadPlacedOrder(tx: Tx, orderId: string): Promise<PlacedOrder> {
       orgProfiles,
       eq(orgProfiles.organizationId, subOrders.supplierOrgId),
     )
-    .where(eq(subOrders.orderId, orderId))
-    .orderBy(asc(subOrders.number));
+    .where(eq(subOrders.orderId, orderId));
+  // By the numeric suffix: as plain text `-10` would come before `-2`.
+  subs.sort((a, b) => compareSubOrderNumbers(a.number, b.number));
   const sumOf = (mode: PurchaseMode) =>
     subs
       .filter((s) => s.mode === mode)

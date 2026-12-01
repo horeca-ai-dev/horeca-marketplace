@@ -71,6 +71,13 @@
       "when": 1796037083597,
       "tag": "0009_agreement_parties_read_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796141038956,
+      "tag": "0010_buyer_reads_order_suppliers",
+      "breakpoints": true
     }
   ]
 }
