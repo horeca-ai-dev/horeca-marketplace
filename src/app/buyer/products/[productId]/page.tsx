@@ -6,8 +6,9 @@
  * the `ProductDetail` it returns. A product the buyer may not see, an unknown id and a malformed id are all
  * the same 404 (rule 6): `loadPage` turns the domain's NotFound into the buyer area's not-found page.
  *
- * Until D7-B2b `getProductDetail` is a stub that always answers NotFound, so this page is a 404 for every id;
- * the layout can be seen on /dev/style → "Product page".
+ * For a BUYER the same transaction also reads the contract state with the product's supplier
+ * (`getAgreementWith`; matrix: agreement.view) — the buy block then offers "Zatražite ugovor" or shows the
+ * state (D9-A3). A supplier or the platform admin who opens the page gets no such read and no such block.
  */
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { ProductDetailView } from "@/components/domain/product/product-detail-view";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
+import { getAgreementWith } from "@/server/domain/agreements";
 import { getProductDetail } from "@/server/domain/product-detail";
 import { loadPage } from "@/server/http/load-page";
 
@@ -27,9 +29,22 @@ export default async function ProductPage({
   if (!z.uuid().safeParse(productId).success) notFound();
 
   const result = await loadPage(() =>
-    withTx(actor, (tx) => getProductDetail(tx, actor, productId)),
+    withTx(actor, async (tx) => {
+      const product = await getProductDetail(tx, actor, productId);
+      // Only a buyer has contracts to ask for: for anyone else nothing is read and the page is as before.
+      const agreement =
+        actor.orgType === "buyer"
+          ? await getAgreementWith(tx, actor, product.supplierOrgId)
+          : undefined;
+      return { product, agreement };
+    }),
   );
   if (!result.ok) return <ForbiddenPage area="buyer" />;
 
-  return <ProductDetailView product={result.data} />;
+  return (
+    <ProductDetailView
+      product={result.data.product}
+      agreement={result.data.agreement}
+    />
+  );
 }
