@@ -4,6 +4,7 @@
  *
  *   nextStepOf        the one sentence under a sub-order: what happens now, per mode — or why it was cancelled
  *   paymentBadgeOf    the payment status shown on a sub-order, if any (also the supplier's list and panel, D10-A1)
+ *   orderPaymentBadgeOf  the same for a whole order (the buyer's order list and panel, D10-A1)
  *   summaryRowsOf     the rows of the summary, in order
  *
  * Decisions (D9-A2):
@@ -40,6 +41,20 @@ export function paymentBadgeOf(
   if (subOrder.mode !== "platform" || status === null) return null;
   if (status === "not_applicable") return null;
   if (subOrder.status === "cancelled" && status !== "refund_due") return null;
+  return status;
+}
+
+/**
+ * The payment status shown on a whole order (the buyer's order list and panel, D10-A1) — the order-level twin of
+ * `paymentBadgeOf`. `orders.payment_status` covers the platform part only, so `not_applicable` (direct-only, or
+ * every platform part cancelled) is hidden; on a cancelled order only "refund in progress" is worth saying.
+ */
+export function orderPaymentBadgeOf(
+  order: Pick<OrderDetail, "status" | "paymentStatus">,
+): OrderPaymentStatus | null {
+  const status = order.paymentStatus;
+  if (status === "not_applicable") return null;
+  if (order.status === "cancelled" && status !== "refund_due") return null;
   return status;
 }
 

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { OrderSubOrder, SubOrderListItem } from "@/lib/schemas/order";
 import { sumAmounts } from "@/server/domain/money";
-import { nextStepOf, paymentBadgeOf, summaryRowsOf } from "./confirmation";
+import {
+  nextStepOf,
+  orderPaymentBadgeOf,
+  paymentBadgeOf,
+  summaryRowsOf,
+} from "./confirmation";
 import {
   SAMPLE_ORDER,
   SAMPLE_SUB_ORDERS,
@@ -127,5 +132,43 @@ describe("paymentBadgeOf on a supplier's sub-order row", () => {
       paymentBadgeOf({ ...row, mode: "direct", paymentStatus: null }),
     ).toBeNull();
     expect(paymentBadgeOf({ ...row, status: "cancelled" })).toBeNull();
+  });
+});
+
+describe("orderPaymentBadgeOf", () => {
+  it("hides the status when nothing is due to the platform", () => {
+    expect(
+      orderPaymentBadgeOf({
+        status: "in_progress",
+        paymentStatus: "not_applicable",
+      }),
+    ).toBeNull();
+  });
+
+  it("shows the platform part's payment status on an open or completed order", () => {
+    expect(
+      orderPaymentBadgeOf({ status: "in_progress", paymentStatus: "unpaid" }),
+    ).toBe("unpaid");
+    expect(
+      orderPaymentBadgeOf({ status: "completed", paymentStatus: "paid" }),
+    ).toBe("paid");
+    expect(
+      orderPaymentBadgeOf({
+        status: "in_progress",
+        paymentStatus: "refund_due",
+      }),
+    ).toBe("refund_due");
+  });
+
+  it("on a cancelled order shows only a refund in progress", () => {
+    expect(
+      orderPaymentBadgeOf({ status: "cancelled", paymentStatus: "unpaid" }),
+    ).toBeNull();
+    expect(
+      orderPaymentBadgeOf({ status: "cancelled", paymentStatus: "paid" }),
+    ).toBeNull();
+    expect(
+      orderPaymentBadgeOf({ status: "cancelled", paymentStatus: "refund_due" }),
+    ).toBe("refund_due");
   });
 });
