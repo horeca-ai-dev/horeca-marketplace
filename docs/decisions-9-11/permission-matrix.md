@@ -62,7 +62,7 @@ Legend: ✅ allowed · `own` = own organization's data only · — denied (404, 
 | ✏️ End a contract | own | — | own | — | — |
 | ✏️ Pay by card (platform part) | own | own | — | — | read |
 | Ledger (view) | — | — | own | — | ✅ |
-| ✏️ Record payout / adjustment | — | — | — | — | ✅ (audited) |
+| ✏️ Record payout / adjustment / commission payment | — | — | — | — | ✅ (audited) |
 | Commission settings & per-supplier report | — | — | — | — | ✅ (audited) |
 | Audit log, jobs page | — | — | — | — | ✅ |
 
@@ -143,7 +143,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `payment.payByCard` | B\* | own order | order has a non-cancelled `platform` sub-order; no payment `pending` | — |
 | `payment.view` | B\*, P | `buyer_org_id`; P all | — | — |
 | `ledger.view` | So, P | supplier_org_id | — | — |
-| `ledger.recordPayout` / `.recordAdjustment` | P | — | — | ✓ |
+| `ledger.recordPayout` / `.recordAdjustment` / `.recordCommissionPayment` | P | — | supplier exists (404); payout ≤ the supplier's balance, else 409 `PAYOUT_EXCEEDS_BALANCE` (D11-B1, decided 02.12.2026); adjustment: reason required, never 0 | ✓ |
 | `commission.report` | P | — | — | — |
 | `settings.update` | P | — | — | ✓ |
 | `auditLog.view`, `jobs.view`, `jobs.retry` | P | — | — | — |
