@@ -855,6 +855,39 @@
       "contact": "Kontakt: {contact}"
     }
   },
+  "buyerOrders": {
+    "description": "Vaše porudžbine, najnovije prve. Svaka je podijeljena po dobavljačima: svaki dio ima svoj način kupovine i status.",
+    "caption": "Moje porudžbine",
+    "columns": {
+      "number": "Broj",
+      "suppliers": "Dobavljači",
+      "status": "Status",
+      "payment": "Plaćanje",
+      "gross": "Iznos sa PDV-om",
+      "placed": "Naručeno"
+    },
+    "noPayment": "Ništa se ne plaća karticom preko platforme",
+    "open": "Detalji",
+    "filters": {
+      "status": "Status",
+      "allStatuses": "Svi statusi",
+      "reset": "Poništite filter"
+    },
+    "empty": {
+      "none": "Još nemate porudžbina. Ovdje će se pojaviti kada naručite iz kataloga.",
+      "noneAction": "Otvorite katalog",
+      "noResults": "Nijedna porudžbina nema izabrani status."
+    },
+    "panel": {
+      "placed": "Naručeno",
+      "placedAt": "{date} u {time}",
+      "status": "Status",
+      "payment": "Plaćanje",
+      "subOrders": "Po dobavljačima",
+      "delivery": "Isporuka",
+      "amounts": "Iznosi"
+    }
+  },
   "catalogue": {
     "units": {
       "piece": "kom",
