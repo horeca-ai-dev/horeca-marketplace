@@ -157,17 +157,51 @@ describe("mock-services role (D6-A3)", () => {
       "MOCK_SERVICES_HOST",
       "MOCK_SUPPLIER_BEHAVIOUR",
       "MOCK_DEFAULT_STOCK",
+      "MOCK_GATEWAY_PUBLIC_URL",
+      "MOCK_GATEWAY_ADMIN_USER",
+      "MOCK_GATEWAY_ADMIN_PASSWORD",
     ])
       vi.stubEnv(key, "");
   };
-
-  it("needs only the API key — no database or storage variables", () => {
-    clean();
-    vi.stubEnv("SUPPLIER_API_KEY", "");
-    expect(() => assertEnv("mock-services")).toThrow(
-      /SUPPLIER_API_KEY is not set/,
-    );
+  /** The keys mock-services needs: the supplier API's and the gateway's (the same values web uses). */
+  const keys = () => {
     vi.stubEnv("SUPPLIER_API_KEY", "some-key");
+    vi.stubEnv("PAYMENT_GATEWAY_API_KEY", "gateway-key");
+    vi.stubEnv("PAYMENT_WEBHOOK_SECRET", "w".repeat(32));
+  };
+
+  it("needs only its keys (supplier API, gateway key, webhook secret) — no database or storage variables", () => {
+    clean();
+    keys();
+    expect(() => assertEnv("mock-services")).not.toThrow();
+    for (const key of [
+      "SUPPLIER_API_KEY",
+      "PAYMENT_GATEWAY_API_KEY",
+      "PAYMENT_WEBHOOK_SECRET",
+    ]) {
+      keys();
+      vi.stubEnv(key, "");
+      expect(() => assertEnv("mock-services")).toThrow(
+        new RegExp(`${key} is not set`),
+      );
+    }
+  });
+
+  it("the gateway: public URL defaults to 127.0.0.1:4010 and must be http(s); the admin is optional, its password 12+", () => {
+    clean();
+    keys();
+    expect(env.MOCK_GATEWAY_PUBLIC_URL).toBe("http://127.0.0.1:4010");
+    expect(env.MOCK_GATEWAY_ADMIN_USER).toBeUndefined();
+    expect(env.MOCK_GATEWAY_ADMIN_PASSWORD).toBeUndefined();
+    vi.stubEnv("MOCK_GATEWAY_PUBLIC_URL", "ftp://example.test");
+    expect(() => assertEnv("mock-services")).toThrow(/MOCK_GATEWAY_PUBLIC_URL/);
+    vi.stubEnv("MOCK_GATEWAY_PUBLIC_URL", "https://staging.example");
+    vi.stubEnv("MOCK_GATEWAY_ADMIN_USER", "admin");
+    vi.stubEnv("MOCK_GATEWAY_ADMIN_PASSWORD", "short");
+    expect(() => assertEnv("mock-services")).toThrow(
+      /MOCK_GATEWAY_ADMIN_PASSWORD must be at least 12 characters/,
+    );
+    vi.stubEnv("MOCK_GATEWAY_ADMIN_PASSWORD", "long-enough-pass");
     expect(() => assertEnv("mock-services")).not.toThrow();
   });
 
@@ -181,7 +215,7 @@ describe("mock-services role (D6-A3)", () => {
 
   it("rejects a port or default stock that is not a whole number in range", () => {
     clean();
-    vi.stubEnv("SUPPLIER_API_KEY", "some-key");
+    keys();
     vi.stubEnv("MOCK_SERVICES_PORT", "http");
     expect(() => assertEnv("mock-services")).toThrow(/MOCK_SERVICES_PORT/);
     vi.stubEnv("MOCK_SERVICES_PORT", "4010");

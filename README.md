@@ -183,6 +183,8 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | `PAYMENT_WEBHOOK_SECRET` | HMAC-SHA256 secret for verifying payment callbacks (shared with `mock-services`; different per environment) |
 | `SUPPLIER_API_URL` | Base URL of the supplier stock API (`mock-services`) as seen from web and worker: `http://127.0.0.1:4010` locally, `http://mock-services:4010` on the server. The supplier's **external code** (= its organization slug, e.g. `demo-supplier-a`) is in the path |
 | `SUPPLIER_API_KEY` | API key our app sends to the supplier stock API (`Authorization: Bearer …`); `mock-services` checks the same value. Different per environment |
+| `MOCK_GATEWAY_PUBLIC_URL` | **`mock-services` only.** Where the buyer's browser reaches the gateway (the hosted card page links); default `http://127.0.0.1:4010`, on the server `APP_URL` (compose.yml), because Nginx serves `/gateway/` on our own domain |
+| `MOCK_GATEWAY_ADMIN_USER`, `MOCK_GATEWAY_ADMIN_PASSWORD` | **`mock-services` only**, optional. Basic auth of `/gateway/admin` ("replay last callback"). Both unset = the admin is closed (404); only one set = mock-services refuses to start; password 12+ characters |
 | `MOCK_SUPPLIER_BEHAVIOUR`, `MOCK_DEFAULT_STOCK` | **`mock-services` only**, optional. Behaviour per supplier as JSON (`normal` · `down` · `out_of_stock`) and the quantity of a SKU outside the seed data (default 100) — see "Local mock-services" |
 | `MOCK_SERVICES_HOST`, `MOCK_SERVICES_PORT` | **`mock-services` only.** Defaults `127.0.0.1` / `4010`; the containers set `0.0.0.0` (never set them in `.env`) |
 | `AI_ENABLED` | `false` by default; `true` only for testing and the demo (stretch S3/S4) |
@@ -286,7 +288,7 @@ flowchart LR
   | web | `node web/server.js` (default) | listens on `:3000`; needs the web variables (`assertEnv("web")`) |
   | worker | `node dist/worker.mjs` | needs `DATABASE_WORKER_URL`, `SMTP_URL`, …; Chromium headless shell for PDFs |
   | migrate | `node dist/migrate.mjs` | one-shot, `DATABASE_MIGRATE_URL` only; exits non-zero on failure |
-  | mock-services | `node dist/mock-services.mjs` | listens on `:4010`; supplier stock API (the card gateway under `/gateway/` arrives with D10-B3); needs only `SUPPLIER_API_KEY` — **no database**, state in memory |
+  | mock-services | `node dist/mock-services.mjs` | listens on `:4010`; supplier stock API and the card gateway under `/gateway/` (API + admin; hosted page D10-A3); needs `SUPPLIER_API_KEY`, `PAYMENT_GATEWAY_API_KEY`, `PAYMENT_WEBHOOK_SECRET` — **no database**, state in memory |
 
   (`node dist/seed.mjs`, `node dist/search-reindex.mjs` and `node dist/pdf-probe.mjs` are one-shot tools in the same image, not services. The reindex rebuilds the Meilisearch product index from Postgres — after a fresh environment, a restored dump or a lost Meilisearch volume; run it in the worker container, which has the variables it needs: `docker compose -p horeca-staging exec -T worker node dist/search-reindex.mjs`. The PDF probe is the Chromium check below, "PDF probe".)
 

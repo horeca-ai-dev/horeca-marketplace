@@ -4,17 +4,20 @@
  *
  * It plays the systems OUTSIDE our platform (decision 012 §6–§8):
  *   - the suppliers' stock systems  → /suppliers/{code}/stock, /suppliers/{code}/orders   (built)
- *   - the card gateway              → /gateway/…                                          (D10-B3)
+ *   - the card gateway              → /gateway/…  (API + admin built; hosted page D10-A3)
  *
  * No database: state is in memory, seeded on start from src/server/db/seed/stock-data.ts and reset by
  * a restart. Configuration: SUPPLIER_API_KEY, MOCK_SERVICES_PORT / _HOST, MOCK_SUPPLIER_BEHAVIOUR,
- * MOCK_DEFAULT_STOCK (README → Environment variables).
+ * MOCK_DEFAULT_STOCK, PAYMENT_GATEWAY_API_KEY, PAYMENT_WEBHOOK_SECRET, MOCK_GATEWAY_PUBLIC_URL,
+ * MOCK_GATEWAY_ADMIN_USER / _PASSWORD (README → Environment variables).
  */
 import { assertEnv, env } from "@/env.core";
 import {
   parseBehaviourConfig,
   type BehaviourConfig,
 } from "@/mock-services/config";
+import { adminCredentials } from "@/mock-services/gateway-api";
+import { createGateway } from "@/mock-services/gateway-service";
 import { createMockServer } from "@/mock-services/http";
 import { createStockStore } from "@/mock-services/stock-store";
 import { demoStockByExternalCode } from "@/server/db/seed/stock-data";
@@ -24,9 +27,14 @@ const log = getLogger("mock-services");
 
 // Refuse to start with a missing or malformed variable (like the worker).
 let behaviour: BehaviourConfig;
+let admin: ReturnType<typeof adminCredentials>;
 try {
   assertEnv("mock-services");
   behaviour = parseBehaviourConfig(env.MOCK_SUPPLIER_BEHAVIOUR);
+  admin = adminCredentials(
+    env.MOCK_GATEWAY_ADMIN_USER,
+    env.MOCK_GATEWAY_ADMIN_PASSWORD,
+  );
 } catch (err: unknown) {
   log.fatal({ err }, "invalid environment");
   process.exit(1);
@@ -42,6 +50,15 @@ const server = createMockServer({
     behaviour,
   }),
   log,
+  gateway: {
+    gateway: createGateway({
+      publicUrl: env.MOCK_GATEWAY_PUBLIC_URL,
+      webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+      log: getLogger("mock-gateway"),
+    }),
+    apiKey: env.PAYMENT_GATEWAY_API_KEY,
+    admin,
+  },
 });
 
 server.on("error", (err) => {
@@ -55,6 +72,9 @@ server.listen(env.MOCK_SERVICES_PORT, env.MOCK_SERVICES_HOST, () => {
       port: env.MOCK_SERVICES_PORT,
       suppliers: Object.keys(seed),
       behaviour,
+      gatewayPublicUrl: env.MOCK_GATEWAY_PUBLIC_URL,
+      // Whether the admin page exists — never the credentials.
+      gatewayAdmin: admin ? "open" : "closed",
     },
     "started",
   );

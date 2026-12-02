@@ -237,6 +237,13 @@ services:
       # JSON, optional: {"demo-supplier-b":{"mode":"down"}} — see src/mock-services/config.ts.
       MOCK_SUPPLIER_BEHAVIOUR: ${MOCK_SUPPLIER_BEHAVIOUR:-}
       MOCK_DEFAULT_STOCK: ${MOCK_DEFAULT_STOCK:-}
+      # The card gateway (D10-B3): the same key and webhook secret as web; the hosted page is on our domain.
+      PAYMENT_GATEWAY_API_KEY: ${PAYMENT_GATEWAY_API_KEY:?set PAYMENT_GATEWAY_API_KEY}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}
+      MOCK_GATEWAY_PUBLIC_URL: ${MOCK_GATEWAY_PUBLIC_URL:-${APP_URL:?set APP_URL}}
+      # Optional: both unset = the gateway admin page is closed (404).
+      MOCK_GATEWAY_ADMIN_USER: ${MOCK_GATEWAY_ADMIN_USER:-}
+      MOCK_GATEWAY_ADMIN_PASSWORD: ${MOCK_GATEWAY_ADMIN_PASSWORD:-}
     mem_limit: ${MOCK_SERVICES_MEM_LIMIT:-96m}
     healthcheck:
       test:

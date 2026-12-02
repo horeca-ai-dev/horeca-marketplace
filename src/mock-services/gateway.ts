@@ -1,18 +1,19 @@
 /**
  * The routes of the mock card gateway under `/gateway/` (decision 012 §6; the contract is `gateway-types.ts`).
  *
- *   POST /gateway/payments                     API key (D10-B3b)
- *   GET  /gateway/payments/{id}                API key (D10-B3b)
- *   GET  /gateway/pay/{id}                     hosted card page (D10-A3)
- *   POST /gateway/pay/{id}                     card form submit (D10-A3)
- *   GET  /gateway/admin                        basic auth (D10-B3b)
- *   POST /gateway/admin/replay-last-callback   basic auth (D10-B3b)
+ *   POST /gateway/payments                     API key        gateway-api.ts (D10-B3b)
+ *   GET  /gateway/payments/{id}                API key        gateway-api.ts (D10-B3b)
+ *   GET  /gateway/pay/{id}                     hosted page    gateway-page.ts (D10-A3)
+ *   POST /gateway/pay/{id}                     card form      gateway-page.ts (D10-A3)
+ *   GET  /gateway/admin                        basic auth     gateway-api.ts (D10-B3b)
+ *   POST /gateway/admin/replay-last-callback   basic auth     gateway-api.ts (D10-B3b)
  *
- * D10-B3a: the route table is final; every known route answers 501 until its task fills it in. The gateway has its
- * own key (PAYMENT_GATEWAY_API_KEY) — the supplier API key does not apply here. Without a gateway configured
- * (`deps` undefined: the stock-API tests) everything under `/gateway/` is 404, as before.
+ * A route without a `handle` answers 501 naming the task that fills it in. The gateway has its own key
+ * (PAYMENT_GATEWAY_API_KEY) — the supplier API key does not apply here. Without a gateway configured (`deps`
+ * undefined: the stock-API tests) everything under `/gateway/` is 404.
  */
 import type { IncomingHttpHeaders } from "node:http";
+import { adminRoute, createPaymentRoute, getPaymentRoute } from "./gateway-api";
 import type { Gateway } from "./gateway-types";
 import { problem, type ApiResponse } from "./response";
 
@@ -20,8 +21,8 @@ export type GatewayRouteDeps = {
   gateway: Gateway;
   /** PAYMENT_GATEWAY_API_KEY: `Authorization: Bearer <key>` on the API routes. */
   apiKey: string;
-  /** Basic auth of the admin page (every environment). */
-  admin: { user: string; password: string };
+  /** Basic auth of the admin page; `undefined` (not configured) closes the admin: 404. */
+  admin?: { user: string; password: string };
 };
 
 export type GatewayRequest = {
@@ -35,30 +36,48 @@ export type GatewayRequest = {
 type Route = {
   pattern: RegExp;
   methods: readonly string[];
-  /** Which task answers it (for the 501 until then). */
+  /** Which task answers it (the 501 says so while `handle` is missing). */
   task: "D10-B3b" | "D10-A3";
+  /** `id` = the route's `{id}`, when it has one. */
+  handle?: (
+    deps: GatewayRouteDeps,
+    request: GatewayRequest,
+    id: string,
+  ) => ApiResponse | Promise<ApiResponse>;
 };
 
 /** Ids are opaque tokens: letters, digits, `_` and `-` only. */
 const ID = "([A-Za-z0-9_-]{1,64})";
 
 export const GATEWAY_ROUTES: readonly Route[] = [
-  { pattern: /^\/gateway\/payments$/, methods: ["POST"], task: "D10-B3b" },
+  {
+    pattern: /^\/gateway\/payments$/,
+    methods: ["POST"],
+    task: "D10-B3b",
+    handle: createPaymentRoute,
+  },
   {
     pattern: new RegExp(`^/gateway/payments/${ID}$`),
     methods: ["GET"],
     task: "D10-B3b",
+    handle: getPaymentRoute,
   },
   {
     pattern: new RegExp(`^/gateway/pay/${ID}$`),
     methods: ["GET", "POST"],
     task: "D10-A3",
   },
-  { pattern: /^\/gateway\/admin$/, methods: ["GET"], task: "D10-B3b" },
+  {
+    pattern: /^\/gateway\/admin$/,
+    methods: ["GET"],
+    task: "D10-B3b",
+    handle: (deps, request) => adminRoute(deps, request, "page"),
+  },
   {
     pattern: /^\/gateway\/admin\/replay-last-callback$/,
     methods: ["POST"],
     task: "D10-B3b",
+    handle: (deps, request) => adminRoute(deps, request, "replay"),
   },
 ];
 
@@ -68,15 +87,22 @@ export async function handleGateway(
 ): Promise<ApiResponse> {
   if (!deps)
     return problem(404, "Not found", "The mock card gateway is not built yet.");
-  const route = GATEWAY_ROUTES.find((r) => r.pattern.test(request.pathname));
+  let id = "";
+  const route = GATEWAY_ROUTES.find((r) => {
+    const match = r.pattern.exec(request.pathname);
+    if (match) id = match[1] ?? "";
+    return match !== null;
+  });
   if (!route) return problem(404, "Not found");
   if (!route.methods.includes(request.method))
     return problem(405, "Method not allowed", undefined, {
       headers: { Allow: route.methods.join(", ") },
     });
-  return problem(
-    501,
-    "Not implemented",
-    `This gateway route comes with ${route.task}.`,
-  );
+  if (!route.handle)
+    return problem(
+      501,
+      "Not implemented",
+      `This gateway route comes with ${route.task}.`,
+    );
+  return route.handle(deps, request, id);
 }
