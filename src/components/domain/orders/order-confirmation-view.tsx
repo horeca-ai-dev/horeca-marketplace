@@ -24,15 +24,11 @@ import {
   CART_SUMMARY,
 } from "@/components/domain/cart/cart-page-view";
 import { MoneyText } from "@/components/domain/money-text";
+import { OrderLines } from "@/components/domain/orders/order-lines";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  formatDate,
-  formatMoney,
-  formatNumber,
-  formatTime,
-} from "@/lib/format";
+import { formatDate, formatTime } from "@/lib/format";
 import {
   nextStepOf,
   paymentBadgeOf,
@@ -40,11 +36,7 @@ import {
   type SummaryRowKey,
 } from "@/lib/orders/confirmation";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
-import type {
-  OrderDetail,
-  OrderLine,
-  OrderSubOrder,
-} from "@/lib/schemas/order";
+import type { OrderDetail, OrderSubOrder } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
 
 /** The summary's labels: the checkout's own wording (DESIGN.md → fixed wording, "Checkout split"). */
@@ -57,33 +49,6 @@ const SUMMARY_LABEL = {
 } as const satisfies Record<SummaryRowKey, string>;
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
-
-function Line({ line }: { line: OrderLine }) {
-  const t = useTranslations();
-  // `unit` is a plain string in the contract: a known unit has a short label, anything else is shown as stored.
-  const unitKey = `catalogue.units.${line.unit}` as Parameters<typeof t>[0];
-  return (
-    <li className="flex items-start justify-between gap-4 py-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        <p>{line.name}</p>
-        <p className="text-sm text-muted-foreground">
-          {line.sku} ·{" "}
-          {t("checkout.line.quantityPrice", {
-            qty: formatNumber(line.quantity),
-            unit: t.has(unitKey) ? t(unitKey) : line.unit,
-            price: formatMoney(BigInt(line.unitPriceCents)),
-          })}{" "}
-          · {t("catalogue.list.priceNote")}
-        </p>
-      </div>
-      <MoneyText
-        cents={BigInt(line.netCents)}
-        tabular
-        className="shrink-0 font-medium"
-      />
-    </li>
-  );
-}
 
 function NextStep({ subOrder }: { subOrder: OrderSubOrder }) {
   const t = useTranslations("checkout.confirmation.next");
@@ -155,15 +120,11 @@ function SubOrderCard({ subOrder }: { subOrder: OrderSubOrder }) {
           </div>
         ) : null}
       </dl>
-      <ul
-        aria-label={t("cart.lines", { name: subOrder.supplierName })}
-        className="mt-3 divide-y divide-border border-y border-border"
-      >
-        {subOrder.lines.map((line, index) => (
-          // Lines have no id in the contract; their position in the sub-order is stable.
-          <Line key={index} line={line} />
-        ))}
-      </ul>
+      <OrderLines
+        lines={subOrder.lines}
+        label={t("cart.lines", { name: subOrder.supplierName })}
+        className="mt-3"
+      />
       <AmountRows
         amounts={subOrder}
         labels={{
