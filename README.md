@@ -307,7 +307,7 @@ flowchart LR
   | web | `node web/server.js` (default) | listens on `:3000`; needs the web variables (`assertEnv("web")`) |
   | worker | `node dist/worker.mjs` | needs `DATABASE_WORKER_URL`, `SMTP_URL`, …; Chromium headless shell for PDFs |
   | migrate | `node dist/migrate.mjs` | one-shot, `DATABASE_MIGRATE_URL` only; exits non-zero on failure |
-  | mock-services | `node dist/mock-services.mjs` | listens on `:4010`; supplier stock API and the card gateway under `/gateway/` (API + admin; hosted page D10-A3); needs `SUPPLIER_API_KEY`, `PAYMENT_GATEWAY_API_KEY`, `PAYMENT_WEBHOOK_SECRET` — **no database**, state in memory |
+  | mock-services | `node dist/mock-services.mjs` | listens on `:4010`; supplier stock API and the card gateway under `/gateway/` (API, admin and the hosted card page `/gateway/pay/{id}`); needs `SUPPLIER_API_KEY`, `PAYMENT_GATEWAY_API_KEY`, `PAYMENT_WEBHOOK_SECRET` — **no database**, state in memory |
 
   (`node dist/seed.mjs`, `node dist/search-reindex.mjs` and `node dist/pdf-probe.mjs` are one-shot tools in the same image, not services. The reindex rebuilds the Meilisearch product index from Postgres — after a fresh environment, a restored dump or a lost Meilisearch volume; run it in the worker container, which has the variables it needs: `docker compose -p horeca-staging exec -T worker node dist/search-reindex.mjs`. The PDF probe is the Chromium check below, "PDF probe".)
 
