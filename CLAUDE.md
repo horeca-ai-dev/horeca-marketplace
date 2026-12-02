@@ -41,7 +41,7 @@ pnpm lint && pnpm typecheck && pnpm test     # before every push
 pnpm format              # Prettier (format:check in CI)
 pnpm test:integration    # Testcontainers: needs Docker running; starts its own Postgres (your dev database is not touched); Mailpit from Compose
 pnpm test:rls            # RLS policies: real migrations on a throwaway database + docs/decisions-9-11/tests/rls_tests.sql via psql (needs the Compose postgres and .env)
-pnpm test:e2e            # Playwright
+pnpm test:e2e            # Playwright, against an ALREADY RUNNING app (E2E_BASE_URL, default localhost:3000; places real orders) — README → Testing
 pnpm search:reindex      # rebuild Meilisearch from Postgres
 SMOKE_BASE_URL=… SMOKE_BASIC_AUTH_USER=… SMOKE_BASIC_AUTH_PASS=… scripts/smoke-g0.sh   # G0 smoke test (CI runs it after each staging deploy)
 SMOKE_BASE_URL=https://horeca.bogdandelic.online scripts/smoke-production.sh   # read-only production smoke (CI, after each production deploy)
@@ -97,7 +97,7 @@ messages/           # next-intl catalogues: sr-Latn-ME.json (complete), en.json 
 - **No Redis:** the job queue (pg-boss) lives in PostgreSQL; there is no application cache.
 - **Health:** deploys are gated on Postgres + migration version only; Meilisearch, Mailpit, Garage (storage) and the worker are reported as degraded, not blocking. The worker counts as degraded when the oldest waiting pg-boss job is older than 5 minutes (no heartbeat store). `deploy.sh` prunes old images (keeps the last five SHAs).
 - **Staging and production are fully separate** (Compose projects, networks, database volumes, Garage instances with their buckets and keys, other keys). Staging never receives production data.
-- Playwright/Chromium runs **only in the worker**.
+- Playwright/Chromium runs **only in the worker** (in the app; the E2E tests drive a browser from outside it).
 - Docker log rotation is always configured (`max-size`, `max-file`).
 - **`mock-services`** (mock card gateway + supplier stock API) is the **fourth entry point** of the same image (web, worker, migrate, mock-services), its own container per environment, state in memory seeded on start. Our Nginx routes `/gateway/` to it; its admin page is behind basic auth in every environment.
 

@@ -43,10 +43,15 @@ const eslintConfig = defineConfig([
     },
   },
   // …except src/env.core.ts, the single place that reads process.env (NEXT_PUBLIC_ stays banned there too),
-  // and the Testcontainers global setup, which does not read configuration: it WRITES the throw-away
-  // database's addresses for the test workers and the migrate child process (they inherit process.env).
+  // the Testcontainers global setup, which does not read configuration: it WRITES the throw-away
+  // database's addresses for the test workers and the migrate child process (they inherit process.env),
+  // and tests/e2e/env.ts, the E2E tooling's own single place (where the tests run and as whom — no app config).
   {
-    files: ["src/env.core.ts", "tests/integration/global-setup.ts"],
+    files: [
+      "src/env.core.ts",
+      "tests/integration/global-setup.ts",
+      "tests/e2e/env.ts",
+    ],
     rules: {
       "no-restricted-properties": "off",
     },
