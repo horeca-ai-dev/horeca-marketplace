@@ -812,6 +812,49 @@
       "forbidden": "Vaša firma ne može izvršiti ovu radnju."
     }
   },
+  "supplierOrders": {
+    "description": "Porudžbine kupaca za Vaše proizvode, najnovije prve. Svaka je Vaš dio jedne porudžbine kupca.",
+    "caption": "Porudžbine kupaca",
+    "columns": {
+      "number": "Broj",
+      "buyer": "Kupac",
+      "mode": "Način kupovine",
+      "status": "Status",
+      "payment": "Plaćanje",
+      "gross": "Iznos sa PDV-om",
+      "placed": "Primljeno"
+    },
+    "noPayment": "Kupac plaća direktno Vama",
+    "open": "Detalji",
+    "filters": {
+      "status": "Status",
+      "allStatuses": "Svi statusi",
+      "mode": "Način kupovine",
+      "allModes": "Svi načini",
+      "reset": "Poništite filtere"
+    },
+    "empty": {
+      "none": "Još nemate porudžbina. Ovdje će se pojaviti kada kupac naruči Vaše proizvode.",
+      "noneAction": "Otvorite proizvode",
+      "noResults": "Nijedna porudžbina ne odgovara izabranim filterima."
+    },
+    "panel": {
+      "placed": "Primljeno",
+      "placedAt": "{date} u {time}",
+      "status": "Status",
+      "mode": "Način kupovine",
+      "payment": "Plaćanje",
+      "submission": "Slanje u Vaš sistem",
+      "cancelReason": "Razlog otkazivanja",
+      "lines": "Stavke",
+      "linesLabel": "Stavke porudžbine {number}",
+      "buyer": "Kupac",
+      "taxId": "PIB: {taxId}",
+      "vatNumber": "PDV broj: {vatNumber}",
+      "delivery": "Isporuka",
+      "contact": "Kontakt: {contact}"
+    }
+  },
   "catalogue": {
     "units": {
       "piece": "kom",
