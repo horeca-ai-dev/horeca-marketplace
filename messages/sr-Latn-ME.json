@@ -1164,7 +1164,8 @@
         "cancelledNoReason": "Ovaj dio porudžbine je otkazan."
       },
       "contact": "Kontakt: {contact}",
-      "continue": "Nastavite kupovinu"
+      "continue": "Nastavite kupovinu",
+      "viewOrder": "Pogledajte porudžbine"
     }
   },
   "email": {
