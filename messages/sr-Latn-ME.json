@@ -1168,6 +1168,33 @@
       "contact": "Kontakt: {contact}",
       "continue": "Nastavite kupovinu",
       "viewOrder": "Pogledajte porudžbine"
+    },
+    "paymentReturn": {
+      "description": "Porudžbina {number}",
+      "confirming": {
+        "title": "Čekamo potvrdu plaćanja",
+        "text": "Banka je prihvatila karticu. Čekamo njenu potvrdu za {amount} — obično stiže za nekoliko sekundi, a ova stranica se sama osvježava.",
+        "slow": "Potvrda traje duže nego obično. Status plaćanja možete provjeriti i kasnije, u Vašim porudžbinama.",
+        "refresh": "Provjerite ponovo"
+      },
+      "declined": {
+        "title": "Kartica je odbijena",
+        "text": "Banka je odbila karticu. Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen."
+      },
+      "unpaid": {
+        "title": "Plaćanje nije završeno",
+        "text": "Dio porudžbine koji se plaća karticom ({amount}) još nije plaćen."
+      },
+      "refundDue": {
+        "title": "Povraćaj je u toku",
+        "text": "Plaćeni dio porudžbine je otkazan. Novac Vam vraćamo na karticu."
+      },
+      "nothingDue": {
+        "title": "Nema plaćanja karticom",
+        "text": "Za ovu porudžbinu ništa nije potrebno platiti karticom."
+      },
+      "expiry": "Dio porudžbine koji nije plaćen karticom automatski se otkazuje 30 minuta nakon poručivanja.",
+      "viewOrder": "Pogledajte porudžbinu"
     }
   },
   "email": {
