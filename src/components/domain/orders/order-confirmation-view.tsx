@@ -6,7 +6,8 @@
  *   header  "Porudžbina je primljena", the order number, the date and time it was placed
  *   left    one SubOrderCard per sub-order (shared with the buyer's order side panel, D10-A1)
  *   right   the delivery location as copied at checkout, the summary with the card / supplier-invoice split as
- *           on the checkout (OrderAmounts), and „Nastavite kupovinu" — the view's one primary button.
+ *           on the checkout (OrderAmounts), „Nastavite kupovinu" — the view's one primary button — and
+ *           „Pogledajte porudžbine" (secondary): the buyer's order list with this order's panel open (D10-A1).
  *
  * No sentence about a confirmation e-mail: the order e-mails are enqueued but not sent yet (jobs/email-send.ts).
  * Every amount is the contract's own (rule 7: nothing is added up here).
@@ -17,6 +18,7 @@ import {
   CART_LAYOUT,
   CART_SUMMARY,
 } from "@/components/domain/cart/cart-page-view";
+import { openHref } from "@/components/domain/data-table/table-url";
 import {
   DeliveryAddress,
   OrderAmounts,
@@ -27,6 +29,8 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatTime } from "@/lib/format";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 import type { OrderDetail } from "@/lib/schemas/order";
+
+const ORDERS_HREF = "/buyer/orders";
 
 export function OrderConfirmationView({ order }: { order: OrderDetail }) {
   const t = useTranslations();
@@ -76,6 +80,11 @@ export function OrderConfirmationView({ order }: { order: OrderDetail }) {
           <Button asChild variant="primary" className="mt-4 w-full">
             <Link href={CATALOGUE_HREF}>
               {t("checkout.confirmation.continue")}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" className="mt-2 w-full">
+            <Link href={openHref(ORDERS_HREF, "", order.id)}>
+              {t("checkout.confirmation.viewOrder")}
             </Link>
           </Button>
         </aside>

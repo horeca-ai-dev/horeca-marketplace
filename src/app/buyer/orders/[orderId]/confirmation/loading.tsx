@@ -67,7 +67,9 @@ export default function Loading() {
             <Skeleton className="my-2 h-[62px] w-full" />
             <Skeleton className="h-6 w-full" />
           </div>
+          {/* „Nastavite kupovinu" and „Pogledajte porudžbine". */}
           <Skeleton className="mt-4 h-(--control-h) w-full" />
+          <Skeleton className="mt-2 h-(--control-h) w-full" />
         </div>
       </div>
     </div>
