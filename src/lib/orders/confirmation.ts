@@ -3,7 +3,7 @@
  * React, no arithmetic: every amount comes from the contract as checkout stored it.
  *
  *   nextStepOf        the one sentence under a sub-order: what happens now, per mode — or why it was cancelled
- *   paymentBadgeOf    the payment status shown on a sub-order, if any
+ *   paymentBadgeOf    the payment status shown on a sub-order, if any (also the supplier's list and panel, D10-A1)
  *   summaryRowsOf     the rows of the summary, in order
  *
  * Decisions (D9-A2):
@@ -32,8 +32,9 @@ export function nextStepOf(subOrder: OrderSubOrder): NextStep {
   return { kind: subOrder.mode };
 }
 
+/** Also takes a supplier's `SubOrderListItem` / `SubOrderDetail`: only the mode, the status and the payment count. */
 export function paymentBadgeOf(
-  subOrder: OrderSubOrder,
+  subOrder: Pick<OrderSubOrder, "mode" | "status" | "paymentStatus">,
 ): OrderPaymentStatus | null {
   const status = subOrder.paymentStatus;
   if (subOrder.mode !== "platform" || status === null) return null;

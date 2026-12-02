@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OrderSubOrder } from "@/lib/schemas/order";
+import type { OrderSubOrder, SubOrderListItem } from "@/lib/schemas/order";
 import { sumAmounts } from "@/server/domain/money";
 import { nextStepOf, paymentBadgeOf, summaryRowsOf } from "./confirmation";
 import {
@@ -103,5 +103,29 @@ describe("summaryRowsOf", () => {
       "card",
       "gross",
     ]);
+  });
+});
+
+describe("paymentBadgeOf on a supplier's sub-order row", () => {
+  // The supplier's list and panel (D10-A1) pass a SubOrderListItem: the same three fields decide.
+  const row: SubOrderListItem = {
+    id: "00000000-0000-4000-8000-000000000001",
+    number: "ORD-2026-000001-1",
+    createdAt: "2026-12-02T10:00:00.000Z",
+    buyerName: "Hotel Primjer d.o.o.",
+    supplierName: "Dobavljač A d.o.o.",
+    mode: "platform",
+    status: "confirmed",
+    paymentStatus: "paid",
+    supplierSubmission: "accepted",
+    grossCents: 1210,
+  };
+
+  it("follows the same rules as the buyer's order", () => {
+    expect(paymentBadgeOf(row)).toBe("paid");
+    expect(
+      paymentBadgeOf({ ...row, mode: "direct", paymentStatus: null }),
+    ).toBeNull();
+    expect(paymentBadgeOf({ ...row, status: "cancelled" })).toBeNull();
   });
 });
