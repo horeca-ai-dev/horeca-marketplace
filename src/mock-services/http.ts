@@ -5,7 +5,7 @@
  *   GET  /health                       no key — the container healthcheck
  *   GET  /suppliers/{code}/stock       supplier API key   (src/mock-services/supplier-api.ts)
  *   POST /suppliers/{code}/orders      supplier API key
- *   *    /gateway/…                    reserved for the card gateway (D10-B3, src/mock-services/gateway.ts)
+ *   *    /gateway/…                    the card gateway (src/mock-services/gateway.ts: its own key, page and admin)
  *
  * mock-services plays EXTERNAL systems: it has no database connection and imports nothing from our
  * domain or database layers (ESLint enforces it).
@@ -18,7 +18,7 @@ import {
 } from "node:http";
 import type { Logger } from "@/server/logger";
 import { isAuthorized } from "./auth";
-import { handleGateway } from "./gateway";
+import { handleGateway, type GatewayRouteDeps } from "./gateway";
 import { json, problem, type ApiResponse } from "./response";
 import { getStock, postOrder, type SupplierApiDeps } from "./supplier-api";
 
@@ -27,7 +27,15 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export type MockServerOptions = SupplierApiDeps & {
   supplierApiKey: string;
   log: Logger;
+  /** The card gateway; without it everything under `/gateway/` is 404 (the stock-API tests need none). */
+  gateway?: GatewayRouteDeps;
 };
+
+const tooLarge = () =>
+  // The rest of the body is not read: close the connection after answering.
+  problem(413, "Payload too large", undefined, {
+    headers: { Connection: "close" },
+  });
 
 class BodyTooLarge extends Error {}
 
@@ -79,8 +87,19 @@ async function route(
       ? json(200, { status: "ok" })
       : methodNotAllowed("GET");
 
-  if (pathname === "/gateway" || pathname.startsWith("/gateway/"))
-    return handleGateway();
+  if (pathname === "/gateway" || pathname.startsWith("/gateway/")) {
+    try {
+      return await handleGateway(options.gateway, {
+        method,
+        pathname,
+        headers: req.headers,
+        readBody: () => readBody(req),
+      });
+    } catch (err) {
+      if (err instanceof BodyTooLarge) return tooLarge();
+      throw err;
+    }
+  }
 
   const match = /^\/suppliers\/([^/]+)\/(stock|orders)$/.exec(pathname);
   if (!match) return problem(404, "Not found");
@@ -108,18 +127,18 @@ async function route(
   try {
     body = JSON.parse(await readBody(req));
   } catch (err) {
-    if (err instanceof BodyTooLarge)
-      // The rest of the body is not read: close the connection after answering.
-      return problem(413, "Payload too large", undefined, {
-        headers: { Connection: "close" },
-      });
+    if (err instanceof BodyTooLarge) return tooLarge();
     return problem(400, "Bad request", "The body is not valid JSON.");
   }
   return postOrder(options, supplier, body);
 }
 
 function send(res: ServerResponse, response: ApiResponse): void {
-  const payload = JSON.stringify(response.body);
+  // A page is already text; everything else is serialised.
+  const payload =
+    response.contentType === "text/html"
+      ? String(response.body)
+      : JSON.stringify(response.body);
   res.writeHead(response.status, {
     "Content-Type": `${response.contentType}; charset=utf-8`,
     "Content-Length": Buffer.byteLength(payload),
