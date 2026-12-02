@@ -1,4 +1,4 @@
-/** D10-B3a: the gateway contract — input schema, route table, the stub; the real behaviour is D10-B3b / D10-A3. */
+/** The gateway contract: input schema, route table, html(). The behaviour is tested in gateway-service / gateway-api tests. */
 import { Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "@/server/logger";
@@ -80,7 +80,7 @@ describe("createPaymentSchema", () => {
   });
 });
 
-describe("gateway routes (stubs until D10-B3b / D10-A3)", () => {
+describe("gateway routes", () => {
   it("without a gateway everything under /gateway/ is 404, as before", async () => {
     for (const path of ["/gateway", "/gateway/payments", "/gateway/admin"]) {
       expect(
@@ -89,23 +89,31 @@ describe("gateway routes (stubs until D10-B3b / D10-A3)", () => {
     }
   });
 
-  it("every known route answers 501 naming its task", async () => {
-    const cases: [string, string, string][] = [
-      ["POST", "/gateway/payments", "D10-B3b"],
-      ["GET", "/gateway/payments/pay_abc123", "D10-B3b"],
-      ["GET", "/gateway/pay/pay_abc123", "D10-A3"],
-      ["POST", "/gateway/pay/pay_abc123", "D10-A3"],
-      ["GET", "/gateway/admin", "D10-B3b"],
-      ["POST", "/gateway/admin/replay-last-callback", "D10-B3b"],
-    ];
-    for (const [method, path, task] of cases) {
-      const response = await handleGateway(deps, request(method, path));
+  it("the hosted page answers 501 until D10-A3; every D10-B3b route has its handler", async () => {
+    for (const method of ["GET", "POST"]) {
+      const response = await handleGateway(
+        deps,
+        request(method, "/gateway/pay/pay_abc123"),
+      );
       expect([
         response.status,
         (response.body as { detail: string }).detail,
-      ]).toEqual([501, `This gateway route comes with ${task}.`]);
+      ]).toEqual([501, "This gateway route comes with D10-A3."]);
     }
-    expect(GATEWAY_ROUTES).toHaveLength(cases.length - 1);
+    expect(GATEWAY_ROUTES.map((r) => [r.task, r.handle !== undefined])).toEqual(
+      [
+        ["D10-B3b", true],
+        ["D10-B3b", true],
+        ["D10-A3", false],
+        ["D10-B3b", true],
+        ["D10-B3b", true],
+      ],
+    );
+    // A handled route answers on its own terms — here: no key, 401.
+    expect(
+      (await handleGateway(deps, request("GET", "/gateway/payments/pay_1")))
+        .status,
+    ).toBe(401);
   });
 
   it("a wrong method is 405 with Allow; an unknown path or a malformed id is 404", async () => {
@@ -128,21 +136,6 @@ describe("gateway routes (stubs until D10-B3b / D10-A3)", () => {
         404,
       );
     }
-  });
-});
-
-describe("createGateway (stub)", () => {
-  it("finds nothing, replays nothing, and says the rest is not implemented", async () => {
-    expect(gateway.getPayment("pay_1")).toBeUndefined();
-    await expect(gateway.replayLastCallback()).resolves.toEqual({
-      outcome: "nothing_to_replay",
-    });
-    expect(() => gateway.createPayment(valid, "key-1")).toThrow(
-      /not implemented/,
-    );
-    expect(() => gateway.payWithCard("pay_1", TEST_CARDS.success)).toThrow(
-      /not implemented/,
-    );
   });
 });
 

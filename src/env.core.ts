@@ -102,6 +102,17 @@ const schema = {
     .min(0)
     .max(1_000_000)
     .default(100),
+  /**
+   * mock-services: the gateway's base URL as the BUYER'S BROWSER reaches it (the hosted card page). On the server
+   * the gateway is under /gateway/ on our own domain, so it is APP_URL there.
+   */
+  MOCK_GATEWAY_PUBLIC_URL: httpUrl.default("http://127.0.0.1:4010"),
+  /** Basic auth of the gateway's admin page. Both unset = the admin is closed (404); set one, set both. */
+  MOCK_GATEWAY_ADMIN_USER: nonEmpty.optional(),
+  MOCK_GATEWAY_ADMIN_PASSWORD: z
+    .string()
+    .min(12, "must be at least 12 characters")
+    .optional(),
 
   AI_ENABLED: flag,
   ANTHROPIC_API_KEY: nonEmpty,
@@ -176,7 +187,8 @@ const ROLE_KEYS = {
     "MEILI_HOST",
     "MEILI_API_KEY",
   ],
-  // An external system: no database, no storage, no auth — only its own port, key and behaviour.
+  // An external system: no database, no storage, no auth — only its own port, keys and behaviour. The gateway's
+  // key and webhook secret are the SAME values web and worker use (both sides of the HTTP contract).
   "mock-services": [
     "LOG_LEVEL",
     "SUPPLIER_API_KEY",
@@ -184,6 +196,11 @@ const ROLE_KEYS = {
     "MOCK_SERVICES_HOST",
     "MOCK_SUPPLIER_BEHAVIOUR",
     "MOCK_DEFAULT_STOCK",
+    "PAYMENT_GATEWAY_API_KEY",
+    "PAYMENT_WEBHOOK_SECRET",
+    "MOCK_GATEWAY_PUBLIC_URL",
+    "MOCK_GATEWAY_ADMIN_USER",
+    "MOCK_GATEWAY_ADMIN_PASSWORD",
   ],
 } as const satisfies Record<string, readonly Key[]>;
 
@@ -374,6 +391,17 @@ export const env = {
   /** mock-services only: quantity for SKUs outside its seed data. */
   get MOCK_DEFAULT_STOCK() {
     return read("MOCK_DEFAULT_STOCK");
+  },
+  /** mock-services: where the buyer's browser reaches the gateway (hosted page links). */
+  get MOCK_GATEWAY_PUBLIC_URL() {
+    return read("MOCK_GATEWAY_PUBLIC_URL");
+  },
+  /** mock-services: the gateway admin's basic auth; `undefined` = admin closed. */
+  get MOCK_GATEWAY_ADMIN_USER() {
+    return read("MOCK_GATEWAY_ADMIN_USER");
+  },
+  get MOCK_GATEWAY_ADMIN_PASSWORD() {
+    return read("MOCK_GATEWAY_ADMIN_PASSWORD");
   },
 
   /** AI stretch features; off unless explicitly "true". */
