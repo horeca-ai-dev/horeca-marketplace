@@ -200,12 +200,6 @@ describe("GET /gateway/payments/{id}", () => {
   });
 });
 
-describe("the hosted page", () => {
-  it("is still D10-A3's: 501", async () => {
-    expect((await fetch(`${base}/gateway/pay/pay_x`)).status).toBe(501);
-  });
-});
-
 describe("admin", () => {
   it("is closed (404) when no credentials are configured", async () => {
     for (const [method, path] of [
