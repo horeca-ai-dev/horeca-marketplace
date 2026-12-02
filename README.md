@@ -232,6 +232,9 @@ tests/              # unit/, integration/, e2e/
 - **Integration (Testcontainers):** real Postgres (a fresh container per run: the same init script, then the migrate entry — see `tests/integration/global-setup.ts`; Meilisearch joins with D7)  — transactions and rollback, RLS (the SQL tests from `docs/decisions-9-11/tests/`, run with `psql`, edited only as `APPLIED.md` lists), authorization matrix (supplier A vs B, buyer A vs B, every role), search visibility, checkout locking.
 - **Money:** `money-vectors.json` worked examples as unit-test vectors + fast-check invariants.
 - **E2E (Playwright):** smoke test after every staging deploy; full Definition-of-Done suite before each gate.
+  - `pnpm test:e2e` (`tests/e2e/`, `playwright.config.ts`, variables in `tests/e2e/env.ts`) runs against an app that is **already running** — it starts nothing. Locally: the Compose services, `pnpm build && npx next start -p 3000` (Better Auth's URL is `localhost:3000`), `pnpm worker:dev` and `pnpm mock:dev`, then `E2E_BROWSER_CHANNEL=msedge pnpm test:e2e` on a machine without Playwright's own Chromium (Windows has Edge). Another environment: `E2E_BASE_URL=… E2E_PASSWORD=… pnpm test:e2e`.
+  - The tests log in with the seed's demo accounts (password `E2E_PASSWORD`, default `SEED_DEMO_PASSWORD` from `.env`) and place **real orders** in that environment's database. Not run in CI on every PR. On failure: a screenshot and a trace in `test-results/e2e/`, the report in `playwright-report/` (`npx playwright show-report`).
+  - Today: `direct-order.spec.ts` (D10-B2) — the hotel orders directly from Gastro Oprema under the seeded contract (stock badges, cart mode, checkout, confirmation).
 
 ## Git workflow
 - `main` is protected: no direct pushes, no force-pushes; PR required with green checks and linear history. **Required approvals: 0** — the author merges once CI is green.
