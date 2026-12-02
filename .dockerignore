@@ -15,8 +15,10 @@ build/
 *.tsbuildinfo
 next-env.d.ts
 
-# Tests and their output
+# Tests and their output. playwright.config.ts belongs to the E2E tests (it imports tests/e2e/): kept out, or
+# `pnpm build`'s type check fails on the missing import inside the image.
 tests/
+playwright.config.ts
 coverage/
 playwright-report/
 test-results/
