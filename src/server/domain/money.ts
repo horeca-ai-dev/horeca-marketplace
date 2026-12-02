@@ -195,6 +195,89 @@ export function ledgerBalance(
   return sum;
 }
 
+/** Every `ledger_entry_type`: the four a sub-order writes itself and the three the platform admin records. */
+export type LedgerEntryKind =
+  SubOrderLedgerType | "payout" | "adjustment" | "commission_payment";
+
+/** A supplier's totals (money-rules.md §4). Sign of the balance: + = the platform owes the supplier. */
+export type SupplierLedgerTotals = {
+  balanceCents: number;
+  commissionCents: number;
+  paidOutCents: number;
+  commissionPaidCents: number;
+};
+
+function toSafeSigned(value: bigint): number {
+  const max = BigInt(Number.MAX_SAFE_INTEGER);
+  if (value > max || value < -max)
+    throw new RangeError("Ledger amount exceeds the safe integer range");
+  return Number(value);
+}
+
+/**
+ * A supplier's totals from its entries (D11-B1) — the entries themselves or one sum per type, the result is the same:
+ *   balance         = Σ every entry (may be negative: the supplier owes the platform)
+ *   commission      = −Σ (commission + commission_reversal) = Σ commission of the non-cancelled sub-orders
+ *   paid out        = −Σ payout
+ *   commission paid = Σ commission_payment (direct mode)
+ */
+export function ledgerTotals(
+  entries: readonly { type: LedgerEntryKind; amountCents: number }[],
+): SupplierLedgerTotals {
+  let balance = ZERO;
+  let commission = ZERO;
+  let paidOut = ZERO;
+  let commissionPaid = ZERO;
+  for (const e of entries) {
+    if (!Number.isSafeInteger(e.amountCents))
+      throw new RangeError(
+        `ledger amount must be an integer, got ${e.amountCents}`,
+      );
+    const amount = BigInt(e.amountCents);
+    balance += amount;
+    if (e.type === "commission" || e.type === "commission_reversal")
+      commission -= amount;
+    else if (e.type === "payout") paidOut -= amount;
+    else if (e.type === "commission_payment") commissionPaid += amount;
+  }
+  return {
+    balanceCents: toSafeSigned(balance),
+    commissionCents: toSafeSigned(commission),
+    paidOutCents: toSafeSigned(paidOut),
+    commissionPaidCents: toSafeSigned(commissionPaid),
+  };
+}
+
+/**
+ * The admin's KPIs over every supplier (D11-A2): what the platform owes (Σ of the positive balances), what suppliers
+ * owe (Σ of the negative balances, as a positive number), Σ commission and Σ paid out. A positive and a negative
+ * balance are NOT netted against each other: they are different suppliers.
+ */
+export function ledgerKpis(totals: readonly SupplierLedgerTotals[]): {
+  owedToSuppliersCents: number;
+  owedBySuppliersCents: number;
+  commissionCents: number;
+  paidOutCents: number;
+} {
+  let owedTo = ZERO;
+  let owedBy = ZERO;
+  let commission = ZERO;
+  let paidOut = ZERO;
+  for (const t of totals) {
+    const balance = BigInt(t.balanceCents);
+    if (balance > ZERO) owedTo += balance;
+    else owedBy -= balance;
+    commission += BigInt(t.commissionCents);
+    paidOut += BigInt(t.paidOutCents);
+  }
+  return {
+    owedToSuppliersCents: toSafeSigned(owedTo),
+    owedBySuppliersCents: toSafeSigned(owedBy),
+    commissionCents: toSafeSigned(commission),
+    paidOutCents: toSafeSigned(paidOut),
+  };
+}
+
 /** What the buyer owes the platform by card: gross of the NON-cancelled platform sub-orders only. */
 export function amountDueCents(
   subOrders: readonly {

@@ -11,11 +11,14 @@ import {
   checkoutLedgerEntries,
   commissionCents,
   ledgerBalance,
+  ledgerKpis,
+  ledgerTotals,
   lineAmounts,
   paymentStatus,
   payableCents,
   roundDiv,
   sumAmounts,
+  type LedgerEntryKind,
   type LedgerLine,
   type LineAmounts,
   type PurchaseMode,
@@ -493,5 +496,133 @@ describe("ledger properties", () => {
         },
       ),
     );
+  });
+});
+
+describe("ledgerTotals / ledgerKpis (D11-B1, money-rules.md §4)", () => {
+  // E11's supplier A (platform) and C (direct), then admin entries on top.
+  const e11 = v012.E11_mixed_modes;
+  const a = e11.sub_orders.A!;
+  const c = e11.sub_orders.C!;
+
+  it("platform supplier: balance = gross − commission, commission counted positive", () => {
+    const totals = ledgerTotals(checkoutLedgerEntries(moneyOf(a)));
+    expect(totals).toEqual({
+      balanceCents: a.gross_cents - a.commission_cents,
+      commissionCents: a.commission_cents,
+      paidOutCents: 0,
+      commissionPaidCents: 0,
+    });
+  });
+
+  it("direct supplier: negative balance until the commission payment brings it to 0", () => {
+    const booked = checkoutLedgerEntries(moneyOf(c));
+    expect(ledgerTotals(booked).balanceCents).toBe(-c.commission_cents);
+    const paid = ledgerTotals([
+      ...booked,
+      { type: "commission_payment", amountCents: c.commission_cents },
+    ]);
+    expect(paid).toEqual({
+      balanceCents: e11.c_balance_after_commission_payment_cents,
+      commissionCents: c.commission_cents,
+      paidOutCents: 0,
+      commissionPaidCents: c.commission_cents,
+    });
+  });
+
+  it("a cancelled sub-order adds 0 to the balance and 0 to the commission", () => {
+    const totals = ledgerTotals([
+      ...checkoutLedgerEntries(moneyOf(a)),
+      ...cancellationLedgerEntries(moneyOf(a)),
+    ]);
+    expect(totals.balanceCents).toBe(0);
+    expect(totals.commissionCents).toBe(0);
+  });
+
+  it("payouts lower the balance and count as paid out; adjustments only move the balance", () => {
+    const totals = ledgerTotals([
+      { type: "sale", amountCents: 10_000 },
+      { type: "commission", amountCents: -800 },
+      { type: "payout", amountCents: -5_000 },
+      { type: "adjustment", amountCents: -150 },
+      { type: "adjustment", amountCents: 50 },
+    ]);
+    expect(totals).toEqual({
+      balanceCents: 4_100,
+      commissionCents: 800,
+      paidOutCents: 5_000,
+      commissionPaidCents: 0,
+    });
+  });
+
+  it("one sum per type gives the same totals as the single entries (the SQL path)", () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            type: fc.constantFrom(
+              "sale",
+              "commission",
+              "sale_reversal",
+              "commission_reversal",
+              "payout",
+              "adjustment",
+              "commission_payment",
+            ) as fc.Arbitrary<LedgerEntryKind>,
+            amountCents: fc.integer({ min: -1e9, max: 1e9 }),
+          }),
+        ),
+        (entries) => {
+          const byType = new Map<LedgerEntryKind, number>();
+          for (const e of entries)
+            byType.set(e.type, (byType.get(e.type) ?? 0) + e.amountCents);
+          const sums = [...byType].map(([type, amountCents]) => ({
+            type,
+            amountCents,
+          }));
+          const totals = ledgerTotals(entries);
+          expect(ledgerTotals(sums)).toEqual(totals);
+          expect(totals.balanceCents).toBe(ledgerBalance(entries));
+        },
+      ),
+    );
+  });
+
+  it("refuses a fractional amount", () => {
+    expect(() =>
+      ledgerTotals([{ type: "adjustment", amountCents: 1.5 }]),
+    ).toThrow(RangeError);
+  });
+
+  it("KPIs: positive and negative balances are summed apart, never netted", () => {
+    const supplier = (
+      balanceCents: number,
+      commissionCents = 0,
+      paidOutCents = 0,
+    ) => ({
+      balanceCents,
+      commissionCents,
+      paidOutCents,
+      commissionPaidCents: 0,
+    });
+    expect(
+      ledgerKpis([
+        supplier(10_000, 800, 2_000),
+        supplier(-300, 300),
+        supplier(0),
+        supplier(2_500, 100),
+      ]),
+    ).toEqual({
+      owedToSuppliersCents: 12_500,
+      owedBySuppliersCents: 300,
+      commissionCents: 1_200,
+      paidOutCents: 2_000,
+    });
+    expect(ledgerKpis([])).toEqual({
+      owedToSuppliersCents: 0,
+      owedBySuppliersCents: 0,
+      commissionCents: 0,
+      paidOutCents: 0,
+    });
   });
 });
