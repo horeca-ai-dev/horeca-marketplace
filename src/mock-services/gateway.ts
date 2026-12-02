@@ -14,6 +14,7 @@
  */
 import type { IncomingHttpHeaders } from "node:http";
 import { adminRoute, createPaymentRoute, getPaymentRoute } from "./gateway-api";
+import { payPage } from "./gateway-page";
 import type { Gateway } from "./gateway-types";
 import { problem, type ApiResponse } from "./response";
 
@@ -66,6 +67,7 @@ export const GATEWAY_ROUTES: readonly Route[] = [
     pattern: new RegExp(`^/gateway/pay/${ID}$`),
     methods: ["GET", "POST"],
     task: "D10-A3",
+    handle: payPage,
   },
   {
     pattern: /^\/gateway\/admin$/,

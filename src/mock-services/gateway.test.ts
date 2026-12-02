@@ -89,22 +89,12 @@ describe("gateway routes", () => {
     }
   });
 
-  it("the hosted page answers 501 until D10-A3; every D10-B3b route has its handler", async () => {
-    for (const method of ["GET", "POST"]) {
-      const response = await handleGateway(
-        deps,
-        request(method, "/gateway/pay/pay_abc123"),
-      );
-      expect([
-        response.status,
-        (response.body as { detail: string }).detail,
-      ]).toEqual([501, "This gateway route comes with D10-A3."]);
-    }
+  it("every route has its handler (the hosted page: gateway-page.ts, D10-A3)", async () => {
     expect(GATEWAY_ROUTES.map((r) => [r.task, r.handle !== undefined])).toEqual(
       [
         ["D10-B3b", true],
         ["D10-B3b", true],
-        ["D10-A3", false],
+        ["D10-A3", true],
         ["D10-B3b", true],
         ["D10-B3b", true],
       ],
