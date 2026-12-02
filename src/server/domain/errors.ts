@@ -77,6 +77,8 @@ export const CONFLICT_REASONS = [
   "DELIVERY_LOCATION_ARCHIVED",
   /** The buyer and the supplier are the same company (same tax ID, decision 3): no order to oneself. */
   "SAME_COMPANY",
+  /** A payout larger than the supplier's current balance (decided 02.12.2026; D11-B1). */
+  "PAYOUT_EXCEEDS_BALANCE",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

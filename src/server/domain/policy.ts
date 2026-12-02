@@ -94,6 +94,8 @@ export const PERMISSIONS = {
   "ledger.view": { supplier: "owner", platform: "any" },
   "ledger.recordPayout": platformOnly,
   "ledger.recordAdjustment": platformOnly,
+  // Decision 012 §4: a direct-mode supplier's commission payment, recorded by the admin (D11-B1).
+  "ledger.recordCommissionPayment": platformOnly,
   "commission.report": platformOnly,
   "settings.update": platformOnly,
   "auditLog.view": platformOnly,

@@ -286,7 +286,8 @@
         "AGREEMENT_ALREADY_OPEN": "Sa ovim dobavljačem već imate ugovor ili zahtjev koji čeka odgovor.",
         "AGREEMENT_STATE_INVALID": "Ugovor je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
         "DELIVERY_LOCATION_ARCHIVED": "Ova adresa za dostavu je u međuvremenu arhivirana. Izaberite drugu adresu.",
-        "SAME_COMPANY": "Ne možete naručiti od sopstvene firme."
+        "SAME_COMPANY": "Ne možete naručiti od sopstvene firme.",
+        "PAYOUT_EXCEEDS_BALANCE": "Isplata je veća od trenutnog stanja dobavljača. Osvježite stranicu i provjerite iznos."
       }
     },
     "validation": {
