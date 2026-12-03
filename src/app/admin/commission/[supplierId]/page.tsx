@@ -1,7 +1,13 @@
 /**
  * /admin/commission/{supplierId} (D11-A2): one supplier's ledger for the platform — the balance in words, from the
  * platform's side ("Platforma duguje dobavljaču …" / "Dobavljač duguje platformi …"), and its entries, newest
- * first, paged in the URL (`?page=<n>`). Read-only here; the record actions come with their Server Actions.
+ * first, paged in the URL (`?page=<n>`). Next to the balance: the entries the platform may record for this
+ * supplier, each a secondary button that opens a short dialog (`RecordAmount`, `RecordAdjustment` →
+ * src/server/actions/ledger.ts). Which are offered follows the balance the domain gave — never a flag of our own:
+ *   balance > 0 (the platform owes)  → "Evidentirajte isplatu"
+ *   balance < 0 (the supplier owes)  → "Evidentirajte uplatu provizije"
+ *   always                           → "Evidentirajte ispravku"
+ * The buttons only save a useless click: the domain decides again (a payout above the balance is a 409).
  *
  * A page of its own, not a side panel (DESIGN.md → Operations mode, the exception to "Row → side panel"): a paged
  * six-column table does not fit a 480 px panel.
@@ -29,12 +35,13 @@ import {
   ADMIN_COMMISSION_PATH,
   supplierLedgerHref,
 } from "@/lib/ledger/admin-ledger";
-import { readLedgerQuery } from "@/lib/ledger/ledger-view";
+import { balanceStatement, readLedgerQuery } from "@/lib/ledger/ledger-view";
 import { getSupplierLedgerSchema } from "@/lib/schemas/ledger";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getSupplierLedger } from "@/server/domain/ledger";
 import { loadPage } from "@/server/http/load-page";
+import { RecordAmount } from "./record-amount";
 
 export default async function AdminSupplierLedgerPage({
   params,
@@ -69,6 +76,14 @@ export default async function AdminSupplierLedgerPage({
     date: formatDate(new Date(entry.createdAt)),
   }));
 
+  // The balance in words: who owes (`kind`) and how much, unsigned. The sign rule is ledger-view.ts's.
+  const balance = balanceStatement(ledger.totals.balanceCents);
+  const supplier = {
+    supplierId: ledger.supplier.id,
+    supplierName: ledger.supplier.legalName,
+    owedCents: balance.amountCents,
+  };
+
   const t = await getTranslations("adminLedger");
   return (
     <>
@@ -81,7 +96,26 @@ export default async function AdminSupplierLedgerPage({
           </Button>
         }
       />
-      <LedgerBalance balanceCents={ledger.totals.balanceCents} view="admin" />
+      {/* The balance, and to its right what the platform may record. Both end 32 px above the table. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-4">
+        <LedgerBalance balanceCents={ledger.totals.balanceCents} view="admin" />
+        <div
+          role="group"
+          aria-label={t("record.label")}
+          className="mb-8 flex flex-wrap gap-2"
+        >
+          <RecordAmount
+            kind="payout"
+            offered={balance.kind === "platformOwes"}
+            {...supplier}
+          />
+          <RecordAmount
+            kind="commissionPayment"
+            offered={balance.kind === "supplierOwes"}
+            {...supplier}
+          />
+        </div>
+      </div>
       <LedgerEntriesTable
         view="admin"
         rows={rows}

@@ -933,6 +933,55 @@
       "cancel": "Odustanite",
       "saving": "Čuvamo…"
     },
+    "record": {
+      "label": "Knjiženja platforme",
+      "amount": {
+        "label": "Iznos (€)",
+        "help": "Bez znaka, sa decimalnim zarezom, na primjer 1.234,56."
+      },
+      "reference": {
+        "label": "Referenca (neobavezno)",
+        "help": "Na primjer broj izvoda ili naloga za plaćanje. Najviše {max} znakova. Dobavljač vidi referencu u svojim finansijama."
+      },
+      "payout": {
+        "button": "Evidentirajte isplatu",
+        "title": "Isplata dobavljaču {name}",
+        "description": "Evidentirate isplatu koju je platforma izvršila dobavljaču. Platforma trenutno duguje dobavljaču {amount}.",
+        "submit": "Evidentirajte isplatu",
+        "done": "Isplata je evidentirana. {balance}."
+      },
+      "commissionPayment": {
+        "button": "Evidentirajte uplatu provizije",
+        "title": "Uplata provizije: {name}",
+        "description": "Evidentirate uplatu provizije koju je dobavljač izvršio platformi. Dobavljač trenutno duguje platformi {amount}.",
+        "submit": "Evidentirajte uplatu",
+        "done": "Uplata provizije je evidentirana. {balance}."
+      },
+      "adjustment": {
+        "button": "Evidentirajte ispravku",
+        "title": "Ispravka: {name}",
+        "description": "Ispravka je novo knjiženje: postojeća knjiženja se ne mijenjaju i ne brišu.",
+        "submit": "Evidentirajte ispravku",
+        "done": "Ispravka je evidentirana. {balance}.",
+        "direction": {
+          "label": "Smjer ispravke",
+          "required": "Izaberite smjer ispravke.",
+          "credit": {
+            "title": "U korist dobavljača",
+            "consequence": "Platforma duguje dobavljaču više, ili dobavljač duguje platformi manje."
+          },
+          "debit": {
+            "title": "Na teret dobavljača",
+            "consequence": "Platforma duguje dobavljaču manje, ili dobavljač duguje platformi više."
+          }
+        },
+        "reason": {
+          "label": "Razlog",
+          "help": "Obavezno, najviše {max} znakova. Dobavljač vidi razlog u svojim finansijama.",
+          "required": "Unesite razlog ispravke."
+        }
+      }
+    },
     "errors": {
       "generic": "Nešto nije u redu. Pokušajte ponovo.",
       "invalid": "Provjerite unijete podatke i pokušajte ponovo.",
