@@ -13,8 +13,8 @@
  *   refund_due    → `refund_due`
  *   otherwise     → `nothing_due`  no platform part, or it was cancelled
  *
- * Not decided here, because no read gives it yet: the card payment's own status (`payments`), a new payment for
- * „Platite ponovo" (D11-B2) and the moment the unpaid part expires (D15-B0).
+ * Not decided here, because no read gives it yet: the card payment's own status (`payments`) and the moment the
+ * unpaid part expires (D15-B0). A new payment („Platite ponovo", D11-A5) is the view's: `declined` and `unpaid`.
  */
 import type { OrderDetail } from "@/lib/schemas/order";
 

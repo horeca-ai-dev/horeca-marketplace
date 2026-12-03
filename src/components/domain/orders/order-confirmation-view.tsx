@@ -8,6 +8,9 @@
  *   right   the delivery location as copied at checkout, the summary with the card / supplier-invoice split as
  *           on the checkout (OrderAmounts), „Nastavite kupovinu" — the view's one primary button — and
  *           „Pogledajte porudžbine" (secondary): the buyer's order list with this order's panel open (D10-A1).
+ *           An `unpaid` order (the checkout lands here when the gateway did not answer, D11-B2) gets the sentence
+ *           that the card part is not paid and „Platite" (D11-A5) as the primary; „Nastavite kupovinu" turns
+ *           secondary.
  *
  * No sentence about a confirmation e-mail: the order e-mails are enqueued but not sent yet (jobs/email-send.ts).
  * Every amount is the contract's own (rule 7: nothing is added up here).
@@ -23,10 +26,12 @@ import {
   DeliveryAddress,
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
+import { PayOrderButton } from "@/components/domain/orders/pay-order-button";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatDate, formatMoney, formatTime } from "@/lib/format";
+import { canPayOrder } from "@/lib/orders/pay";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 import type { OrderDetail } from "@/lib/schemas/order";
 
@@ -35,6 +40,7 @@ const ORDERS_HREF = "/buyer/orders";
 export function OrderConfirmationView({ order }: { order: OrderDetail }) {
   const t = useTranslations();
   const placedAt = new Date(order.placedAt);
+  const payable = canPayOrder(order);
 
   return (
     <>
@@ -77,7 +83,21 @@ export function OrderConfirmationView({ order }: { order: OrderDetail }) {
             className="mt-4 border-t border-border pt-4"
           />
 
-          <Button asChild variant="primary" className="mt-4 w-full">
+          {payable ? (
+            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+              <p className="text-sm">
+                {t("checkout.paymentReturn.unpaid.text", {
+                  amount: formatMoney(BigInt(order.platformGrossCents)),
+                })}
+              </p>
+              <PayOrderButton orderId={order.id} fullWidth />
+            </div>
+          ) : null}
+          <Button
+            asChild
+            variant={payable ? "secondary" : "primary"}
+            className={payable ? "mt-2 w-full" : "mt-4 w-full"}
+          >
             <Link href={CATALOGUE_HREF}>
               {t("checkout.confirmation.continue")}
             </Link>
