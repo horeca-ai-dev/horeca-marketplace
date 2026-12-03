@@ -181,6 +181,7 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | `PAYMENT_GATEWAY_URL` | Base URL of the mock gateway (`mock-services`) as seen from web and worker |
 | `PAYMENT_GATEWAY_API_KEY` | API key our app sends to the gateway |
 | `PAYMENT_WEBHOOK_SECRET` | HMAC-SHA256 secret for verifying payment callbacks (shared with `mock-services`; different per environment) |
+| `PAYMENT_CALLBACK_URL` | **web only**, optional. Where the gateway POSTs its signed events. Unset = `APP_URL` + `/api/payments/callback` (right locally); on the server `http://web:3000/api/payments/callback`, because the public staging URL is behind basic auth |
 | `SUPPLIER_API_URL` | Base URL of the supplier stock API (`mock-services`) as seen from web and worker: `http://127.0.0.1:4010` locally, `http://mock-services:4010` on the server. The supplier's **external code** (= its organization slug, e.g. `demo-supplier-a`) is in the path |
 | `SUPPLIER_API_KEY` | API key our app sends to the supplier stock API (`Authorization: Bearer …`); `mock-services` checks the same value. Different per environment |
 | `MOCK_GATEWAY_PUBLIC_URL` | **`mock-services` only.** Where the buyer's browser reaches the gateway (the hosted card page links); default `http://127.0.0.1:4010`, on the server `APP_URL` (compose.yml), because Nginx serves `/gateway/` on our own domain |

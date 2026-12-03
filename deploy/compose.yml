@@ -65,6 +65,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}
+      # Optional (empty = APP_URL + /api/payments/callback). On the servers: http://web:3000/api/payments/callback.
+      PAYMENT_CALLBACK_URL: ${PAYMENT_CALLBACK_URL:-}
     ports:
       - "127.0.0.1:${WEB_PORT:?set WEB_PORT}:3000"
     mem_limit: ${WEB_MEM_LIMIT:-384m}
