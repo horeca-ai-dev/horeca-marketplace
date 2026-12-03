@@ -6,12 +6,13 @@
 # the server does NOT pull them from Git, so they can drift (checked by hand in the PR checklist).
 #
 # Run it only through deploy.sh, which sets the project, env file and IMAGE_TAG:
-#   staging     project horeca-staging      web 127.0.0.1:3101   Mailpit UI 127.0.0.1:8126
-#   production  project horeca-production   web 127.0.0.1:3102   Mailpit UI 127.0.0.1:8127
-#   (host ports = WEB_PORT / MAILPIT_UI_PORT in .env; both sites sit behind our Nginx on :8081)
+#   staging     project horeca-staging      web 127.0.0.1:3101   Mailpit UI 127.0.0.1:8126   mock-services 127.0.0.1:3111
+#   production  project horeca-production   web 127.0.0.1:3102   Mailpit UI 127.0.0.1:8127   mock-services 127.0.0.1:3112
+#   (host ports = WEB_PORT / MAILPIT_UI_PORT / MOCK_SERVICES_HOST_PORT in .env; all behind our Nginx on :8081,
+#   which publishes only /gateway/pay/{id} of mock-services)
 #
-# Rules (CLAUDE.md → Infrastructure): every ports entry starts with 127.0.0.1; Postgres, Meilisearch,
-# Garage and mock-services have no ports; mem_limit and log rotation on every container; each container gets ONLY the variables
+# Rules (CLAUDE.md → Infrastructure): every ports entry starts with 127.0.0.1; Postgres, Meilisearch and
+# Garage have no ports; mem_limit and log rotation on every container; each container gets ONLY the variables
 # its entry point needs (DATABASE_WORKER_URL → worker only, DATABASE_MIGRATE_URL → migrate only).
 # Image versions are the same exact pins as docker-compose.dev.yml.
 name: horeca-${APP_ENV:?set APP_ENV}
@@ -219,12 +220,12 @@ services:
     logging: *logging
 
   # The systems OUTSIDE our platform (decision 012 §7–§8), fourth entry of the app image: the supplier
-  # stock API now, the card gateway under /gateway/ from D10-B3. Internal only: NO ports entry — web and
-  # worker reach it as http://mock-services:4010 (SUPPLIER_API_URL). It gets ONLY its own variables: no
-  # database URL, no storage key. State is in memory: every restart (so every deploy) resets the stock.
-  # Nothing depends_on it and deploy.sh does not wait for it.
-  # TODO(D10): the hosted card page needs our Nginx to reach /gateway/ — add
-  # "127.0.0.1:${MOCK_SERVICES_HOST_PORT}:4010" then (not needed for the stock API).
+  # stock API and the card gateway under /gateway/ (D10-B3). Web and worker reach it as
+  # http://mock-services:4010 (SUPPLIER_API_URL, PAYMENT_GATEWAY_URL). The host port exists ONLY so our
+  # Nginx can serve the buyer's hosted card page: Nginx proxies /gateway/pay/{id} and nothing else — the
+  # payments API, the admin page and the stock API stay unreachable from outside (D11-A4). It gets ONLY
+  # its own variables: no database URL, no storage key. State is in memory: every restart (so every
+  # deploy) resets the stock and the payments. Nothing depends_on it and deploy.sh does not wait for it.
   mock-services:
     <<: *app
     # The heap limit keeps Node inside mem_limit (it would otherwise size its heap by the host's memory).
@@ -244,6 +245,8 @@ services:
       # Optional: both unset = the gateway admin page is closed (404).
       MOCK_GATEWAY_ADMIN_USER: ${MOCK_GATEWAY_ADMIN_USER:-}
       MOCK_GATEWAY_ADMIN_PASSWORD: ${MOCK_GATEWAY_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${MOCK_SERVICES_HOST_PORT:?set MOCK_SERVICES_HOST_PORT}:4010" # for Nginx /gateway/pay/ only
     mem_limit: ${MOCK_SERVICES_MEM_LIMIT:-96m}
     healthcheck:
       test:
