@@ -36,6 +36,9 @@ test-results/
 *.log
 .DS_Store
 
+# Standalone tools that are not part of the app (the scraper, D11-A3): not built, not shipped
+tools/
+
 # Documentation (no Markdown is read by the build)
 docs/
 *.md
