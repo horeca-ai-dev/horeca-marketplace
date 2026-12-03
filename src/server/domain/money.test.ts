@@ -18,6 +18,7 @@ import {
   paidCents,
   paymentStatus,
   payableCents,
+  payoutFigures,
   roundDiv,
   sumAmounts,
   type LedgerEntryKind,
@@ -696,5 +697,46 @@ describe("paidCents / outstandingCents (D11-B2: what is still to pay by card)", 
         },
       ),
     );
+  });
+});
+
+describe("payoutFigures (#200: card money booked at checkout is not yet collected)", () => {
+  it("available = balance − awaiting card payment", () => {
+    // Alfa: an unpaid card sub-order (payable 11 300) and a paid one (payable 5 000).
+    expect(payoutFigures(16_300, 11_300)).toEqual({
+      awaitingCardPaymentCents: 11_300,
+      availableForPayoutCents: 5_000,
+    });
+    expect(payoutFigures(16_300, 0).availableForPayoutCents).toBe(16_300);
+  });
+
+  it("never below 0: a negative balance or one smaller than the awaiting part allows no payout", () => {
+    expect(payoutFigures(-400, 0).availableForPayoutCents).toBe(0);
+    expect(payoutFigures(3_000, 11_300).availableForPayoutCents).toBe(0);
+    expect(payoutFigures(11_300, 11_300).availableForPayoutCents).toBe(0);
+  });
+
+  it("property: 0 ≤ available ≤ max(balance, 0), and available + awaiting ≥ balance", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -1e12, max: 1e12 }),
+        fc.integer({ min: 0, max: 1e12 }),
+        (balance, awaiting) => {
+          const { availableForPayoutCents: available } = payoutFigures(
+            balance,
+            awaiting,
+          );
+          expect(available).toBeGreaterThanOrEqual(0);
+          expect(available).toBeLessThanOrEqual(Math.max(balance, 0));
+          expect(available + awaiting).toBeGreaterThanOrEqual(balance);
+        },
+      ),
+    );
+  });
+
+  it("refuses a negative or fractional awaiting part and a fractional balance", () => {
+    expect(() => payoutFigures(1_000, -1)).toThrow(RangeError);
+    expect(() => payoutFigures(1_000, 0.5)).toThrow(RangeError);
+    expect(() => payoutFigures(1.5, 0)).toThrow(RangeError);
   });
 });

@@ -300,18 +300,29 @@ async function sqlTotals(supplierId: string) {
     commission: string;
     paid_out: string;
     commission_paid: string;
+    awaiting: string;
+    available: string;
   }>(sql`
-    select coalesce(sum(amount_cents), 0)::bigint as balance,
-           coalesce(-sum(amount_cents) filter (where type in ('commission', 'commission_reversal')), 0)::bigint as commission,
-           coalesce(-sum(amount_cents) filter (where type = 'payout'), 0)::bigint as paid_out,
-           coalesce(sum(amount_cents) filter (where type = 'commission_payment'), 0)::bigint as commission_paid
-      from ledger_entries where supplier_org_id = ${supplierId}`);
+    with t as (
+      select coalesce(sum(l.amount_cents), 0) as balance,
+             coalesce(-sum(l.amount_cents) filter (where l.type in ('commission', 'commission_reversal')), 0) as commission,
+             coalesce(-sum(l.amount_cents) filter (where l.type = 'payout'), 0) as paid_out,
+             coalesce(sum(l.amount_cents) filter (where l.type = 'commission_payment'), 0) as commission_paid,
+             -- #200: card sub-orders of a still unpaid order are booked but not collected.
+             coalesce(sum(l.amount_cents) filter (where s.mode = 'platform' and s.order_payment_status = 'unpaid'), 0) as awaiting
+        from ledger_entries l left join sub_orders s on s.id = l.sub_order_id
+       where l.supplier_org_id = ${supplierId})
+    select balance::bigint, commission::bigint, paid_out::bigint, commission_paid::bigint, awaiting::bigint,
+           greatest(balance - awaiting, 0)::bigint as available
+      from t`);
   const r = res.rows[0]!;
   return {
     balanceCents: Number(r.balance),
     commissionCents: Number(r.commission),
     paidOutCents: Number(r.paid_out),
     commissionPaidCents: Number(r.commission_paid),
+    awaitingCardPaymentCents: Number(r.awaiting),
+    availableForPayoutCents: Number(r.available),
   };
 }
 
@@ -319,7 +330,8 @@ describe("balance = Σ entries: the ledger services agree with plain SQL sums", 
   const supplier = suppliers[0]!;
 
   beforeAll(async () => {
-    // One platform sale and its commission, one cancelled sale with its reversals (they sum to 0).
+    // One platform sale and its commission, one cancelled sale with its reversals (they sum to 0). Both orders are
+    // unpaid, so the live sale is also "awaiting card payment" (#200) and random payouts move only the available part.
     const live = await insertOrder([
       { mode: "platform", cancelled: false, netCents: 10_000 },
     ]);
@@ -425,12 +437,13 @@ describe("balance = Σ entries: the ledger services agree with plain SQL sums", 
               return items;
             });
             const row = overview.find((r) => r.supplierId === supplier)!;
-            expect({
-              balanceCents: row.balanceCents,
-              commissionCents: row.commissionCents,
-              paidOutCents: row.paidOutCents,
-              commissionPaidCents: row.commissionPaidCents,
-            }).toEqual(expected);
+            // The row = the supplier's name and status + its totals, which must match the SQL reference.
+            expect(row).toEqual({
+              supplierId: row.supplierId,
+              legalName: row.legalName,
+              status: row.status,
+              ...expected,
+            });
           } finally {
             if (inserted.length > 0) {
               await owner.delete(ledgerEntries).where(

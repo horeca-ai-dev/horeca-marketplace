@@ -14,6 +14,11 @@
  * same lock, so an adjustment cannot slip in between either. The checkout and cancellation entries do NOT take it: a
  * sub-order cancelled right after a payout still books its reversal, and the balance may then turn negative — the
  * supplier owes the platform, which the ledger allows (money-rules.md §4) and the overview shows.
+ *
+ * Uncollected card money (decided 03.12.2026, #200): a card sub-order books its `sale` at checkout, before the buyer
+ * pays (decision 012 §4), so until it is paid (or expires, D15-B0) that money is in the balance but not collected.
+ * The payout limit is therefore `availableForPayoutCents` = balance − `awaitingCardPaymentCents` (money.ts
+ * `payoutFigures`), and both figures are in every totals answer for the screens.
  */
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import {
@@ -28,6 +33,7 @@ import {
   type GetOwnLedgerInput,
   type GetSupplierLedgerInput,
   type LedgerEntry,
+  type LedgerTotals,
   type ListSupplierBalancesInput,
   type RecordAdjustmentInput,
   type RecordCommissionPaymentInput,
@@ -54,6 +60,7 @@ import { Conflict, NotFound } from "./errors";
 import {
   ledgerKpis,
   ledgerTotals,
+  payoutFigures,
   type LedgerEntryKind,
   type SupplierLedgerTotals,
 } from "./money";
@@ -107,11 +114,48 @@ async function sumsByType(tx: Tx, supplierId?: string) {
   }));
 }
 
-async function totalsOf(
+/**
+ * Per supplier: Σ entries of its card (platform) sub-orders whose order is still unpaid — booked at checkout, not yet
+ * collected (#200). The order's status is read from the sub-order's copy (`order_payment_status`, kept by
+ * `app.recompute_order`). A cancelled sub-order's entries sum to 0; a direct one never counts.
+ */
+async function awaitingCardPayment(
   tx: Tx,
-  supplierId: string,
-): Promise<SupplierLedgerTotals> {
-  return ledgerTotals(await sumsByType(tx, supplierId));
+  supplierId?: string,
+): Promise<Map<string, number>> {
+  const rows = await tx
+    .select({
+      supplierId: ledgerEntries.supplierOrgId,
+      amountCents: sql<string>`sum(${ledgerEntries.amountCents})::bigint`,
+    })
+    .from(ledgerEntries)
+    .innerJoin(subOrders, eq(subOrders.id, ledgerEntries.subOrderId))
+    .where(
+      and(
+        eq(subOrders.mode, "platform"),
+        eq(subOrders.orderPaymentStatus, "unpaid"),
+        supplierId ? eq(ledgerEntries.supplierOrgId, supplierId) : undefined,
+      ),
+    )
+    .groupBy(ledgerEntries.supplierOrgId);
+  return new Map(rows.map((r) => [r.supplierId, Number(r.amountCents)]));
+}
+
+/** The ledger totals (money.ts) and the payout figures, from the SQL sums of one supplier or of all of them. */
+function withPayoutFigures(
+  totals: SupplierLedgerTotals,
+  awaitingCents: number | undefined,
+): LedgerTotals {
+  return {
+    ...totals,
+    ...payoutFigures(totals.balanceCents, awaitingCents ?? 0),
+  };
+}
+
+async function totalsOf(tx: Tx, supplierId: string): Promise<LedgerTotals> {
+  const totals = ledgerTotals(await sumsByType(tx, supplierId));
+  const awaiting = await awaitingCardPayment(tx, supplierId);
+  return withPayoutFigures(totals, awaiting.get(supplierId));
 }
 
 const entryColumns = {
@@ -229,11 +273,15 @@ export async function listSupplierBalances(
       .orderBy(asc(orgProfiles.legalName), asc(orgProfiles.organizationId)),
   );
   const sums = await sumsByType(tx);
+  const awaiting = await awaitingCardPayment(tx);
   const rows: SupplierBalanceRow[] = suppliers.map((s) => ({
     supplierId: s.supplierId,
     legalName: s.legalName,
     status: s.status as SupplierStatus,
-    ...ledgerTotals(sums.filter((sum) => sum.supplierId === s.supplierId)),
+    ...withPayoutFigures(
+      ledgerTotals(sums.filter((sum) => sum.supplierId === s.supplierId)),
+      awaiting.get(s.supplierId),
+    ),
   }));
   const from = (input.page - 1) * input.pageSize;
   return {
@@ -305,8 +353,9 @@ async function insertPlatformEntry(
 }
 
 /**
- * Records a payout (`payout` −amount), audited. Amount larger than the supplier's current balance → Conflict
- * `PAYOUT_EXCEEDS_BALANCE` (checked under a per-supplier lock, so two admins cannot both pass the check).
+ * Records a payout (`payout` −amount), audited. Amount larger than what may be paid out now (the balance less the
+ * part still awaiting card payment, #200) → Conflict `PAYOUT_EXCEEDS_BALANCE` (checked under a per-supplier lock, so
+ * two admins cannot both pass the check).
  */
 export async function recordPayout(
   tx: Tx,
@@ -317,10 +366,10 @@ export async function recordPayout(
   const input = parseInput(recordPayoutSchema, rawInput);
   const supplier = await loadSupplier(tx, input.supplierId);
   await lockSupplierLedger(tx, supplier.id);
-  const { balanceCents } = await totalsOf(tx, supplier.id);
-  if (input.amountCents > balanceCents) {
+  const { availableForPayoutCents } = await totalsOf(tx, supplier.id);
+  if (input.amountCents > availableForPayoutCents) {
     throw new Conflict(
-      "The payout is larger than the supplier's current balance. Reload the page and check the amount.",
+      "The payout is larger than what may be paid out now (the balance less the orders still awaiting card payment). Reload the page and check the amount.",
       { reason: "PAYOUT_EXCEEDS_BALANCE" },
     );
   }

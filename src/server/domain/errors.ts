@@ -77,7 +77,10 @@ export const CONFLICT_REASONS = [
   "DELIVERY_LOCATION_ARCHIVED",
   /** The buyer and the supplier are the same company (same tax ID, decision 3): no order to oneself. */
   "SAME_COMPANY",
-  /** A payout larger than the supplier's current balance (decided 02.12.2026; D11-B1). */
+  /**
+   * A payout larger than what may be paid out now: the supplier's current balance (decided 02.12.2026; D11-B1) less
+   * the part still awaiting card payment (03.12.2026, #200).
+   */
   "PAYOUT_EXCEEDS_BALANCE",
   /** "Platite" on an order with nothing left to pay by card: already paid, no platform part, or all of it cancelled. */
   "NOTHING_TO_PAY",

@@ -278,6 +278,27 @@ export function ledgerKpis(totals: readonly SupplierLedgerTotals[]): {
   };
 }
 
+/**
+ * What the platform may pay a supplier out now (decided 03.12.2026, #200). A card sub-order books `sale` and
+ * `commission` at checkout, before the buyer pays, so the balance includes money not yet collected:
+ *   awaiting card payment = Σ entries of the supplier's platform sub-orders whose order is still unpaid (≥ 0; a
+ *                           cancelled one sums to 0)
+ *   available for payout  = balance − awaiting, never below 0
+ */
+export function payoutFigures(
+  balanceCents: number,
+  awaitingCardPaymentCents: number,
+): { awaitingCardPaymentCents: number; availableForPayoutCents: number } {
+  if (!Number.isSafeInteger(balanceCents))
+    throw new RangeError(`balance must be an integer, got ${balanceCents}`);
+  assertCents(awaitingCardPaymentCents, "awaitingCardPaymentCents");
+  const available = BigInt(balanceCents) - BigInt(awaitingCardPaymentCents);
+  return {
+    awaitingCardPaymentCents,
+    availableForPayoutCents: available > ZERO ? toSafeSigned(available) : 0,
+  };
+}
+
 /** What the buyer owes the platform by card: gross of the NON-cancelled platform sub-orders only. */
 export function amountDueCents(
   subOrders: readonly {
