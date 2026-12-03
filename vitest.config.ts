@@ -1,6 +1,7 @@
 /**
  * Vitest (D2-B1). Two groups:
- *   pnpm test              unit tests next to the code: src/**\/*.test.ts (no database)
+ *   pnpm test              unit tests next to the code: src/**\/*.test.ts and tools/**\/*.test.ts
+ *                          (no database, no network)
  *   pnpm test:integration  = vitest run --mode integration → tests/integration/** (real Postgres;
  *                          Testcontainers from D3-B1). `--mode` instead of an env variable, so the
  *                          script works the same on Windows, macOS and Linux.
@@ -24,7 +25,7 @@ export default defineConfig(({ mode }) => {
     test: {
       include: integration
         ? ["tests/integration/**/*.test.ts"]
-        : ["src/**/*.test.ts"],
+        : ["src/**/*.test.ts", "tools/**/*.test.ts"],
       environment: "node",
       // Integration: a fresh Postgres container per run (see the file). Unit tests need no setup.
       globalSetup: integration ? ["tests/integration/global-setup.ts"] : [],
