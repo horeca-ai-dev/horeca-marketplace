@@ -30,7 +30,7 @@ scripts/garage-setup.sh  # once per Garage volume: layout, bucket horeca-media, 
 pnpm db:migrate          # apply migrations
 pnpm db:generate         # new migration from the Drizzle schema (add the new tables' grants by hand)
 pnpm auth:generate       # regenerate the Better Auth tables after changing its config
-pnpm db:seed             # category tree + demo organizations, users, generated products and one active demo contract (safe to repeat); production needs a real SEED_DEMO_PASSWORD
+pnpm db:seed             # category tree + demo organizations, users, generated products with dummy images (needs Garage; the worker writes the sizes) and one active demo contract (safe to repeat); production needs a real SEED_DEMO_PASSWORD
 pnpm dev                 # web app → http://localhost:3000
 pnpm worker:dev          # pg-boss worker (separate terminal)
 pnpm mock:dev            # mock-services: supplier stock API → http://127.0.0.1:4010 (separate terminal; no database)
@@ -43,6 +43,7 @@ pnpm test:integration    # Testcontainers: needs Docker running; starts its own 
 pnpm test:rls            # RLS policies: real migrations on a throwaway database + docs/decisions-9-11/tests/rls_tests.sql via psql (needs the Compose postgres and .env)
 pnpm test:e2e            # Playwright, against an ALREADY RUNNING app (E2E_BASE_URL, default localhost:3000; places real orders) — README → Testing
 pnpm search:reindex      # rebuild Meilisearch from Postgres
+pnpm samples:csv         # regenerate the sample import CSVs in docs/samples/csv/ from the seed products
 SMOKE_BASE_URL=… SMOKE_BASIC_AUTH_USER=… SMOKE_BASIC_AUTH_PASS=… scripts/smoke-g0.sh   # G0 smoke test (CI runs it after each staging deploy)
 SMOKE_BASE_URL=https://horeca.bogdandelic.online scripts/smoke-production.sh   # read-only production smoke (CI, after each production deploy)
 scripts/next-version.sh <sha>   # next release tag from the Conventional Commits (CI release job)
