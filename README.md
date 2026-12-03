@@ -196,6 +196,21 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 ### Demo accounts (seed data — local and staging; on production the password comes from `SEED_DEMO_PASSWORD`)
 `pnpm db:seed` (on a server: `node dist/seed.mjs` from the same image) creates the category tree and attribute definitions, then the accounts below. Users are created through Better Auth's server API (so it works with `REGISTRATION_OPEN=false`), organizations and profiles as `horeca_owner`. It then creates about 70 **generated demo products** for the suppliers (fictional brands and prices, VAT 21 %; `src/server/db/seed/product-data.ts`) — through the product services as each supplier's owner, so they pass the real validation and RLS; their SKUs and starting stock are the ones `mock-services` serves (`stock-data.ts`), a few are drafts, one per supplier is archived and one is out of stock. Last, it makes **one active demo contract** — Hotel Adriatik (`buyer-hotel`) with Gastro Oprema (`supplier-a`) — through the contract services (the buyer's owner requests, the supplier's owner accepts; `src/server/db/seed/agreements.ts`), so the cart's direct purchase mode can be seen at once; a contract that somebody ended or rejected is made again by the next run. It only adds what is missing, so it is safe to run again and never resets a password. An existing product (supplier + SKU) is skipped, never updated. **On production it refuses** to run without `SEED_DEMO_PASSWORD`, or with the README password, or with fewer than 12 characters. All company names, tax IDs and IBANs are fictional. Supplier C has a 650 bps commission override (A and B use the platform default).
 
+**Dummy images (D10-A4).** After the products, the seed gives every non-archived seed product that has no image one generated placeholder (an abstract pattern per category, no text or brands; `src/server/db/seed/dummy-images.ts`). Like an upload, it stores the original in Garage and then, in one transaction as the supplier's owner, adds the `pending` image row and the `image.resize` job (`src/server/db/seed/product-images.ts`). **The running worker writes the three sizes** — run `pnpm worker:dev` (locally) or keep the worker up (server); until then the screens show the "no image" placeholder. The seed therefore needs the `S3_*` variables and a reachable bucket (it checks first and stops with one error). A second run attaches nothing.
+
+**Server seed** (one-shot container of the deployed image, on the environment's Compose network, with the whole env file — `garage`, `postgres` in its URLs resolve there because they are the Compose service names):
+
+```
+SHA=$(cat /opt/horeca/<env>/deployed-sha)
+sudo docker run --rm --network horeca-<env>_default --env-file /opt/horeca/<env>/.env \
+  ghcr.io/horeca-ai-dev/horeca-marketplace:$SHA node dist/seed.mjs
+```
+Its last log line (`seed done`) lists what it ADDED — all zeros on a repeat. Not wired into `deploy.sh` yet (D14-A2).
+
+**Sample import CSVs (D10-A4)** in [`docs/samples/csv/`](docs/samples/csv/), generated from the seed products by `pnpm samples:csv` (a unit test fails while they are stale). Both are for **Supplier B** (`supplier-b@demo.local`), category **Stolno posuđe › Čaše** (`tableware.glasses`):
+- `supplier-b-glasses.csv` — `;` separator, decimal commas, Supplier B's existing glasses with an empty `status`: every row valid; importing it updates them with the same values (statuses kept), so it can be imported repeatedly.
+- `supplier-b-glasses-errors.csv` — `,` separator: rows 2–3 valid, rows 4–19 each with ONE error, in this order: empty name · invalid SKU · duplicate SKU · unknown unit · price with 3 decimals · decimal comma in a `,` file · VAT 2000 · minimum not a multiple of the step · order step 0 · short GTIN · status `published` · volume out of range · volume `300ml` · unknown glass type · boolean `maybe` · a row with 5 cells.
+
 | Account | E-mail | Password |
 |---|---|---|
 | Platform admin | `admin@demo.local` | `Demo-1234!` |
@@ -204,7 +219,7 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | One company, two organizations (buyer + supplier) | `multi@demo.local` | `Demo-1234!` |
 
 ## Scripts
-`pnpm dev` · `pnpm worker:dev` · `pnpm mock:dev` (mock-services on `127.0.0.1:4010`) · `pnpm build` · `pnpm build:entries` (bundles worker, migrate, seed, search reindex, mock-services and the PDF probe into `dist/`) · `pnpm start` · `pnpm lint` · `pnpm typecheck` (`next typegen` + `tsc --noEmit`) · `pnpm format` · `pnpm format:check` · `pnpm test` · `pnpm test:integration` · `pnpm test:rls` (RLS tests with psql on a throwaway database; needs the Compose Postgres) · `pnpm test:e2e` · `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm db:reset` · `pnpm search:reindex` · `scripts/smoke-g0.sh` (G0 smoke test; env `SMOKE_BASE_URL`, `SMOKE_BASIC_AUTH_USER`/`_PASS`)
+`pnpm dev` · `pnpm worker:dev` · `pnpm mock:dev` (mock-services on `127.0.0.1:4010`) · `pnpm build` · `pnpm build:entries` (bundles worker, migrate, seed, search reindex, mock-services and the PDF probe into `dist/`) · `pnpm start` · `pnpm lint` · `pnpm typecheck` (`next typegen` + `tsc --noEmit`) · `pnpm format` · `pnpm format:check` · `pnpm test` · `pnpm test:integration` · `pnpm test:rls` (RLS tests with psql on a throwaway database; needs the Compose Postgres) · `pnpm test:e2e` · `pnpm db:generate` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm db:reset` · `pnpm search:reindex` · `pnpm samples:csv` (regenerate `docs/samples/csv/`) · `scripts/smoke-g0.sh` (G0 smoke test; env `SMOKE_BASE_URL`, `SMOKE_BASIC_AUTH_USER`/`_PASS`)
 
 ## Project structure
 ```
@@ -513,7 +528,7 @@ Full ADRs: [`docs/decisions/`](docs/decisions/).
 - CSV downloads (D6-B2c): the error export is rebuilt from the stored file against the category as it is NOW (so a changed attribute can add or remove a line), and rows that were valid but not imported appear in it only through the import's own report (at most 1,000 lines). Every cell of both downloads that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front — a legitimate `-12` comes back as `'-12` in the error file.
 - Product image upload (`POST /api/products/{id}/images`) stores the original **before** the database row (no storage call inside a transaction). A crash between the two leaves an orphaned object in the bucket; nothing sweeps those yet. The 60-uploads-per-hour limit of the permission matrix is not implemented (no Redis).
 - The image job (`image.resize`, sharp) does not enlarge a small original: a 400 px picture gives a 320 px file and then `640.webp` / `1280.webp` that are also 400 px wide (the row's `width` / `height` hold the original's size). Pictures over 40 megapixels or that sharp cannot read become `failed`; there is no "try again" action — the supplier uploads the picture again.
-- The generated seed products have no photos yet (dummy images per category: D10-A4).
+- The generated seed products have **generated placeholder images** (one abstract pattern per category, D10-A4), not photos. A seed product whose images a supplier deleted ALL of gets a placeholder again on the next seed run (nothing remembers that it had one).
 - The pro-forma covers only the platform part; direct sub-orders are invoiced by the supplier outside the platform. After a cancellation the stored PDF keeps the original total; the order page shows the amount due.
 - The public proxy (friend's server) terminates HTTPS and could see traffic; fine for a demo with fake data, not for real customers. If that server is down, the site is down.
 - Media files (images, PDFs) live in a single-node Garage on the same server (replication factor 1) — no redundancy beyond the nightly S3 copy; moving them to an external S3 provider is a configuration change plus one `rclone sync` (decision 013).
