@@ -186,15 +186,32 @@ const subArb: fc.Arbitrary<Sub> = fc.record({
   netCents: fc.integer({ min: 1, max: 50_000 }).map((n) => n * 100),
 });
 /** How the buyer paid, relative to what is due — so every status comes up, not only `unpaid`. */
-const planArb = fc.record({
+type Plan = {
+  kind: "none" | "exact" | "less" | "more" | "exactThenRefund";
+  delta: number;
+};
+const planArb: fc.Arbitrary<Plan> = fc.record({
   kind: fc.constantFrom("none", "exact", "less", "more", "exactThenRefund"),
   delta: fc.integer({ min: 1, max: 100_000 }),
 });
 
-function paymentsFor(
-  due: number,
-  { kind, delta }: { kind: string; delta: number },
-): Row[] {
+/**
+ * Fixed cases, run before the random ones: one per status, so the coverage check below never depends on the
+ * random draw (a 40-run draw could miss "paid", which failed CI by chance). €100 net platform → €121 due.
+ */
+const platformSub: Sub = {
+  mode: "platform",
+  cancelled: false,
+  netCents: 10_000,
+};
+const statusExamples: [Sub[], Plan][] = [
+  [[{ ...platformSub, mode: "direct" }], { kind: "none", delta: 1 }], // not_applicable
+  [[platformSub], { kind: "none", delta: 1 }], // unpaid
+  [[platformSub], { kind: "exact", delta: 1 }], // paid
+  [[platformSub], { kind: "more", delta: 500 }], // refund_due
+];
+
+function paymentsFor(due: number, { kind, delta }: Plan): Row[] {
   switch (kind) {
     case "exact":
       return due > 0 ? [{ type: "receipt", amountCents: due }] : [];
@@ -262,9 +279,10 @@ describe("payment status: app.recompute_order() agrees with money.ts", () => {
           expect(copies.map((c) => c.s)).toEqual(subs.map(() => expected));
         },
       ),
-      { numRuns: 40 },
+      { numRuns: 40, examples: statusExamples },
     );
-    // The cases above must have reached every status at least once (otherwise the test proves less than it says).
+    // Every status must have been checked at least once (otherwise the test proves less than it says); the fixed
+    // `statusExamples` guarantee it (fast-check runs them first, inside `numRuns`), the random runs add variety.
     expect([...seen].sort()).toEqual([
       "not_applicable",
       "paid",
