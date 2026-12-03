@@ -77,8 +77,11 @@ earned   = Σ sale + commission  of sub-orders in status 'delivered'
 pending  = Σ sale + commission  of sub-orders in 'pending' | 'confirmed' | 'shipped'
 ready_for_payout = Σ sale + commission of DELIVERED sub-orders whose order is paid (or refund_due)
                    + Σ payout + adjustment
+awaiting_card_payment = Σ sale + commission of PLATFORM sub-orders whose order is still 'unpaid'   (03.12.2026, #200)
+available_for_payout  = max(0, balance − awaiting_card_payment)          — the payout limit actually enforced
 ```
-Cancelled sub-orders contribute 0 (entry + reversal cancel out).
+Cancelled sub-orders contribute 0 (entry + reversal cancel out). `ready_for_payout` (delivered only) is not built;
+the enforced limit is `available_for_payout` (APPLIED.md → D11-B1 / D13-A2).
 **Platform commission per supplier** (admin screen, DoD "admin sees commission per supplier") =
 `−Σ (commission + commission_reversal)` of that supplier = Σ `commission_cents` of its non-cancelled sub-orders;
 the "earned" column counts only delivered ones, "pending" the rest.
