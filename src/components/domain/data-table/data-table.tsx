@@ -109,8 +109,11 @@ const SKELETON_ROWS = 5;
  *
  *   ≥ 1024 px  every column          896–1023 px  without `low`
  *   768–895 px without `low`, `medium`           < 768 px     stacked rows
+ *
+ * Exported for a cell that must differ between the two layouts (the ledger's amount: in stacked rows there is no
+ * column header, so the cell names its own direction — `RESPONSIVE.stacked` / `RESPONSIVE.table` inside the cell).
  */
-const RESPONSIVE = {
+export const RESPONSIVE = {
   /** The table itself: from 768 px of frame width. */
   table: "hidden @min-[48rem]:block",
   /** The stacked rows: below that. */
