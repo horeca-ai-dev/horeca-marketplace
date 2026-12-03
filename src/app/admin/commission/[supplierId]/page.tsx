@@ -41,6 +41,7 @@ import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getSupplierLedger } from "@/server/domain/ledger";
 import { loadPage } from "@/server/http/load-page";
+import { RecordAdjustment } from "./record-adjustment";
 import { RecordAmount } from "./record-amount";
 
 export default async function AdminSupplierLedgerPage({
@@ -113,6 +114,10 @@ export default async function AdminSupplierLedgerPage({
             kind="commissionPayment"
             offered={balance.kind === "supplierOwes"}
             {...supplier}
+          />
+          <RecordAdjustment
+            supplierId={supplier.supplierId}
+            supplierName={supplier.supplierName}
           />
         </div>
       </div>
