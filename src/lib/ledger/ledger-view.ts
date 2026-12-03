@@ -1,0 +1,59 @@
+/**
+ * The supplier's ledger screen (D11-A1) in words — pure, no React. DESIGN.md → Ledger: the balance and every entry
+ * state their direction in words, never as a bare + / −.
+ *
+ * Sign (src/lib/schemas/ledger.ts, money-rules.md §4): **+ = the platform owes the supplier more.** So
+ *   balance > 0 → "Platforma Vam duguje X", balance < 0 → "Dugujete platformi X", 0 → "Stanje je izmireno: 0,00 €";
+ *   entry > 0 → "U Vašu korist", entry < 0 → "Na Vaš teret".
+ * The direction comes from the SIGN, never from the entry type: an adjustment goes either way.
+ *
+ * Formatting only: the amounts here are the absolute values of numbers the domain computed (money.ts); nothing is
+ * added up here (rule 7).
+ */
+type SearchParams = Record<string, string | string[] | undefined>;
+
+export const LEDGER_PAGE_SIZE = 25;
+
+export type BalanceStatement = {
+  kind: "platformOwes" | "supplierOwes" | "settled";
+  /** Always ≥ 0: the direction is in `kind`. */
+  amountCents: number;
+};
+
+export function balanceStatement(balanceCents: number): BalanceStatement {
+  if (balanceCents > 0)
+    return { kind: "platformOwes", amountCents: balanceCents };
+  if (balanceCents < 0)
+    return { kind: "supplierOwes", amountCents: -balanceCents };
+  return { kind: "settled", amountCents: 0 };
+}
+
+/**
+ * Which of the two amount columns an entry goes in: `credit` "U Vašu korist" (the platform owes the supplier more,
+ * or the supplier owes less), `debit` "Na Vaš teret" (the opposite). A 0 entry (a commission at a 0 bps rate) is
+ * neither in the supplier's favour nor against it; it is shown under "Na Vaš teret" with 0,00 €, like the commission
+ * entries it belongs with.
+ */
+export type EntryDirection = "credit" | "debit";
+
+export function entryDirection(amountCents: number): EntryDirection {
+  return amountCents > 0 ? "credit" : "debit";
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * The URL of /supplier/ledger → the input of `getOwnLedger`: only `?page=<n>`. A URL is typed by hand or shared, so a
+ * bad page is page 1, never a 422 page. The domain validates the input again.
+ */
+export function readLedgerQuery(params: SearchParams): {
+  page: number;
+  pageSize: number;
+} {
+  const pageNumber = Number(first(params.page));
+  const page =
+    Number.isSafeInteger(pageNumber) && pageNumber > 1 ? pageNumber : 1;
+  return { page, pageSize: LEDGER_PAGE_SIZE };
+}

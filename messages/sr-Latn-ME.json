@@ -857,6 +857,37 @@
       "contact": "Kontakt: {contact}"
     }
   },
+  "supplierLedger": {
+    "description": "Šta Vam platforma duguje i šta Vi dugujete platformi, sa svim knjiženjima, najnovija prva.",
+    "balance": {
+      "heading": "Stanje",
+      "platformOwes": "Platforma Vam duguje {amount}",
+      "supplierOwes": "Dugujete platformi {amount}",
+      "settled": "Stanje je izmireno: {amount}"
+    },
+    "caption": "Knjiženja",
+    "columns": {
+      "date": "Datum",
+      "type": "Vrsta",
+      "reference": "Referenca",
+      "note": "Napomena",
+      "credit": "U Vašu korist",
+      "debit": "Na Vaš teret"
+    },
+    "types": {
+      "sale": "Prodaja",
+      "commission": "Provizija",
+      "sale_reversal": "Storno prodaje",
+      "commission_reversal": "Storno provizije",
+      "payout": "Isplata",
+      "adjustment": "Ispravka",
+      "commission_payment": "Uplata provizije"
+    },
+    "empty": {
+      "none": "Još nemate knjiženja. Ovdje će se pojaviti prodaje i provizije čim kupac naruči Vaše proizvode, kao i isplate koje Vam platforma izvrši.",
+      "noneAction": "Pogledajte porudžbine"
+    }
+  },
   "buyerOrders": {
     "description": "Vaše porudžbine, najnovije prve. Svaka je podijeljena po dobavljačima: svaki dio ima svoj način kupovine i status.",
     "caption": "Moje porudžbine",
