@@ -1,11 +1,12 @@
 /**
  * /admin/commission (D11-A2): the platform's commission & ledgers overview — four figures over all suppliers, then
  * every supplier with what is owed in which direction, paged in the URL (`?page=<n>`). A row opens that supplier's
- * ledger page (`[supplierId]`). Read-only here; recording a payout, an adjustment or a commission payment and the
- * default commission rate come with their Server Actions (the next D11-A2 changes).
+ * ledger page (`[supplierId]`). Under the table: the default commission rate and the dialog that changes it
+ * (`DefaultRate` → `setDefaultCommissionRateAction`). Recording a payout, an adjustment or a commission payment
+ * belongs to the supplier's page (the next D11-A2 change).
  *
- * Reads in one transaction through Member B's query only (rule 4, D11-B1): `listSupplierBalances` (matrix:
- * commission.report — the platform only). Every figure is the domain's: the KPIs are summed in money.ts
+ * Reads in one transaction through Member B's queries only (rule 4, D11-B1): `listSupplierBalances` and
+ * `getDefaultCommissionRate` (matrix: commission.report — the platform only). Every figure is the domain's: the KPIs are summed in money.ts
  * (`ledgerKpis`) over ALL suppliers, not only this page's; nothing is calculated here (rule 7). A buyer or a supplier
  * never gets here: requireArea answers 404.
  *
@@ -22,8 +23,12 @@ import { ADMIN_COMMISSION_PATH } from "@/lib/ledger/admin-ledger";
 import { readLedgerQuery } from "@/lib/ledger/ledger-view";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
-import { listSupplierBalances } from "@/server/domain/ledger";
+import {
+  getDefaultCommissionRate,
+  listSupplierBalances,
+} from "@/server/domain/ledger";
 import { loadPage } from "@/server/http/load-page";
+import { DefaultRate } from "./default-rate";
 import { SuppliersTable } from "./suppliers-table";
 
 export default async function AdminCommissionPage({
@@ -33,10 +38,13 @@ export default async function AdminCommissionPage({
   const input = readLedgerQuery(await searchParams);
 
   const result = await loadPage(() =>
-    withTx(actor, (tx) => listSupplierBalances(tx, actor, input)),
+    withTx(actor, async (tx) => ({
+      overview: await listSupplierBalances(tx, actor, input),
+      rate: await getDefaultCommissionRate(tx, actor),
+    })),
   );
   if (!result.ok) return <ForbiddenPage area="admin" />;
-  const overview = result.data;
+  const { overview, rate } = result.data;
   // A page past the end (an old link) is not "no suppliers": go to page 1.
   if (overview.items.length === 0 && input.page > 1) {
     redirect(pageHref(ADMIN_COMMISSION_PATH, new URLSearchParams(), 1));
@@ -58,6 +66,7 @@ export default async function AdminCommissionPage({
           total: overview.total,
         }}
       />
+      <DefaultRate rateBps={rate.rateBps} />
     </>
   );
 }
