@@ -1,0 +1,96 @@
+/**
+ * /admin/commission/{supplierId} (D11-A2): one supplier's ledger for the platform — the balance in words, from the
+ * platform's side ("Platforma duguje dobavljaču …" / "Dobavljač duguje platformi …"), and its entries, newest
+ * first, paged in the URL (`?page=<n>`). Read-only here; the record actions come with their Server Actions.
+ *
+ * A page of its own, not a side panel (DESIGN.md → Operations mode, the exception to "Row → side panel"): a paged
+ * six-column table does not fit a 480 px panel.
+ *
+ * Reads in one transaction through Member B's query only (rule 4, D11-B1): `getSupplierLedger` (matrix: ledger.view
+ * — the platform reads any supplier's). `supplierId` in the URL names WHICH supplier the platform looks at; it is
+ * never the actor's organization (rule 3). An id that is not a supplier (unknown, a buyer, the platform) → NotFound
+ * → the 404 page; so is a segment that cannot be an id at all (the schema's own check, before the query). The
+ * balance is over ALL entries, not only this page's, and is shown exactly as the domain gives it.
+ */
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { pageHref } from "@/components/domain/data-table/table-url";
+import { ForbiddenPage } from "@/components/domain/errors/status-pages";
+import { LedgerBalance } from "@/components/domain/ledger/ledger-balance";
+import {
+  LedgerEntriesTable,
+  type LedgerRow,
+} from "@/components/domain/ledger/ledger-entries-table";
+import { PageHeader } from "@/components/domain/shell/page-header";
+import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
+import {
+  ADMIN_COMMISSION_PATH,
+  supplierLedgerHref,
+} from "@/lib/ledger/admin-ledger";
+import { readLedgerQuery } from "@/lib/ledger/ledger-view";
+import { getSupplierLedgerSchema } from "@/lib/schemas/ledger";
+import { requireArea } from "@/server/auth/guard";
+import { withTx } from "@/server/db/tx";
+import { getSupplierLedger } from "@/server/domain/ledger";
+import { loadPage } from "@/server/http/load-page";
+
+export default async function AdminSupplierLedgerPage({
+  params,
+  searchParams,
+}: PageProps<"/admin/commission/[supplierId]">) {
+  const { actor } = await requireArea("/admin");
+  const input = getSupplierLedgerSchema.safeParse({
+    supplierId: (await params).supplierId,
+    ...readLedgerQuery(await searchParams),
+  });
+  // A hand-typed segment that cannot be an organization id: there is no such supplier.
+  if (!input.success) notFound();
+
+  const result = await loadPage(() =>
+    withTx(actor, (tx) => getSupplierLedger(tx, actor, input.data)),
+  );
+  if (!result.ok) return <ForbiddenPage area="admin" />;
+  const ledger = result.data;
+  // A page past the end (an old link) is not "no entries": go to page 1.
+  if (ledger.entries.length === 0 && input.data.page > 1) {
+    redirect(
+      pageHref(
+        supplierLedgerHref(ledger.supplier.id),
+        new URLSearchParams(),
+        1,
+      ),
+    );
+  }
+
+  const rows: LedgerRow[] = ledger.entries.map((entry) => ({
+    ...entry,
+    date: formatDate(new Date(entry.createdAt)),
+  }));
+
+  const t = await getTranslations("adminLedger");
+  return (
+    <>
+      <PageHeader
+        title={ledger.supplier.legalName}
+        description={t("supplier.description")}
+        action={
+          <Button asChild variant="secondary">
+            <Link href={ADMIN_COMMISSION_PATH}>{t("supplier.back")}</Link>
+          </Button>
+        }
+      />
+      <LedgerBalance balanceCents={ledger.totals.balanceCents} view="admin" />
+      <LedgerEntriesTable
+        view="admin"
+        rows={rows}
+        pagination={{
+          page: ledger.page,
+          pageSize: ledger.pageSize,
+          total: ledger.total,
+        }}
+      />
+    </>
+  );
+}
