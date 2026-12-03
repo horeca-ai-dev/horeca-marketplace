@@ -28,10 +28,12 @@ import type {
 import { sumAmounts } from "@/server/domain/money";
 
 /**
- * Card payment at checkout: off until the payment integration (D11-B2) starts a payment and answers
- * `paymentRedirectUrl`. A server-side constant — the page passes it to the screen.
+ * Card payment at checkout: ON since D10-A3 — the payment integration (D11-B2) starts a payment and answers
+ * `paymentRedirectUrl`, and the gateway's hosted card page answers. A server-side constant — the page passes it to
+ * the screen. The `cardEnabled = false` paths below (and the `card_unavailable` state) are no longer reached from the
+ * real page; they stay until a separate cleanup.
  */
-export const CARD_CHECKOUT_ENABLED = false;
+export const CARD_CHECKOUT_ENABLED = true;
 
 export type GroupState =
   "ordered" | "out_of_stock" | "stock_unknown" | "card_unavailable";

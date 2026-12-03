@@ -14,8 +14,8 @@ const states = (selection: ReturnType<typeof selectCheckout>) =>
   selection.groups.map((g) => [g.group.supplierOrgId, g.mode, g.state]);
 
 describe("selectCheckout", () => {
-  it("card payment is not built yet: the constant is off until D11-B2", () => {
-    expect(CARD_CHECKOUT_ENABLED).toBe(false);
+  it("card payment is on: the payment integration (D11-B2) and the hosted card page (D10-A3) exist", () => {
+    expect(CARD_CHECKOUT_ENABLED).toBe(true);
   });
 
   it("orders a contract group directly by default and keeps a card group out while card is off", () => {
