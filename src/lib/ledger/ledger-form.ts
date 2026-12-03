@@ -1,0 +1,140 @@
+/**
+ * The admin's ledger forms (D11-A2) — pure, no React: what the admin TYPES → the integers the Server Actions accept
+ * (`src/server/actions/ledger.ts`), and what a failed action means for the admin.
+ *
+ * No float ever holds an amount or a rate (rule 7). Text becomes integer cents through `parseMoneyInput`
+ * (number-input.ts: decimal comma, digits only, at most two decimals — string work, nothing is rounded). The limits
+ * are the schemas' own (`src/lib/schemas/ledger.ts`), checked here only to say WHICH rule was broken next to the
+ * field; Zod at the action's boundary and the domain check everything again.
+ *
+ * Two things here are not plain parsing, and Member B should know them:
+ *   - `signedAdjustmentCents` turns the direction the admin chose IN WORDS into the adjustment's sign (a negation,
+ *     not arithmetic on amounts): "U korist dobavljača" → +cents, "Na teret dobavljača" → −cents. Sign rule
+ *     (schemas/ledger.ts): + = the platform owes the supplier more.
+ *   - `parsePercentToBps` reads a percentage with `parseMoneyInput`: "8,5" % → 850 bps is the same ×100 on the text
+ *     as "8,5" € → 850 cents.
+ */
+import { parseMoneyInput } from "@/lib/number-input";
+import { MAX_LEDGER_AMOUNT_CENTS } from "@/lib/schemas/ledger";
+import type { EntryDirection } from "./ledger-view";
+
+export type AmountError = "required" | "invalid" | "zero" | "tooLarge";
+
+/** "1.234,56" → 123456. An amount is typed without a sign: the form's words give the direction. */
+export function parseLedgerAmount(
+  text: string,
+): { ok: true; cents: number } | { ok: false; error: AmountError } {
+  if (text.trim() === "") return { ok: false, error: "required" };
+  const cents = parseMoneyInput(text);
+  if (cents === null) return { ok: false, error: "invalid" };
+  if (cents === 0) return { ok: false, error: "zero" };
+  if (cents > MAX_LEDGER_AMOUNT_CENTS) return { ok: false, error: "tooLarge" };
+  return { ok: true, cents };
+}
+
+/** The adjustment's two directions, in the order the form offers them. */
+export const ADJUSTMENT_DIRECTIONS = [
+  "credit",
+  "debit",
+] as const satisfies readonly EntryDirection[];
+
+/** The chosen direction as the adjustment's sign: `credit` (in the supplier's favour) +, `debit` −. */
+export function signedAdjustmentCents(
+  direction: EntryDirection,
+  cents: number,
+): number {
+  return direction === "credit" ? cents : -cents;
+}
+
+/** The largest rate: 100 % (`setDefaultCommissionRateSchema`). */
+const MAX_RATE_BPS = 10_000;
+
+export type RateError = "required" | "invalid" | "tooLarge";
+
+/** A rate in percent, at most two decimals, an optional "%": "8" → 800, "8,5 %" → 850, "8,25" → 825 bps. */
+export function parsePercentToBps(
+  text: string,
+): { ok: true; rateBps: number } | { ok: false; error: RateError } {
+  if (text.trim() === "") return { ok: false, error: "required" };
+  // parseMoneyInput would also accept "8 €": a rate is not an amount.
+  if (text.includes("€")) return { ok: false, error: "invalid" };
+  const rateBps = parseMoneyInput(text.replace("%", ""));
+  if (rateBps === null) return { ok: false, error: "invalid" };
+  if (rateBps > MAX_RATE_BPS) return { ok: false, error: "tooLarge" };
+  return { ok: true, rateBps };
+}
+
+/** Basis points as a percentage without trailing zeros: 800 → "8", 850 → "8,5", 825 → "8,25", 5 → "0,05". */
+export function percentText(rateBps: number): string {
+  const digits = String(rateBps).padStart(3, "0");
+  const fraction = digits.slice(-2).replace(/0+$/, "");
+  return fraction ? `${digits.slice(0, -2)},${fraction}` : digits.slice(0, -2);
+}
+
+/** An optional text field (reference, note): trimmed, and left out when empty — the schemas refuse "". */
+export function optionalText(text: string): string | undefined {
+  return text.trim() || undefined;
+}
+
+/**
+ * What a failed ledger action means. Catalogue keys only — the server's messages are English; the admin reads
+ * Montenegrin. Every message is shown in the dialog the admin acted in.
+ *
+ *   no answer (network)              → generic
+ *   Zod / VALIDATION                 → invalid
+ *   NOT_FOUND                        → notFound   stale (the supplier is gone)
+ *   FORBIDDEN                        → the shared "your role does not allow this" text
+ *   CONFLICT PAYOUT_EXCEEDS_BALANCE  → its own text, at the amount field   stale (the balance on the page is old:
+ *                                      somebody recorded a payout, or a sub-order was cancelled meanwhile)
+ *   CONFLICT without / other         → the shared "it changed meanwhile" message   stale
+ *   UNAUTHENTICATED                  → the caller sends the user to the login page
+ */
+export type LedgerErrorKey =
+  | `adminLedger.errors.${"generic" | "invalid" | "notFound"}`
+  | "errors.forbidden.message"
+  | "errors.conflict.reason.PAYOUT_EXCEEDS_BALANCE"
+  | "errors.conflict.message";
+
+export type LedgerActionFailure =
+  | { kind: "unauthenticated" }
+  | {
+      kind: "failed";
+      key: LedgerErrorKey;
+      /** The page shows something that is no longer true: read it again. The dialog stays open with the message. */
+      stale: boolean;
+      /** The message belongs to this field, not to the form as a whole. */
+      field?: "amount";
+    };
+
+type ActionErrorLike = { code: string; reason?: string };
+
+export function mapLedgerActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): LedgerActionFailure {
+  const failed = (key: LedgerErrorKey, stale = false) =>
+    ({ kind: "failed", key, stale }) as const;
+  // undefined: the request itself failed (network) — nothing more is known.
+  if (!result) return failed("adminLedger.errors.generic");
+  if (result.validationErrors) return failed("adminLedger.errors.invalid");
+  const error = result.serverError;
+  switch (error?.code) {
+    case "VALIDATION":
+      return failed("adminLedger.errors.invalid");
+    case "UNAUTHENTICATED":
+      return { kind: "unauthenticated" };
+    case "NOT_FOUND":
+      return failed("adminLedger.errors.notFound", true);
+    case "FORBIDDEN":
+      return failed("errors.forbidden.message");
+    case "CONFLICT":
+      return error.reason === "PAYOUT_EXCEEDS_BALANCE"
+        ? {
+            ...failed("errors.conflict.reason.PAYOUT_EXCEEDS_BALANCE", true),
+            field: "amount",
+          }
+        : failed("errors.conflict.message", true);
+    default:
+      return failed("adminLedger.errors.generic");
+  }
+}

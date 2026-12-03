@@ -919,6 +919,24 @@
       "description": "Stanje ovog dobavljača i sva njegova knjiženja, najnovija prva.",
       "back": "Svi dobavljači"
     },
+    "errors": {
+      "generic": "Nešto nije u redu. Pokušajte ponovo.",
+      "invalid": "Provjerite unijete podatke i pokušajte ponovo.",
+      "notFound": "Ovaj dobavljač više nije dostupan. Osvježite stranicu."
+    },
+    "fields": {
+      "amount": {
+        "required": "Unesite iznos.",
+        "invalid": "Unesite iznos sa decimalnim zarezom, bez znaka, na primjer 1.234,56.",
+        "zero": "Iznos mora biti veći od nule.",
+        "tooLarge": "Iznos može biti najviše {max}."
+      },
+      "rate": {
+        "required": "Unesite stopu.",
+        "invalid": "Unesite stopu u procentima, sa decimalnim zarezom i najviše dvije decimale, na primjer 8 ili 8,5.",
+        "tooLarge": "Stopa može biti najviše 100 %."
+      }
+    },
     "balance": {
       "heading": "Stanje",
       "platformOwes": "Platforma duguje dobavljaču {amount}",
