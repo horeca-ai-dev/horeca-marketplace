@@ -14,6 +14,12 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 export const LEDGER_PAGE_SIZE = 25;
 
+/**
+ * Who reads a ledger: the `supplier` its own (addressed as "Vi"), or the platform `admin` one supplier's (D11-A2).
+ * The numbers and the sign rule are the same; only the wording differs ("U Vašu korist" / "U korist dobavljača").
+ */
+export type LedgerView = "supplier" | "admin";
+
 export type BalanceStatement = {
   kind: "platformOwes" | "supplierOwes" | "settled";
   /** Always ≥ 0: the direction is in `kind`. */
