@@ -12,6 +12,13 @@
  */
 import { z } from "zod";
 
+/** A gateway id (`evt_…`, `pay_…`): letters, digits, `_` and `-` only. */
+const gatewayId = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
 export const queues = {
   /** One e-mail. `template` picks the React Email template; the processor loads everything else by id. */
   "email.send": z.object({
@@ -50,6 +57,15 @@ export const queues = {
    * payment processing for paid platform ones (D11-B2); the processor re-reads the sub-order and its state.
    */
   "supplier.submit": z.strictObject({ subOrderId: z.uuid() }),
+  /**
+   * One signed gateway event (D11-B2c). Enqueued by the payment callback route after the signature check; processed by
+   * the worker in D11-B2d, which dedupes on `eventId` and asks the gateway itself for the payment's state — the job
+   * carries the two ids only, never the event's amount or status.
+   */
+  "payment.event": z.strictObject({
+    eventId: gatewayId,
+    paymentId: gatewayId,
+  }),
   "csv.import": z.object({
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),

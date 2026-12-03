@@ -5,16 +5,18 @@
  *
  * A typed DomainError keeps its status and its message (written for the user). Anything else is logged and
  * answered as a plain 500: never a stack trace, an internal ID or a database message to the client.
- * Statuses beyond the domain's own (413, 415) are for the upload handlers; use `problem()` for them.
+ * Statuses beyond the domain's own (400, 413, 415) are for the upload handlers and the payment callback; use
+ * `problem()` for them.
  */
 import { Conflict, DomainError, Validation } from "@/server/domain/errors";
 import { getLogger } from "@/server/logger";
 
 const log = getLogger("http");
 
-export type ProblemStatus = 401 | 403 | 404 | 409 | 413 | 415 | 422 | 500;
+export type ProblemStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 500;
 
 const TITLES: Record<ProblemStatus, string> = {
+  400: "Bad Request",
   401: "Unauthorized",
   403: "Forbidden",
   404: "Not Found",
