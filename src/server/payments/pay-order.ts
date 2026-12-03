@@ -218,9 +218,10 @@ async function askGateway(
       {
         amountCents: attempt.amountCents,
         reference: attempt.paymentId,
-        // The confirmation page of the order; the gateway appends `?payment=…&status=…`.
+        // The order's payment return page (D10-A3): it waits for the worker to record the payment, then sends the
+        // buyer on to the confirmation (or shows a declined card). The gateway appends `?payment=…&status=…`.
         returnUrl: new URL(
-          `/buyer/orders/${attempt.orderId}/confirmation`,
+          `/buyer/orders/${attempt.orderId}/payment`,
           env.APP_URL,
         ).toString(),
         callbackUrl: new URL(PAYMENT_CALLBACK_PATH, env.APP_URL).toString(),

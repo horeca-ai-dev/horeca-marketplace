@@ -1104,7 +1104,7 @@ describe('card payment: started after the checkout, picked up again by "Platite"
       reference: row!.id,
       description: order.number,
       returnUrl: new URL(
-        `/buyer/orders/${order.id}/confirmation`,
+        `/buyer/orders/${order.id}/payment`,
         env.APP_URL,
       ).toString(),
     });
