@@ -3,6 +3,7 @@ import {
   LEDGER_PAGE_SIZE,
   balanceStatement,
   entryDirection,
+  entryNote,
   readLedgerQuery,
 } from "./ledger-view";
 
@@ -43,6 +44,46 @@ describe("entryDirection", () => {
 
   it("a 0 commission (0 bps) goes under 'Na Vaš teret'", () => {
     expect(entryDirection(0)).toBe("debit");
+  });
+});
+
+describe("entryNote", () => {
+  const SUB_ORDER_ID = "00000000-0000-4000-8000-000000000001";
+
+  it("a platform entry shows the admin's note", () => {
+    expect(
+      entryNote(
+        { subOrderId: null, description: "Ispravka po reklamaciji" },
+        "Ispravka",
+      ),
+    ).toBe("Ispravka po reklamaciji");
+  });
+
+  it("a payout stored under its type's name has nothing to add", () => {
+    expect(
+      entryNote({ subOrderId: null, description: "Isplata" }, "Isplata"),
+    ).toBeNull();
+  });
+
+  it("a sub-order entry never shows its stored description", () => {
+    expect(
+      entryNote(
+        { subOrderId: SUB_ORDER_ID, description: "Prodaja ORD-2026-000001-1" },
+        "Prodaja",
+      ),
+    ).toBeNull();
+  });
+
+  it("the worker's English cancellation text is never shown", () => {
+    expect(
+      entryNote(
+        {
+          subOrderId: SUB_ORDER_ID,
+          description: "sale reversed: payment expired",
+        },
+        "Storno prodaje",
+      ),
+    ).toBeNull();
   });
 });
 

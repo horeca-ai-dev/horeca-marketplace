@@ -12,6 +12,10 @@ import { getTranslations } from "next-intl/server";
 import { pageHref } from "@/components/domain/data-table/table-url";
 import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { LedgerBalance } from "@/components/domain/ledger/ledger-balance";
+import {
+  LedgerEntriesTable,
+  type LedgerRow,
+} from "@/components/domain/ledger/ledger-entries-table";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { formatDate } from "@/lib/format";
 import { readLedgerQuery } from "@/lib/ledger/ledger-view";
@@ -19,7 +23,6 @@ import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getOwnLedger } from "@/server/domain/ledger";
 import { loadPage } from "@/server/http/load-page";
-import { LedgerTable, type LedgerRow } from "./ledger-table";
 
 const PATH = "/supplier/ledger";
 
@@ -52,7 +55,7 @@ export default async function SupplierLedgerPage({
         description={t("supplierLedger.description")}
       />
       <LedgerBalance balanceCents={ledger.totals.balanceCents} />
-      <LedgerTable
+      <LedgerEntriesTable
         rows={rows}
         pagination={{
           page: ledger.page,
