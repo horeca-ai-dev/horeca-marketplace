@@ -1,6 +1,6 @@
 /**
- * D11-B2a: the checks payOrder makes BEFORE it touches the database or the gateway — the area and the input.
- * The payment itself is tested against Postgres and the mock gateway with D11-B2b.
+ * The checks payOrder makes BEFORE it touches the database or the gateway — the area and the input (D11-B2a).
+ * The payment itself is tested against Postgres and the mock gateway in tests/integration/place-order.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { payOrderSchema } from "@/lib/schemas/payment";
@@ -42,11 +42,5 @@ describe("payOrder: refused before the database", () => {
         payOrder(actor, { orderId: "not-a-uuid" }),
       ).rejects.toBeInstanceOf(NotFound);
     }
-  });
-
-  it("a valid request from a buyer passes the checks (the stub then stops)", async () => {
-    await expect(payOrder(buyerMember, { orderId })).rejects.toThrow(
-      /not implemented/,
-    );
   });
 });

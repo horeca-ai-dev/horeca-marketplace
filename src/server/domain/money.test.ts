@@ -14,6 +14,8 @@ import {
   ledgerKpis,
   ledgerTotals,
   lineAmounts,
+  outstandingCents,
+  paidCents,
   paymentStatus,
   payableCents,
   roundDiv,
@@ -624,5 +626,50 @@ describe("ledgerTotals / ledgerKpis (D11-B1, money-rules.md §4)", () => {
       commissionCents: 0,
       paidOutCents: 0,
     });
+  });
+});
+
+describe("paidCents / outstandingCents (D11-B2: what is still to pay by card)", () => {
+  it("paid = receipts − refunds; refunds above the receipts are refused", () => {
+    expect(paidCents([])).toBe(0);
+    expect(
+      paidCents([
+        { type: "receipt", amountCents: 5055 },
+        { type: "refund", amountCents: 1210 },
+        { type: "refund", amountCents: 45 },
+      ]),
+    ).toBe(3800);
+    expect(() => paidCents([{ type: "refund", amountCents: 1 }])).toThrow(
+      RangeError,
+    );
+    expect(() => paidCents([{ type: "receipt", amountCents: 0.5 }])).toThrow(
+      RangeError,
+    );
+  });
+
+  it("outstanding = due − paid only while unpaid; 0 when paid, nothing due, or a refund is owed", () => {
+    expect(outstandingCents(5055, 0)).toBe(5055);
+    expect(outstandingCents(5055, 55)).toBe(5000);
+    expect(outstandingCents(5055, 5055)).toBe(0); // paid
+    expect(outstandingCents(0, 0)).toBe(0); // not_applicable (direct only / all cancelled)
+    expect(outstandingCents(1000, 5055)).toBe(0); // refund_due
+  });
+
+  it("property: outstanding + paid = due whenever the order is unpaid, and outstanding is never negative", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 10_000_000 }),
+        fc.integer({ min: 0, max: 10_000_000 }),
+        (due, paid) => {
+          const rest = outstandingCents(due, paid);
+          expect(rest).toBeGreaterThanOrEqual(0);
+          if (paymentStatus(due, paid) === "unpaid") {
+            expect(rest + paid).toBe(due);
+          } else {
+            expect(rest).toBe(0);
+          }
+        },
+      ),
+    );
   });
 });

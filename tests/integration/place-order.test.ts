@@ -9,6 +9,7 @@
  *   Twin  (same tax ID as buyer A):              TW-1
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -32,6 +33,8 @@ import type {
   PurchaseMode,
 } from "@/lib/schemas/checkout";
 import type { ProformaContent } from "@/lib/schemas/proforma";
+import { createGateway } from "@/mock-services/gateway-service";
+import { TEST_CARDS } from "@/mock-services/gateway-types";
 import { createMockServer } from "@/mock-services/http";
 import { createStockStore } from "@/mock-services/stock-store";
 import { getCheckout, placeOrder } from "@/server/checkout/checkout";
@@ -42,13 +45,19 @@ import { withTx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
 import { addCartItem, updateCartItem } from "@/server/domain/cart";
 import { createOrder } from "@/server/domain/create-order";
-import { Conflict, Validation } from "@/server/domain/errors";
+import { Conflict, NotFound, Validation } from "@/server/domain/errors";
 import { commissionCents, payableCents } from "@/server/domain/money";
 import { outcomeOf } from "@/server/domain/testing/authz-harness";
 import { closeEmail } from "@/server/email/send";
 import { stopWebBoss } from "@/server/jobs/boss";
 import { processEmailSend } from "@/server/jobs/email-send";
 import { createLogger } from "@/server/logger";
+import {
+  httpPaymentProvider,
+  type CreatePaymentRequest,
+  type PaymentProvider,
+} from "@/server/payments/gateway-client";
+import { payOrder } from "@/server/payments/pay-order";
 
 const ownerPool = new Pool({ connectionString: env.DATABASE_MIGRATE_URL });
 const owner = drizzle(ownerPool, { schema });
@@ -66,6 +75,8 @@ const {
   ledgerEntries,
   proformaInvoices,
   cartItems,
+  payments,
+  orderPayments,
 } = schema;
 
 const run = randomBytes(4).toString("hex");
@@ -97,16 +108,33 @@ const bOwner = actor(buyerB, "buyer");
 const userIds = [aOwner.userId, aMember.userId, bOwner.userId, `u_${beta}`];
 
 const KEY = `place-order-test-key-${run}`;
+const GATEWAY_KEY = `place-order-gateway-key-${run}`;
 const behaviour = { [delta]: { mode: "down" as const } };
+const silent = createLogger({
+  level: "error",
+  destination: new Writable({ write: (_c, _e, done) => done() }),
+});
+/**
+ * The REAL mock card gateway (D10-B3), in this process. Its signed callbacks go nowhere here (the callback route and
+ * the worker are D11-B2c/d): `fetch` answers 200 without sending anything.
+ */
+const gateway = createGateway({
+  publicUrl: "http://gateway.test",
+  webhookSecret: "w".repeat(32),
+  log: silent,
+  fetch: async () => new Response(null, { status: 200 }),
+});
 const mock = createMockServer({
   supplierApiKey: KEY,
   behaviour,
   store: createStockStore({ seed: {}, defaultQty: 100, behaviour }),
-  log: createLogger({
-    level: "error",
-    destination: new Writable({ write: (_c, _e, done) => done() }),
-  }),
+  log: silent,
+  gateway: { gateway, apiKey: GATEWAY_KEY },
 });
+/** A gateway that accepts the connection and never answers (the 2.5 s timeout). */
+const hanging = createServer(() => {});
+const urlOf = (server: { address(): unknown }) =>
+  `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
 const p: Record<string, string> = {};
 const loc: Record<string, string> = {};
@@ -174,11 +202,11 @@ const jobs = async (name: string, field: string, value: string) =>
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => mock.listen(0, "127.0.0.1", resolve));
-  vi.stubEnv(
-    "SUPPLIER_API_URL",
-    `http://127.0.0.1:${(mock.address() as AddressInfo).port}`,
-  );
+  await new Promise<void>((resolve) => hanging.listen(0, "127.0.0.1", resolve));
+  vi.stubEnv("SUPPLIER_API_URL", urlOf(mock));
   vi.stubEnv("SUPPLIER_API_KEY", KEY);
+  vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(mock)}/gateway`);
+  vi.stubEnv("PAYMENT_GATEWAY_API_KEY", GATEWAY_KEY);
   await owner.transaction((tx) => seedSettings(tx));
 
   const now = new Date();
@@ -313,6 +341,10 @@ afterAll(async () => {
   await owner.execute(
     sql`delete from proforma_invoices where order_id in (${mine})`,
   );
+  await owner.execute(
+    sql`delete from order_payments where order_id in (${mine})`,
+  );
+  await owner.execute(sql`delete from payments where order_id in (${mine})`);
   await owner.execute(sql`delete from sub_orders where order_id in (${mine})`);
   await owner.execute(sql`delete from orders where buyer_org_id in (${ids})`);
   await owner.execute(
@@ -343,6 +375,8 @@ afterAll(async () => {
   await owner.delete(schema.user).where(inArray(schema.user.id, userIds));
   vi.unstubAllEnvs();
   await new Promise((resolve) => mock.close(resolve));
+  hanging.closeAllConnections();
+  await new Promise((resolve) => hanging.close(resolve));
   await ownerPool.end();
   await stopWebBoss();
   await closeDb();
@@ -387,7 +421,10 @@ describe("placeOrder: one order, one sub-order per supplier, each in its mode", 
     expect([order.netCents, order.vatCents, order.grossCents]).toEqual([
       9332, 1773, 11105,
     ]);
-    expect(order.paymentRedirectUrl).toBeNull();
+    // D11-B2b: the card payment was started after the commit — the gateway's hosted page.
+    expect(order.paymentRedirectUrl).toMatch(
+      /^http:\/\/gateway\.test\/gateway\/pay\/pay_/,
+    );
   });
 
   it("Σ sub-orders = order; Σ lines = sub-order; snapshots of the buyer, the delivery and the lines", async () => {
@@ -999,6 +1036,287 @@ describe("placeOrder: refusals", () => {
     ]) {
       expect(await outcomeOf(() => placeOrder(who, input))).toBe("not_found");
     }
+  });
+});
+
+// ───────────────────────── card payment: payOrder / startCardPayment (D11-B2b) ─────────────────────────
+
+describe('card payment: started after the checkout, picked up again by "Platite"', () => {
+  const paymentsOf = (orderId: string) =>
+    owner
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId))
+      .orderBy(payments.createdAt);
+  /** An order of buyer A with Alfa (card) and, when asked, Beta (direct). */
+  const cardOrder = async (deps = {}, withDirect = false) => {
+    await fill(aMember, [
+      ["AL-1", 2],
+      ...(withDirect ? [["BE-1", 1] as [string, number]] : []),
+    ]);
+    const modes: Record<string, PurchaseMode> = { [alfa]: "platform" };
+    if (withDirect) modes[beta] = "direct";
+    return placed(
+      await placeOrder(
+        aMember,
+        confirm(await getCheckout(aMember), modes),
+        deps,
+      ),
+    );
+  };
+  const nothingToPay = expect.objectContaining({ reason: "NOTHING_TO_PAY" });
+
+  it("checkout with a card part: one `pending` attempt for the platform part only, the buyer is sent to its page", async () => {
+    const sent: CreatePaymentRequest[] = [];
+    const spy: PaymentProvider = {
+      createPayment: (request, key) => {
+        sent.push(request);
+        return httpPaymentProvider.createPayment(request, key);
+      },
+    };
+    const order = await cardOrder({ provider: spy }, true);
+    // Alfa: 2 × 10.00 + 21 % = 24.20; Beta's direct part is not paid here.
+    expect(order.platformGrossCents).toBe(2420);
+
+    const [row, ...more] = await paymentsOf(order.id);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({
+      buyerOrgId: buyerA,
+      status: "pending",
+      amountCents: 2420,
+      currency: "EUR",
+      refundedCents: 0,
+    });
+    const gp = gateway.getPayment(row!.providerRef!);
+    expect(gp).toMatchObject({
+      status: "requires_card",
+      amountCents: 2420,
+      reference: row!.id,
+      description: order.number,
+      returnUrl: new URL(
+        `/buyer/orders/${order.id}/confirmation`,
+        env.APP_URL,
+      ).toString(),
+    });
+    expect(order.paymentRedirectUrl).toBe(gp!.hostedUrl);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.callbackUrl).toBe(
+      new URL("/api/payments/callback", env.APP_URL).toString(),
+    );
+  });
+
+  it('"Platite" again — also twice at once, by another member: the same attempt and the same page, never a second payment', async () => {
+    const order = await cardOrder();
+    const again = await payOrder(aOwner, { orderId: order.id });
+    const both = await Promise.all([
+      payOrder(aOwner, { orderId: order.id }),
+      payOrder(aMember, { orderId: order.id }),
+    ]);
+    for (const answer of [again, ...both]) {
+      expect(answer).toEqual({
+        status: "redirect",
+        redirectUrl: order.paymentRedirectUrl,
+      });
+    }
+    expect(await paymentsOf(order.id)).toHaveLength(1);
+  });
+
+  it("two clicks take turns: payOrder waits for the order's lock before it looks for an open attempt", async () => {
+    const order = await cardOrder();
+    const client = await ownerPool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select pg_advisory_xact_lock(hashtext($1))", [
+        `pay:${order.id}`,
+      ]);
+      const click = payOrder(aOwner, { orderId: order.id });
+      let waiting = 0;
+      for (let i = 0; i < 50 && waiting === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const res = await owner.execute<{ n: number }>(
+          sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`,
+        );
+        waiting = res.rows[0]!.n;
+      }
+      expect(waiting).toBe(1);
+      await client.query("commit");
+      expect(await click).toEqual({
+        status: "redirect",
+        redirectUrl: order.paymentRedirectUrl,
+      });
+    } finally {
+      client.release();
+    }
+    expect(await paymentsOf(order.id)).toHaveLength(1);
+  });
+
+  it('the gateway does not answer: the order is placed anyway (no URL, the attempt stays `created`); later "Platite" picks it up', async () => {
+    vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(hanging)}/gateway`);
+    const started = Date.now();
+    const order = await cardOrder();
+    expect(Date.now() - started).toBeLessThan(6_000);
+    expect(order.paymentRedirectUrl).toBeNull();
+    const [attempt] = await paymentsOf(order.id);
+    expect(attempt).toMatchObject({ status: "created", providerRef: null });
+    expect(await payOrder(aOwner, { orderId: order.id })).toEqual({
+      status: "unavailable",
+    });
+
+    vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(mock)}/gateway`);
+    const answer = await payOrder(aOwner, { orderId: order.id });
+    expect(answer.status).toBe("redirect");
+    const [row, ...more] = await paymentsOf(order.id);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ id: attempt!.id, status: "pending" });
+    expect(row!.providerRef).toMatch(/^pay_/);
+  });
+
+  it("a gateway answer for another payment or another amount is not used: `unavailable`, the attempt stays `created`", async () => {
+    const lying: PaymentProvider = {
+      createPayment: async (request, key) => ({
+        ...(await httpPaymentProvider.createPayment(request, key)),
+        amountCents: request.amountCents + 1,
+      }),
+    };
+    const order = await cardOrder({ provider: lying });
+    expect(order.paymentRedirectUrl).toBeNull();
+    expect(
+      await payOrder(aOwner, { orderId: order.id }, { provider: lying }),
+    ).toEqual({ status: "unavailable" });
+    const otherReference: PaymentProvider = {
+      createPayment: async (request, key) => ({
+        ...(await httpPaymentProvider.createPayment(request, key)),
+        reference: randomUUID(),
+      }),
+    };
+    expect(
+      await payOrder(
+        aOwner,
+        { orderId: order.id },
+        { provider: otherReference },
+      ),
+    ).toEqual({ status: "unavailable" });
+    const rows = await paymentsOf(order.id);
+    expect(rows.map((r) => [r.status, r.providerRef])).toEqual([
+      ["created", null],
+    ]);
+  });
+
+  it("a card the gateway declined: that attempt is not reused — a new attempt, a new page", async () => {
+    const order = await cardOrder();
+    const [first] = await paymentsOf(order.id);
+    expect(
+      gateway.payWithCard(first!.providerRef!, TEST_CARDS.declined),
+    ).toMatchObject({ outcome: "completed", status: "declined" });
+
+    const answer = await payOrder(aOwner, { orderId: order.id });
+    const rows = await paymentsOf(order.id);
+    expect(rows).toHaveLength(2);
+    // The declined one stays `pending` until the worker processes its event (D11-B2d) and marks it `failed`.
+    expect(rows.map((r) => r.status)).toEqual(["pending", "pending"]);
+    expect(answer).toEqual({
+      status: "redirect",
+      redirectUrl: gateway.getPayment(rows[1]!.providerRef!)!.hostedUrl,
+    });
+    expect(answer).not.toEqual({
+      status: "redirect",
+      redirectUrl: order.paymentRedirectUrl,
+    });
+  });
+
+  it("an open attempt for an amount no longer due (a card part cancelled since) or one already `failed` is not reused", async () => {
+    await fill(aMember, [
+      ["AL-1", 2],
+      ["BE-1", 1],
+    ]);
+    const order = placed(
+      await placeOrder(
+        aMember,
+        confirm(await getCheckout(aMember), {
+          [alfa]: "platform",
+          [beta]: "platform",
+        }),
+      ),
+    );
+    // Alfa 24.20 + Beta 25.00 + 21 % = 30.25 → 54.45 by card.
+    expect(order.platformGrossCents).toBe(5445);
+    const betaSub = order.subOrders.find((s) => s.supplierOrgId === beta)!;
+    await owner
+      .update(subOrders)
+      .set({ status: "cancelled", cancelReason: "test" })
+      .where(eq(subOrders.id, betaSub.id));
+
+    await payOrder(aOwner, { orderId: order.id });
+    let rows = await paymentsOf(order.id);
+    expect(rows.map((r) => r.amountCents)).toEqual([5445, 2420]);
+
+    // The worker marked the 24.20 attempt failed (D11-B2d): the next click starts another one.
+    await owner
+      .update(payments)
+      .set({ status: "failed" })
+      .where(eq(payments.id, rows[1]!.id));
+    await payOrder(aOwner, { orderId: order.id });
+    rows = await paymentsOf(order.id);
+    expect(rows.map((r) => [r.amountCents, r.status])).toEqual([
+      [5445, "pending"],
+      [2420, "failed"],
+      [2420, "pending"],
+    ]);
+  });
+
+  it("a payment the gateway already took (the worker has not recorded it yet) → 409 NOTHING_TO_PAY, no new attempt", async () => {
+    const order = await cardOrder();
+    const [first] = await paymentsOf(order.id);
+    gateway.payWithCard(first!.providerRef!, TEST_CARDS.success);
+    await expect(payOrder(aOwner, { orderId: order.id })).rejects.toEqual(
+      nothingToPay,
+    );
+    expect(await paymentsOf(order.id)).toHaveLength(1);
+  });
+
+  it("nothing to pay — a direct-only order, an order already paid → 409 NOTHING_TO_PAY, no payment row", async () => {
+    await fill(aOwner, [["BE-1", 1]]);
+    const direct = placed(
+      await placeOrder(
+        aOwner,
+        confirm(await getCheckout(aOwner), { [beta]: "direct" }),
+      ),
+    );
+    expect(direct.paymentRedirectUrl).toBeNull();
+    await expect(payOrder(aOwner, { orderId: direct.id })).rejects.toEqual(
+      nothingToPay,
+    );
+    expect(await paymentsOf(direct.id)).toEqual([]);
+
+    // Paid: what the worker writes on payment.succeeded (D11-B2d); the owner stands in for it here.
+    const paid = await cardOrder();
+    const [attempt] = await paymentsOf(paid.id);
+    await owner
+      .update(payments)
+      .set({ status: "succeeded" })
+      .where(eq(payments.id, attempt!.id));
+    await owner.insert(orderPayments).values({
+      orderId: paid.id,
+      buyerOrgId: buyerA,
+      type: "receipt",
+      amountCents: attempt!.amountCents,
+      paymentId: attempt!.id,
+    });
+    await expect(payOrder(aOwner, { orderId: paid.id })).rejects.toEqual(
+      nothingToPay,
+    );
+    expect(await paymentsOf(paid.id)).toHaveLength(1);
+  });
+
+  it("another buyer's order or an unknown one → not found; nothing written", async () => {
+    const order = await cardOrder();
+    await expect(
+      payOrder(bOwner, { orderId: order.id }),
+    ).rejects.toBeInstanceOf(NotFound);
+    await expect(
+      payOrder(aOwner, { orderId: randomUUID() }),
+    ).rejects.toBeInstanceOf(NotFound);
+    expect(await paymentsOf(order.id)).toHaveLength(1);
   });
 });
 

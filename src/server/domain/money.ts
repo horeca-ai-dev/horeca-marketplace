@@ -315,6 +315,29 @@ export function paymentStatus(
   return "unpaid";
 }
 
+/** What the buyer has paid for an order: Σ receipts − Σ refunds (`order_payments`). Never negative. */
+export function paidCents(
+  rows: readonly { type: "receipt" | "refund"; amountCents: Cents }[],
+): Cents {
+  let paid = ZERO;
+  for (const r of rows) {
+    assertCents(r.amountCents, "amountCents");
+    paid +=
+      r.type === "receipt" ? BigInt(r.amountCents) : -BigInt(r.amountCents);
+  }
+  if (paid < ZERO) throw new RangeError("refunds exceed receipts");
+  return toSafeNumber(paid);
+}
+
+/**
+ * What is still to pay by card (D11-B2): due − paid while the order is `unpaid`, otherwise 0 (paid, nothing due, or
+ * the buyer is owed a refund).
+ */
+export function outstandingCents(dueCents: Cents, paid: Cents): Cents {
+  if (paymentStatus(dueCents, paid) !== "unpaid") return 0;
+  return toSafeNumber(BigInt(dueCents) - BigInt(paid));
+}
+
 /** The largest price a text may name: 10 digits of euros + 2 of cents fit a safe integer with room to spare. */
 const MAX_PRICE_TEXT = /^\d{1,10}(?:[.,]\d{1,2})?$/;
 
