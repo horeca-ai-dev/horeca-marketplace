@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<title>FIXTURE - fictional products, real markup structure</title>
+<script type="application/ld+json">
+{"@context":"https:\/\/schema.org\/","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https:\/\/www.tehnomax.me\/mali-kucni-aparati\/blenderi\/blender-durmitor-bd-100.html"}]}
+</script>
+</head>
+<body>
+<div class="products-wrap">
+<div class="js-product-grid-wrap">
+
+	<div class="product-wrap-grid js-product-ga-wrap ">
+		<div class="promo-services clearfix">
+			<div class="discount-grid">
+				<i class="thm-discount-fill"></i>
+				<span>-15%</span>
+			</div>
+		</div>
+		<div class="product-img-wrap-grid">
+			<div class="lazy-img-loader-wrap absolute"><img class="absolute" src="https://www.tehnomax.me/images/ajax-loader.gif" alt="loader"/></div>
+			<img id="prod_pic_10001" class="js-add-to-basket-img lazy " data-image-info="main-image" alt="BLENDER DURMITOR BD-100" title="BLENDER DURMITOR BD-100" data-src="https://www.tehnomax.me/UserFiles/products/2026/001/medium/10001_aaa.webp" >
+		</div>
+		<div class="product-brand-grid" id="fnc-product-brand-10001">
+			DURMITOR
+		</div>
+		<a class="product-link" href="https://www.tehnomax.me/mali-kucni-aparati/blenderi/blender-durmitor-bd-100.html" onClick="sendProductClickEvent(this, event);"></a>
+		<div class="gift-wrapper warranty-wrapper js-custom-popover">
+		</div>
+		<div class="product-name-grid" id="fnc-product-name-10001">
+			BLENDER DURMITOR BD-100
+		</div>
+		<div class="comparation-grid">
+			<a rel="nofollow" class="wish-list grid js-wish-list " data-wish-list-id="10001" target="_blank" href="https://www.tehnomax.me/index.php?mod=lists&op=wish_list&product_id=10001&insert_pd=1&json=1&wish_list_vote=1">
+				<div class="checked-wish ">
+					<?xml version="1.0" encoding="iso-8859-1"?>
+					<!-- Generator: Adobe Illustrator 19.0.0, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->
+					<svg version="1.1" viewBox="0 0 485 485"><path fill="#000000" d="M0,0"/></svg>
+				</div>
+			</a>
+			<input class="fnc-compare-checkbox" id="fnc-compare-checkbox-10001" data-product-id="10001" type="checkbox" name="checkbox" value="10001">
+		</div>
+		<div class="buttons-grid-absolute">
+			<div class="buttons-grid">
+				<div class="price-wrap-grid">
+					<!--div class="old-price">
+						65,00 €
+					</div-->
+					<div class="price" style="margin-top: 12px;">
+						55,25 €
+					</div>
+					<div class="min-rate js-custom-popover" data-toggle="popover" data-content='PREMIUM KARTICA' data-html="true" data-placement="top">
+						<span>RATA OD 1,72 €</span>
+					</div>
+				</div>
+				<a rel="nofollow" data-blue-product-product-id="10001" data-blue-product-name="BLENDER DURMITOR BD-100" class="basket grid fnc-add-to-basket" href="https://www.tehnomax.me/index.php?mod=catalog&op=basket&act=add&product_id=10001&qty=1&ajax=1" onclick="GAaddToCart('55.25', '20001')"></a>
+			</div>
+		</div>
+	</div>
+
+	<div class="product-wrap-grid js-product-ga-wrap ">
+		<div class="product-img-wrap-grid">
+			<img id="prod_pic_10002" class="js-add-to-basket-img lazy " data-image-info="main-image" alt="ZAMRZIVAČ MORAČA ZM-300" data-src="https://www.tehnomax.me/UserFiles/products/2026/001/medium/10002_bbb.webp" >
+		</div>
+		<div class="product-brand-grid" id="fnc-product-brand-10002">
+			MORAČA &amp; SIN
+		</div>
+		<a class="product-link" href="/bijela-tehnika/zamrzivaci/zamrzivac-moraca-zm-300.html" onClick="sendProductClickEvent(this, event);"></a>
+		<div class="product-name-grid" id="fnc-product-name-10002">
+			ZAMRZIVAČ MORAČA ZM-300, 300&nbsp;L &quot;NO FROST&quot;
+		</div>
+		<div class="buttons-grid-absolute">
+			<div class="buttons-grid">
+				<div class="price-wrap-grid">
+					<div class="old-price">
+						1.399,00 €
+					</div>
+					<div class="price" style="margin-top: 12px;">
+						1.249,00 €
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="product-wrap-grid js-product-ga-wrap ">
+		<div class="product-img-wrap-grid">
+			<img id="prod_pic_10003" class="js-add-to-basket-img lazy " data-src="https://www.tehnomax.me/UserFiles/products/2026/001/medium/10003_ccc.webp" >
+		</div>
+		<div class="product-brand-grid" id="fnc-product-brand-10003">
+			KOMOVI
+		</div>
+		<a class="product-link" href="https://www.tehnomax.me/mali-kucni-aparati/ledomati/ledomat-komovi-lk-12.html"></a>
+		<div class="product-name-grid" id="fnc-product-name-10003">
+			LEDOMAT KOMOVI LK-12 (price on request)
+		</div>
+		<div class="buttons-grid-absolute">
+			<div class="buttons-grid">
+				<div class="price-wrap-grid">
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="product-wrap-grid js-product-ga-wrap ">
+		<div class="product-img-wrap-grid">
+		</div>
+		<div class="product-brand-grid" id="fnc-product-brand-10004">
+		</div>
+		<a class="product-link" href="https://www.tehnomax.me/mali-kucni-aparati/espreso-aparati-za-kafu/aparat-za-espreso-bjelasica-eb-2.html"></a>
+		<div class="product-name-grid" id="fnc-product-name-10004">
+			APARAT ZA ESPRESO BJELASICA EB-2
+		</div>
+		<div class="buttons-grid-absolute">
+			<div class="buttons-grid">
+				<div class="price-wrap-grid">
+					<div class="price" style="margin-top: 12px;">
+						189,90 €
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+</div>
+<!-- The real page has one more product-link and price AFTER the grid (a hidden template). -->
+<div class="header-basket-product">
+	<a class="product-link" href="https://www.tehnomax.me/template.html"></a>
+	<div class="price">0,00 €</div>
+</div>
+<link rel="next" href="https://www.tehnomax.me/mali-kucni-aparati/blenderi/2?mod=catalog&op=browse&view=category" />
+</body>
+</html>
