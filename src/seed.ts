@@ -4,7 +4,8 @@
  *
  * Creates the category tree and attribute definitions, the platform settings, the platform organization with its admin,
  * three approved demo suppliers, two buyers and the multi-organization user (README → Demo accounts), and
- * the suppliers' generated demo products (D8-A3; fictional — the same on every environment).
+ * the suppliers' generated demo products (D8-A3; fictional — the same on every environment) with a generated dummy
+ * image each (D10-A4: the original goes into the bucket, the running worker's image job writes the sizes).
  * Production refuses to run without a real SEED_DEMO_PASSWORD.
  */
 import { assertEnv, env } from "@/env.core";

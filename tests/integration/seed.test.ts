@@ -1,7 +1,8 @@
 /**
  * The seed against a real, migrated database (D3-B1): what it creates, that every demo user can really
  * sign in with the seed password, that the demo products exist (D8-A3) and the demo contract is active
- * (D8-A1), that a second run changes nothing,
+ * (D8-A1), that the demo products get their dummy images in the bucket with a queued resize job (D10-A4), that a
+ * second run changes nothing,
  * that it works with registration closed, and that production refuses a missing password before touching
  * anything.
  */
@@ -15,6 +16,9 @@ import { isValidIban, normalizeIban } from "@/lib/schemas/company";
 import { getAuth } from "@/server/auth/auth";
 import { closeDb } from "@/server/db/client";
 import { stopWebBoss } from "@/server/jobs/boss";
+import { processImageResize } from "@/server/jobs/image-resize";
+import { storage } from "@/server/storage";
+import { IMAGE_WIDTHS, productImageKey } from "@/server/storage/keys";
 import * as schema from "@/server/db/schema";
 import { DEMO_ORGS, demoUsers } from "@/server/db/seed/demo-data";
 import { ensureDemoUser } from "@/server/db/seed/demo";
@@ -66,6 +70,29 @@ const demoProductsOf = async (key: string) => {
 };
 
 const demoProductTotal = Object.values(DEMO_PRODUCTS).flat().length;
+/** The seed products that get a dummy image: every one that is not archived. */
+const demoImageTotal = Object.values(DEMO_PRODUCTS)
+  .flat()
+  .filter((p) => demoProductStatus(p) !== "archived").length;
+
+/** Every image of a demo product (by SKU), read as the owner (no RLS). */
+const demoImages = async () =>
+  owner
+    .select({
+      id: schema.productImages.id,
+      sku: schema.products.sku,
+      productStatus: schema.products.status,
+      status: schema.productImages.status,
+      contentType: schema.productImages.contentType,
+      originalKey: schema.productImages.originalKey,
+    })
+    .from(schema.productImages)
+    .innerJoin(
+      schema.products,
+      eq(schema.products.id, schema.productImages.productId),
+    )
+    .innerJoin(organization, eq(organization.id, schema.products.supplierOrgId))
+    .where(like(organization.slug, "demo-%"));
 
 /** Every contract of the demo hotel, read as the owner (no RLS). */
 const demoAgreements = async () =>
@@ -264,6 +291,54 @@ describe("generated demo products (D8-A3)", () => {
   });
 });
 
+describe("dummy images of the demo products (D10-A4)", () => {
+  it("gives every non-archived demo product exactly one pending PNG, and archived ones none", async () => {
+    expect(first.imagesAttached).toBe(demoImageTotal);
+    const images = await demoImages();
+    expect(images).toHaveLength(demoImageTotal);
+    expect(new Set(images.map((i) => i.sku)).size).toBe(demoImageTotal);
+    for (const image of images) {
+      expect(image.productStatus, image.sku).not.toBe("archived");
+      expect(image.status, image.sku).toBe("pending");
+      expect(image.contentType, image.sku).toBe("image/png");
+    }
+  });
+
+  it("stores each original in the bucket and queues one image.resize job per image", async () => {
+    const images = await demoImages();
+    for (const image of images) {
+      expect(await storage.head(image.originalKey), image.sku).not.toBeNull();
+    }
+    const jobs = await owner.execute<{ n: number }>(
+      sql`select count(*)::int as n from pgboss.job where name = 'image.resize' and data->>'imageId' in (${sql.join(
+        images.map((i) => sql`${i.id}`),
+        sql`, `,
+      )})`,
+    );
+    expect(jobs.rows[0]!.n).toBe(images.length);
+  });
+
+  it("the image job turns a seeded original into the three WebP sizes", async () => {
+    const [image] = (await demoImages()).filter((i) => i.sku === "SS-2003");
+    await processImageResize({ imageId: image!.id });
+    const [row] = await owner
+      .select({
+        status: schema.productImages.status,
+        width: schema.productImages.width,
+        height: schema.productImages.height,
+      })
+      .from(schema.productImages)
+      .where(eq(schema.productImages.id, image!.id));
+    expect(row).toEqual({ status: "ready", width: 1600, height: 1200 });
+    for (const width of IMAGE_WIDTHS) {
+      expect(
+        await storage.head(productImageKey(image!.id, width)),
+        String(width),
+      ).not.toBeNull();
+    }
+  });
+});
+
 describe("the demo contract (through the contract services)", () => {
   it("is one ACTIVE contract between the demo hotel and supplier A, decided by the supplier's owner", async () => {
     expect(first.agreementsCreated).toBe(1);
@@ -304,6 +379,7 @@ describe("running the seed again", () => {
       usersCreated: 0,
       organizationsCreated: 0,
       productsCreated: 0,
+      imagesAttached: 0,
       agreementsCreated: 0,
     });
     const after = [
@@ -317,6 +393,8 @@ describe("running the seed again", () => {
         DEMO_PRODUCTS[key]!.length,
       );
     }
+    // Still one image per product: nothing new in the bucket or the queue.
+    expect(await demoImages()).toHaveLength(demoImageTotal);
     // Still exactly one contract, still active.
     expect(await demoAgreements()).toEqual([
       { status: "active", paymentTermDays: 30 },
