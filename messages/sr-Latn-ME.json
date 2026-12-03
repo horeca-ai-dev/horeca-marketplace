@@ -888,6 +888,14 @@
       "subOrders": "Po dobavljačima",
       "delivery": "Isporuka",
       "amounts": "Iznosi"
+    },
+    "pay": {
+      "button": "Platite",
+      "buttonAgain": "Platite ponovo",
+      "pending": "Otvaramo plaćanje…",
+      "unavailable": "Plaćanje karticom trenutno nije dostupno. Pokušajte ponovo za nekoliko minuta.",
+      "generic": "Plaćanje nije pokrenuto. Pokušajte ponovo.",
+      "notFound": "Ova porudžbina više nije dostupna. Osvježite stranicu."
     }
   },
   "catalogue": {
