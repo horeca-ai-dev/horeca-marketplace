@@ -287,7 +287,8 @@
         "AGREEMENT_STATE_INVALID": "Ugovor je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
         "DELIVERY_LOCATION_ARCHIVED": "Ova adresa za dostavu je u međuvremenu arhivirana. Izaberite drugu adresu.",
         "SAME_COMPANY": "Ne možete naručiti od sopstvene firme.",
-        "PAYOUT_EXCEEDS_BALANCE": "Isplata je veća od trenutnog stanja dobavljača. Osvježite stranicu i provjerite iznos."
+        "PAYOUT_EXCEEDS_BALANCE": "Isplata je veća od trenutnog stanja dobavljača. Osvježite stranicu i provjerite iznos.",
+        "NOTHING_TO_PAY": "Za ovu porudžbinu nema ništa za plaćanje karticom. Osvježite stranicu."
       }
     },
     "validation": {

@@ -177,8 +177,9 @@ export type PlacedOrder = {
   /** What the suppliers invoice directly: Σ of the `direct` sub-orders. */
   directGrossCents: number;
   /**
-   * Where to send the buyer to pay the platform part (the mock gateway's hosted page). Always `null` until D11-B2;
-   * afterwards `null` also when nothing is due or the gateway did not answer — the order page then offers "Pay now".
+   * Where to send the buyer to pay the platform part (the mock gateway's hosted page). Always `null` until D11-B2b;
+   * afterwards `null` also when nothing is due or the gateway did not answer — the order page then offers "Platite"
+   * (`payOrder`, `src/lib/schemas/payment.ts`).
    */
   paymentRedirectUrl: string | null;
 };
