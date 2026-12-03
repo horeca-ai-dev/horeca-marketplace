@@ -44,6 +44,7 @@ pnpm test:rls            # RLS policies: real migrations on a throwaway database
 pnpm test:e2e            # Playwright, against an ALREADY RUNNING app (E2E_BASE_URL, default localhost:3000; places real orders) — README → Testing
 pnpm search:reindex      # rebuild Meilisearch from Postgres
 pnpm samples:csv         # regenerate the sample import CSVs in docs/samples/csv/ from the seed products
+pnpm exec tsx tools/scraper/cli.ts --contact you@example.com   # D11-A3 scraper: ~40 products each from two shops → .seed-private/scraped/ (never committed; tools/scraper/README.md)
 SMOKE_BASE_URL=… SMOKE_BASIC_AUTH_USER=… SMOKE_BASIC_AUTH_PASS=… scripts/smoke-g0.sh   # G0 smoke test (CI runs it after each staging deploy)
 SMOKE_BASE_URL=https://horeca.bogdandelic.online scripts/smoke-production.sh   # read-only production smoke (CI, after each production deploy)
 scripts/next-version.sh <sha>   # next release tag from the Conventional Commits (CI release job)
