@@ -5,8 +5,9 @@
 #
 # Traffic: visitor → friend's public proxy (TLS) → Tailscale → <SERVER_TAILSCALE_IP>:8081 → THIS server
 #          block → 127.0.0.1:3101 (web, WEB_PORT) / 127.0.0.1:8126 (Mailpit UI, MAILPIT_UI_PORT)
+#          / 127.0.0.1:3111 (mock-services, MOCK_SERVICES_HOST_PORT — /gateway/pay/{id} only)
 # Staging and production share <SERVER_TAILSCALE_IP>:8081 and are told apart by server_name. Production (D5-A1):
-# horeca.bogdandelic.online → 127.0.0.1:3102 / 127.0.0.1:8127.
+# horeca.bogdandelic.online → 127.0.0.1:3102 / 127.0.0.1:8127 / 127.0.0.1:3112.
 
 # Catch-all for <SERVER_TAILSCALE_IP>:8081: a request whose Host matches neither our staging nor our production
 # server_name (an IP, a scanner, a wrong domain) gets 444 — Nginx closes the connection without an
@@ -73,9 +74,23 @@ server {
         proxy_read_timeout 1h;                                 # keep the WebSocket open
     }
 
-    # TODO(D10): mock-services — card gateway's hosted page and API (decision 012 §6, §8).
-    # location /gateway/ {
-    #     proxy_pass http://127.0.0.1:<MOCK_SERVICES_STAGING_PORT>;
-    #     ... same headers as location / ...
-    # }
+    # mock-services — ONLY the card gateway's hosted page (decision 012 §6, §8; D11-A4). The buyer's
+    # browser needs nothing else: the payments API (/gateway/payments…), the admin page (/gateway/admin)
+    # and the stock API (/suppliers/…) fall through to `location /` (the app answers 404).
+    # A regex with the gateway's own id rule (src/mock-services/gateway.ts), not a prefix: proxy_pass
+    # without a URI forwards the RAW request URI, and mock-services' URL parser turns `\` into `/` and
+    # resolves `..`, so a prefix location would let /gateway/pay/..\payments reach /gateway/payments.
+    # Nginx matches the decoded, normalised URI, so %5c / %2e%2e variants cannot match either.
+    # Basic auth of the server block applies here too (the buyer is already logged in to it).
+    # Quoted: the {1,64} would otherwise open an Nginx block.
+    location ~ "^/gateway/pay/[A-Za-z0-9_-]{1,64}$" {
+        proxy_pass http://127.0.0.1:3111;   # = MOCK_SERVICES_HOST_PORT in /opt/horeca/staging/.env
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;   # passed through, never $scheme
+        proxy_set_header Authorization "";   # the basic-auth credentials stop here
+    }
 }
