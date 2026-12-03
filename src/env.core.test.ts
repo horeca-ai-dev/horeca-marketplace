@@ -223,3 +223,23 @@ describe("mock-services role (D6-A3)", () => {
     expect(() => assertEnv("mock-services")).toThrow(/MOCK_DEFAULT_STOCK/);
   });
 });
+
+describe("PAYMENT_CALLBACK_URL (optional, web)", () => {
+  it("may be unset or empty (the servers' Compose passes an empty value when it is not set)", () => {
+    vi.stubEnv("PAYMENT_CALLBACK_URL", "");
+    expect(env.PAYMENT_CALLBACK_URL).toBeUndefined();
+  });
+
+  it("must be an http(s) URL when set — the web refuses to start otherwise", () => {
+    vi.stubEnv("SKIP_ENV_VALIDATION", "");
+    vi.stubEnv("NEXT_PHASE", "");
+    vi.stubEnv("PAYMENT_CALLBACK_URL", "http://web:3000/api/payments/callback");
+    expect(env.PAYMENT_CALLBACK_URL).toBe(
+      "http://web:3000/api/payments/callback",
+    );
+    for (const bad of ["web:3000/api/payments/callback", "ftp://web/cb"]) {
+      vi.stubEnv("PAYMENT_CALLBACK_URL", bad);
+      expect(() => assertEnv("web")).toThrow(/PAYMENT_CALLBACK_URL/);
+    }
+  });
+});

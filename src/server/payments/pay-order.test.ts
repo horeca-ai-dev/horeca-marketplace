@@ -2,11 +2,11 @@
  * The checks payOrder makes BEFORE it touches the database or the gateway — the area and the input (D11-B2a).
  * The payment itself is tested against Postgres and the mock gateway in tests/integration/place-order.test.ts.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { payOrderSchema } from "@/lib/schemas/payment";
 import { NotFound } from "@/server/domain/errors";
 import { ACTORS } from "@/server/domain/testing/authz-harness";
-import { payOrder } from "./pay-order";
+import { paymentCallbackUrl, payOrder } from "./pay-order";
 
 const { buyerOwner, buyerMember, supplierOwner, supplierMember, platform } =
   ACTORS;
@@ -42,5 +42,25 @@ describe("payOrder: refused before the database", () => {
         payOrder(actor, { orderId: "not-a-uuid" }),
       ).rejects.toBeInstanceOf(NotFound);
     }
+  });
+});
+
+describe("paymentCallbackUrl", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is APP_URL + /api/payments/callback when PAYMENT_CALLBACK_URL is unset", () => {
+    vi.stubEnv("APP_URL", "https://staging.example.test");
+    vi.stubEnv("PAYMENT_CALLBACK_URL", "");
+    expect(paymentCallbackUrl()).toBe(
+      "https://staging.example.test/api/payments/callback",
+    );
+  });
+
+  it("is PAYMENT_CALLBACK_URL when set (the servers: the web container on the Compose network)", () => {
+    vi.stubEnv("APP_URL", "https://staging.example.test");
+    vi.stubEnv("PAYMENT_CALLBACK_URL", "http://web:3000/api/payments/callback");
+    expect(paymentCallbackUrl()).toBe("http://web:3000/api/payments/callback");
   });
 });

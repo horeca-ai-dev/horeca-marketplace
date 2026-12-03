@@ -86,6 +86,12 @@ const schema = {
   PAYMENT_GATEWAY_URL: url,
   PAYMENT_GATEWAY_API_KEY: nonEmpty,
   PAYMENT_WEBHOOK_SECRET: secret32,
+  /**
+   * Where the gateway POSTs its signed events (D11-B2). Optional: unset = APP_URL + /api/payments/callback. On the
+   * servers it is the web container's address on the Compose network (http://web:3000/api/payments/callback),
+   * because the public staging URL is behind basic auth and mock-services would get 401 there.
+   */
+  PAYMENT_CALLBACK_URL: httpUrl.optional(),
   SUPPLIER_API_URL: url,
   SUPPLIER_API_KEY: nonEmpty,
 
@@ -143,6 +149,7 @@ const ROLE_KEYS = {
     "PAYMENT_GATEWAY_URL",
     "PAYMENT_GATEWAY_API_KEY",
     "PAYMENT_WEBHOOK_SECRET",
+    "PAYMENT_CALLBACK_URL",
     "SUPPLIER_API_URL",
     "SUPPLIER_API_KEY",
     "AI_ENABLED",
@@ -366,6 +373,9 @@ export const env = {
   /** HMAC-SHA256 secret for payment callbacks (shared with mock-services). */
   get PAYMENT_WEBHOOK_SECRET() {
     return read("PAYMENT_WEBHOOK_SECRET");
+  },
+  get PAYMENT_CALLBACK_URL() {
+    return read("PAYMENT_CALLBACK_URL");
   },
   /** mock-services supplier stock API base URL (decision 012 §7). */
   get SUPPLIER_API_URL() {

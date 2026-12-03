@@ -49,6 +49,17 @@ const log = getLogger("payments");
 /** Where the gateway POSTs its signed events (the route handler of D11-B2c). */
 export const PAYMENT_CALLBACK_PATH = "/api/payments/callback";
 
+/**
+ * The callback address sent to the gateway: PAYMENT_CALLBACK_URL when set (on the servers the web container's
+ * internal address — the public staging URL is behind basic auth), otherwise APP_URL + the path.
+ */
+export function paymentCallbackUrl(): string {
+  return (
+    env.PAYMENT_CALLBACK_URL ??
+    new URL(PAYMENT_CALLBACK_PATH, env.APP_URL).toString()
+  );
+}
+
 export type PaymentDeps = { provider?: PaymentProvider };
 
 /** One payment attempt as the gateway is asked about it. */
@@ -223,7 +234,7 @@ async function askGateway(
           `/buyer/orders/${attempt.orderId}/confirmation`,
           env.APP_URL,
         ).toString(),
-        callbackUrl: new URL(PAYMENT_CALLBACK_PATH, env.APP_URL).toString(),
+        callbackUrl: paymentCallbackUrl(),
         description: attempt.orderNumber,
       },
       attempt.idempotencyKey,
