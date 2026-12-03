@@ -919,6 +919,20 @@
       "description": "Stanje ovog dobavljača i sva njegova knjiženja, najnovija prva.",
       "back": "Svi dobavljači"
     },
+    "rate": {
+      "heading": "Podrazumijevana stopa provizije",
+      "value": "{rate} %",
+      "help": "Važi samo za porudžbine poslate poslije izmjene: postojeće porudžbine zadržavaju stopu sa kojom su poslate. Dobavljači sa posebnom stopom zadržavaju svoju.",
+      "change": "Promijenite stopu",
+      "field": "Stopa (%)",
+      "fieldHelp": "Od 0 do 100, sa najviše dvije decimale, na primjer 8 ili 8,5.",
+      "submit": "Sačuvajte stopu",
+      "saved": "Podrazumijevana stopa provizije je sada {rate} %."
+    },
+    "dialog": {
+      "cancel": "Odustanite",
+      "saving": "Čuvamo…"
+    },
     "errors": {
       "generic": "Nešto nije u redu. Pokušajte ponovo.",
       "invalid": "Provjerite unijete podatke i pokušajte ponovo.",
