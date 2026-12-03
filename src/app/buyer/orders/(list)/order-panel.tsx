@@ -8,7 +8,10 @@
  * No pro-forma yet: its PDF, the download route and "the invoice link in the order detail" are D13-B1 (and a card
  * order cannot be placed before D11-B2). The buyer's order timeline is D12-A1.
  *
- * No "use client": the page renders it on the server as the SidePanel's children.
+ * While the order is `unpaid` (`canPayOrder`) it also holds „Platite" (D11-A5) under the facts — the panel's one
+ * primary button; the list page has no other.
+ *
+ * No "use client": the page renders it on the server as the SidePanel's children (the button is a client component).
  */
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -16,10 +19,12 @@ import {
   DeliveryAddress,
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
+import { PayOrderButton } from "@/components/domain/orders/pay-order-button";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatDate, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
+import { canPayOrder } from "@/lib/orders/pay";
 import type { OrderDetail } from "@/lib/schemas/order";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
@@ -61,6 +66,7 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
           </Fact>
         ) : null}
       </dl>
+      {canPayOrder(order) ? <PayOrderButton orderId={order.id} /> : null}
 
       <section aria-labelledby="order-sub-orders" className={SECTION}>
         <h3 id="order-sub-orders" className="text-base font-medium">
