@@ -1,0 +1,7 @@
+﻿sku;name;description;brand;gtin;mpn;unit;min_order_qty;order_step;base_price;vat_rate_bps;status;material;pack_qty;dishwasher_safe;volume_ml;glass_type
+SS-2003;Čaša za vodu Morača Staklo Izvor 300 ml;;Morača Staklo;;;piece;24;12;0,95;2100;;glass;;true;300;water
+SS-2004;Čaša za crno vino Morača Staklo Vranac 450 ml, kutija 6 kom;Kaljeno staklo, visoka stopa.;Morača Staklo;;;box;1;1;16,80;2100;;glass;6;true;450;wine
+SS-2006;Čaša za bijelo vino Morača Staklo Krstač 350 ml, kutija 6 kom;;Morača Staklo;;;box;1;1;15,60;2100;;glass;6;true;350;wine
+SS-2011;Čaša za pivo Morača Staklo Točeno 500 ml, kutija 6 kom;;Morača Staklo;;;box;1;1;13,20;2100;;glass;6;true;500;beer
+SS-2012;Čaša za koktele Morača Staklo Riva 250 ml, kutija 6 kom;;Morača Staklo;;;box;1;1;17,40;2100;;glass;6;true;250;cocktail
+SS-2013;Čašica za rakiju Morača Staklo Loza 40 ml, kutija 12 kom;;Morača Staklo;;;box;1;1;10,80;2100;;glass;12;true;40;shot
