@@ -13,7 +13,11 @@
  *   direction comes from the sign (ledger-view.ts), not from the type.
  * - Stacked rows (< 768 px) have no column headers, so there the "U Vašu korist" column carries the row's ONE amount
  *   with its direction word ("Na Vaš teret 7,00 €"), and the "Na Vaš teret" column is left out.
- * - "Referenca": a sub-order entry links to that sub-order's side panel on /supplier/orders; a platform entry
+ * - `view` (ledger-view.ts): the `supplier` reads "U Vašu korist" / "Na Vaš teret", the `admin` reads the same two
+ *   columns as "U korist dobavljača" / "Na teret dobavljača" — the same sign rule, the platform's wording. The two
+ *   catalogue namespaces (`VIEWS`) have the same keys.
+ * - "Referenca": a sub-order entry links to that sub-order's side panel on /supplier/orders (the admin sees the
+ *   number as text: the admin's order screen does not exist yet); a platform entry
  *   (payout, adjustment, commission payment) shows its bank reference. "Napomena" is the platform's note on those
  *   entries; a sub-order entry has none (`entryNote`, ledger-view.ts).
  * - As the table narrows, the note goes first (`low`), then the reference (`medium`).
@@ -28,7 +32,11 @@ import {
 import { EmptyState } from "@/components/domain/empty-state";
 import { MoneyText } from "@/components/domain/money-text";
 import { Button } from "@/components/ui/button";
-import { entryDirection, entryNote } from "@/lib/ledger/ledger-view";
+import {
+  entryDirection,
+  entryNote,
+  type LedgerView,
+} from "@/lib/ledger/ledger-view";
 import type { LedgerEntry } from "@/lib/schemas/ledger";
 
 export type LedgerRow = LedgerEntry & {
@@ -38,7 +46,24 @@ export type LedgerRow = LedgerEntry & {
 
 const ORDERS_HREF = "/supplier/orders";
 
-/** The sub-order's side panel on the sub-order list (D10-A1). */
+/**
+ * Per view: the catalogue namespace, where the empty state's one action goes, and whether a sub-order number is a
+ * link (the supplier's sub-order list exists; the admin's order screen is still a placeholder).
+ */
+const VIEWS = {
+  supplier: {
+    namespace: "supplierLedger",
+    emptyHref: ORDERS_HREF,
+    linksSubOrders: true,
+  },
+  admin: {
+    namespace: "adminLedger.entries",
+    emptyHref: "/admin/commission",
+    linksSubOrders: false,
+  },
+} as const;
+
+/** The sub-order's side panel on the supplier's sub-order list (D10-A1). */
 function subOrderHref(subOrderId: string): string {
   return `${ORDERS_HREF}?${new URLSearchParams({ open: subOrderId })}`;
 }
@@ -55,11 +80,14 @@ function unsigned(cents: number): bigint {
 export function LedgerEntriesTable({
   rows,
   pagination,
+  view = "supplier",
 }: {
   rows: LedgerRow[];
   pagination: { page: number; pageSize: number; total: number };
+  view?: LedgerView;
 }) {
-  const t = useTranslations("supplierLedger");
+  const { namespace, emptyHref, linksSubOrders } = VIEWS[view];
+  const t = useTranslations(namespace);
 
   const col = dataTableColumns<LedgerRow>();
   const columns = col.columns([
@@ -77,7 +105,7 @@ export function LedgerEntriesTable({
       header: t("columns.reference"),
       cell: ({ row }) => {
         const { subOrderId, subOrderNumber, reference } = row.original;
-        if (subOrderId)
+        if (subOrderId && linksSubOrders)
           return (
             <Link
               href={subOrderHref(subOrderId)}
@@ -86,7 +114,8 @@ export function LedgerEntriesTable({
               {subOrderNumber ?? reference}
             </Link>
           );
-        return reference ?? <Dash />;
+        const text = subOrderId ? (subOrderNumber ?? reference) : reference;
+        return text ?? <Dash />;
       },
       meta: { mobile: "meta", priority: "medium" },
     }),
@@ -140,7 +169,7 @@ export function LedgerEntriesTable({
       message={t("empty.none")}
       action={
         <Button asChild variant="secondary">
-          <Link href={ORDERS_HREF}>{t("empty.noneAction")}</Link>
+          <Link href={emptyHref}>{t("empty.noneAction")}</Link>
         </Button>
       }
     />

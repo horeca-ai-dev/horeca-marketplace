@@ -888,6 +888,66 @@
       "noneAction": "Pogledajte porudžbine"
     }
   },
+  "adminLedger": {
+    "description": "Šta platforma duguje dobavljačima i šta dobavljači duguju platformi. Svi iznosi se računaju iz knjiženja.",
+    "kpis": {
+      "label": "Ukupno za sve dobavljače",
+      "owedToSuppliers": "Platforma duguje dobavljačima",
+      "owedBySuppliers": "Dobavljači duguju platformi",
+      "commission": "Provizija platforme",
+      "paidOut": "Isplaćeno dobavljačima"
+    },
+    "suppliers": {
+      "caption": "Dobavljači i stanja",
+      "columns": {
+        "supplier": "Dobavljač",
+        "status": "Status",
+        "commission": "Provizija",
+        "paidOut": "Isplaćeno",
+        "platformOwes": "Platforma duguje",
+        "supplierOwes": "Dobavljač duguje"
+      },
+      "settled": "Izmireno",
+      "empty": {
+        "none": "Još nema dobavljača. Kada dodate prvog dobavljača, ovdje će se pojaviti njegovo stanje i provizija.",
+        "noneAction": "Otvorite dobavljače"
+      }
+    },
+    "supplier": {
+      "description": "Stanje ovog dobavljača i sva njegova knjiženja, najnovija prva.",
+      "back": "Svi dobavljači"
+    },
+    "balance": {
+      "heading": "Stanje",
+      "platformOwes": "Platforma duguje dobavljaču {amount}",
+      "supplierOwes": "Dobavljač duguje platformi {amount}",
+      "settled": "Stanje je izmireno: {amount}"
+    },
+    "entries": {
+      "caption": "Knjiženja dobavljača",
+      "columns": {
+        "date": "Datum",
+        "type": "Vrsta",
+        "reference": "Referenca",
+        "note": "Napomena",
+        "credit": "U korist dobavljača",
+        "debit": "Na teret dobavljača"
+      },
+      "types": {
+        "sale": "Prodaja",
+        "commission": "Provizija",
+        "sale_reversal": "Storno prodaje",
+        "commission_reversal": "Storno provizije",
+        "payout": "Isplata",
+        "adjustment": "Ispravka",
+        "commission_payment": "Uplata provizije"
+      },
+      "empty": {
+        "none": "Ovaj dobavljač još nema knjiženja. Ovdje će se pojaviti prodaje i provizije čim kupac naruči njegove proizvode, kao i isplate, uplate provizije i ispravke koje evidentirate.",
+        "noneAction": "Nazad na sve dobavljače"
+      }
+    }
+  },
   "buyerOrders": {
     "description": "Vaše porudžbine, najnovije prve. Svaka je podijeljena po dobavljačima: svaki dio ima svoj način kupovine i status.",
     "caption": "Moje porudžbine",

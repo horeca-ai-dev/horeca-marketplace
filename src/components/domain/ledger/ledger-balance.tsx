@@ -2,6 +2,10 @@
  * LedgerBalance (DESIGN.md → Components, Ledger): a supplier's balance as a sentence in words, never a bare + / −:
  * "Platforma Vam duguje 1.234,56 €", "Dugujete platformi 1.234,56 €" or "Stanje je izmireno: 0,00 €".
  *
+ * `view` chooses who reads it. The supplier is addressed ("Vam"); the admin reads about a third party, from the
+ * platform's side: "Platforma duguje dobavljaču 1.234,56 €" / "Dobavljač duguje platformi 1.234,56 €". The sign rule
+ * is the same for both (ledger-view.ts): only the wording differs.
+ *
  * Built from existing patterns only: a small muted label above one `text-xl` line, as the import report's figures
  * (import-report.tsx); the amount in the sentence is proportional (DESIGN.md → Figures: "the ledger balance
  * sentence"), formatted by formatMoney like every other amount inside a sentence. Formatting only — the balance is
@@ -9,18 +13,30 @@
  *
  * `LEDGER_BALANCE_SKELETON` is its loading state at the same size, for loading.tsx.
  *
- * No "use client": a Server Component (the supplier's page) and the admin's drill-down (D11-A2) can both use it.
+ * No "use client": a Server Component (the supplier's page, the admin's page of one supplier) can use it.
  */
 import { useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/format";
-import { balanceStatement } from "@/lib/ledger/ledger-view";
+import { balanceStatement, type LedgerView } from "@/lib/ledger/ledger-view";
 
 /** The block: label, 2 px, the sentence; 32 px to the table below (PageHeader's spacing between sections). */
 const BLOCK = "mb-8 flex flex-col gap-0.5";
 
-export function LedgerBalance({ balanceCents }: { balanceCents: number }) {
-  const t = useTranslations("supplierLedger.balance");
+/** Both namespaces have the same keys: heading, platformOwes, supplierOwes, settled. */
+const NAMESPACE = {
+  supplier: "supplierLedger.balance",
+  admin: "adminLedger.balance",
+} as const;
+
+export function LedgerBalance({
+  balanceCents,
+  view = "supplier",
+}: {
+  balanceCents: number;
+  view?: LedgerView;
+}) {
+  const t = useTranslations(NAMESPACE[view]);
   const { kind, amountCents } = balanceStatement(balanceCents);
   return (
     <section aria-labelledby="ledger-balance" className={BLOCK}>
