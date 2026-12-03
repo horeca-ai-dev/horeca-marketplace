@@ -360,6 +360,31 @@ describe("paymentStatus", () => {
     expect(() => paymentStatus(-1, 0)).toThrow(RangeError);
     expect(() => paymentStatus(100, 0.5)).toThrow(RangeError);
   });
+
+  it("property (D11-B3): each status holds exactly when its rule does", () => {
+    const amount = fc.oneof(
+      fc.constant(0),
+      fc.integer({ min: 1, max: 100 }),
+      fc.integer({ min: 0, max: 100_000_000 }),
+    );
+    fc.assert(
+      fc.property(amount, amount, (due, paid) => {
+        const status = paymentStatus(due, paid);
+        expect(status === "refund_due").toBe(paid > due);
+        expect(status === "not_applicable").toBe(due === 0 && paid === 0);
+        expect(status === "paid").toBe(due > 0 && paid === due);
+        expect(status === "unpaid").toBe(paid < due);
+      }),
+    );
+    // And when paid = due is generated on purpose (two random numbers rarely meet).
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 100_000_000 }), (due) => {
+        expect(paymentStatus(due, due)).toBe(
+          due === 0 ? "not_applicable" : "paid",
+        );
+      }),
+    );
+  });
 });
 
 describe("ledger functions reject bad input", () => {
