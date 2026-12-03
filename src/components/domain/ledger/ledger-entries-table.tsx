@@ -15,7 +15,7 @@
  *   with its direction word ("Na Vaš teret 7,00 €"), and the "Na Vaš teret" column is left out.
  * - `view` (ledger-view.ts): the `supplier` reads "U Vašu korist" / "Na Vaš teret", the `admin` reads the same two
  *   columns as "U korist dobavljača" / "Na teret dobavljača" — the same sign rule, the platform's wording. The two
- *   catalogue namespaces (`VIEWS`) have the same keys.
+ *   catalogue namespaces (`VIEWS`) have the same keys. The entry-type labels are one set for both (`ledger.types`).
  * - "Referenca": a sub-order entry links to that sub-order's side panel on /supplier/orders (the admin sees the
  *   number as text: the admin's order screen does not exist yet); a platform entry
  *   (payout, adjustment, commission payment) shows its bank reference. "Napomena" is the platform's note on those
@@ -88,6 +88,7 @@ export function LedgerEntriesTable({
 }) {
   const { namespace, emptyHref, linksSubOrders } = VIEWS[view];
   const t = useTranslations(namespace);
+  const tType = useTranslations("ledger.types");
 
   const col = dataTableColumns<LedgerRow>();
   const columns = col.columns([
@@ -97,7 +98,7 @@ export function LedgerEntriesTable({
     }),
     col.accessor("type", {
       header: t("columns.type"),
-      cell: ({ getValue }) => t(`types.${getValue()}`),
+      cell: ({ getValue }) => tType(getValue()),
       meta: { mobile: "title" },
     }),
     col.display({
@@ -123,7 +124,7 @@ export function LedgerEntriesTable({
       id: "note",
       header: t("columns.note"),
       cell: ({ row }) =>
-        entryNote(row.original, t(`types.${row.original.type}`)) ?? <Dash />,
+        entryNote(row.original, tType(row.original.type)) ?? <Dash />,
       meta: { mobile: "hidden", priority: "low" },
     }),
     col.display({
@@ -181,7 +182,7 @@ export function LedgerEntriesTable({
       columns={columns}
       data={rows}
       getRowId={(row) => String(row.id)}
-      rowLabel={(row) => `${t(`types.${row.type}`)} ${row.date}`}
+      rowLabel={(row) => `${tType(row.type)} ${row.date}`}
       density="compact"
       empty={empty}
       pagination={pagination}

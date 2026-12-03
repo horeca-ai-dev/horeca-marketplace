@@ -857,6 +857,17 @@
       "contact": "Kontakt: {contact}"
     }
   },
+  "ledger": {
+    "types": {
+      "sale": "Prodaja",
+      "commission": "Provizija",
+      "sale_reversal": "Storno prodaje",
+      "commission_reversal": "Storno provizije",
+      "payout": "Isplata",
+      "adjustment": "Ispravka",
+      "commission_payment": "Uplata provizije"
+    }
+  },
   "supplierLedger": {
     "description": "Šta Vam platforma duguje i šta Vi dugujete platformi, sa svim knjiženjima, najnovija prva.",
     "balance": {
@@ -873,15 +884,6 @@
       "note": "Napomena",
       "credit": "U Vašu korist",
       "debit": "Na Vaš teret"
-    },
-    "types": {
-      "sale": "Prodaja",
-      "commission": "Provizija",
-      "sale_reversal": "Storno prodaje",
-      "commission_reversal": "Storno provizije",
-      "payout": "Isplata",
-      "adjustment": "Ispravka",
-      "commission_payment": "Uplata provizije"
     },
     "empty": {
       "none": "Još nemate knjiženja. Ovdje će se pojaviti prodaje i provizije čim kupac naruči Vaše proizvode, kao i isplate koje Vam platforma izvrši.",
@@ -932,15 +934,6 @@
         "note": "Napomena",
         "credit": "U korist dobavljača",
         "debit": "Na teret dobavljača"
-      },
-      "types": {
-        "sale": "Prodaja",
-        "commission": "Provizija",
-        "sale_reversal": "Storno prodaje",
-        "commission_reversal": "Storno provizije",
-        "payout": "Isplata",
-        "adjustment": "Ispravka",
-        "commission_payment": "Uplata provizije"
       },
       "empty": {
         "none": "Ovaj dobavljač još nema knjiženja. Ovdje će se pojaviti prodaje i provizije čim kupac naruči njegove proizvode, kao i isplate, uplate provizije i ispravke koje evidentirate.",
