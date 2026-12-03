@@ -6,6 +6,7 @@
 #
 # Traffic: visitor → friend's public proxy (TLS) → Tailscale → <SERVER_TAILSCALE_IP>:8081 → THIS server
 #          block → 127.0.0.1:3102 (web, WEB_PORT) / 127.0.0.1:8127 (Mailpit UI, MAILPIT_UI_PORT)
+#          / 127.0.0.1:3112 (mock-services, MOCK_SERVICES_HOST_PORT — /gateway/pay/{id} only)
 # Differences from staging: no basic auth for the app (production is public; the app's own login
 # protects everything except login/registration), and basic auth on /_mail/ only, with its own file.
 
@@ -60,10 +61,21 @@ server {
         proxy_read_timeout 1h;                                 # keep the WebSocket open
     }
 
-    # TODO(D10): mock-services — card gateway's hosted page and API (decision 012 §6, §8); its admin
-    # page behind basic auth here too.
-    # location /gateway/ {
-    #     proxy_pass http://127.0.0.1:<MOCK_SERVICES_PRODUCTION_PORT>;
-    #     ... same headers as location / ...
-    # }
+    # mock-services — ONLY the card gateway's hosted page (decision 012 §6, §8; D11-A4). The buyer's
+    # browser needs nothing else: the payments API (/gateway/payments…), the admin page (/gateway/admin)
+    # and the stock API (/suppliers/…) fall through to `location /` (the app answers 404).
+    # A regex with the gateway's own id rule (src/mock-services/gateway.ts), not a prefix: proxy_pass
+    # without a URI forwards the RAW request URI, and mock-services' URL parser turns `\` into `/` and
+    # resolves `..`, so a prefix location would let /gateway/pay/..\payments reach /gateway/payments.
+    # Nginx matches the decoded, normalised URI, so %5c / %2e%2e variants cannot match either.
+    # Quoted: the {1,64} would otherwise open an Nginx block.
+    location ~ "^/gateway/pay/[A-Za-z0-9_-]{1,64}$" {
+        proxy_pass http://127.0.0.1:3112;   # = MOCK_SERVICES_HOST_PORT in /opt/horeca/production/.env
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;   # passed through, never $scheme
+    }
 }
