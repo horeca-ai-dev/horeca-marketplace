@@ -17,6 +17,7 @@ import { processEmailSend } from "@/server/jobs/email-send";
 import { processImagePurge } from "@/server/jobs/image-purge";
 import { processImageResize } from "@/server/jobs/image-resize";
 import { processInvoiceRender } from "@/server/jobs/invoice-render";
+import { processPaymentEvent } from "@/server/jobs/payment-event";
 import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
 import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
@@ -65,6 +66,11 @@ async function main() {
   await handle("image.purge", (data) => processImagePurge(data));
 
   await handle("invoice.render", (data) => processInvoiceRender(data));
+
+  // Card payment events (D11-B2d): the processor asks the gateway and throws when it does not answer → retried.
+  await handle("payment.event", (data) =>
+    processPaymentEvent(data).then(() => undefined),
+  );
 
   await handle("supplier.submit", (data, job) =>
     processSupplierSubmit(data, {

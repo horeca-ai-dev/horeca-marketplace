@@ -59,8 +59,8 @@ export const queues = {
   "supplier.submit": z.strictObject({ subOrderId: z.uuid() }),
   /**
    * One signed gateway event (D11-B2c). Enqueued by the payment callback route after the signature check; processed by
-   * the worker in D11-B2d, which dedupes on `eventId` and asks the gateway itself for the payment's state — the job
-   * carries the two ids only, never the event's amount or status.
+   * the worker (`payment-event.ts`, D11-B2d), which dedupes on `eventId` and asks the gateway itself for the payment's
+   * state — the job carries the two ids only, never the event's amount or status.
    */
   "payment.event": z.strictObject({
     eventId: gatewayId,
@@ -91,6 +91,12 @@ export type QueueName = keyof typeof queues;
 export type Payload<Q extends QueueName> = z.infer<(typeof queues)[Q]>;
 
 export const QUEUE_NAMES = Object.keys(queues) as QueueName[];
+
+/**
+ * pg-boss retries of one payment event (D11-B2d): the processor throws when the gateway does not answer, so the job is
+ * tried 5 more times, 30 seconds apart. Set by the callback route when it enqueues.
+ */
+export const PAYMENT_EVENT_RETRY = { retryLimit: 5, retryDelay: 30 } as const;
 
 /** pg-boss retries of one supplier submission: 5 more tries, a minute apart; the last one marks it `failed`. */
 export const SUPPLIER_SUBMIT_RETRY = { retryLimit: 5, retryDelay: 60 } as const;

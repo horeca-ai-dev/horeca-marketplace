@@ -52,7 +52,9 @@ import { closeEmail } from "@/server/email/send";
 import { stopWebBoss } from "@/server/jobs/boss";
 import { processEmailSend } from "@/server/jobs/email-send";
 import { createLogger } from "@/server/logger";
+import { processPaymentEvent } from "@/server/jobs/payment-event";
 import {
+  GatewayError,
   httpPaymentProvider,
   type CreatePaymentRequest,
   type PaymentProvider,
@@ -77,6 +79,7 @@ const {
   cartItems,
   payments,
   orderPayments,
+  paymentEvents,
 } = schema;
 
 const run = randomBytes(4).toString("hex");
@@ -343,6 +346,12 @@ afterAll(async () => {
   );
   await owner.execute(
     sql`delete from order_payments where order_id in (${mine})`,
+  );
+  await owner.execute(
+    sql`delete from payment_events where payment_id in (select id from payments where order_id in (${mine}))`,
+  );
+  await owner.execute(
+    sql`delete from audit_log where entity_type = 'payment' and entity_id in (select id::text from payments where order_id in (${mine}))`,
   );
   await owner.execute(sql`delete from payments where order_id in (${mine})`);
   await owner.execute(sql`delete from sub_orders where order_id in (${mine})`);
@@ -1069,6 +1078,7 @@ describe('card payment: started after the checkout, picked up again by "Platite"
   it("checkout with a card part: one `pending` attempt for the platform part only, the buyer is sent to its page", async () => {
     const sent: CreatePaymentRequest[] = [];
     const spy: PaymentProvider = {
+      ...httpPaymentProvider,
       createPayment: (request, key) => {
         sent.push(request);
         return httpPaymentProvider.createPayment(request, key);
@@ -1173,6 +1183,7 @@ describe('card payment: started after the checkout, picked up again by "Platite"
 
   it("a gateway answer for another payment or another amount is not used: `unavailable`, the attempt stays `created`", async () => {
     const lying: PaymentProvider = {
+      ...httpPaymentProvider,
       createPayment: async (request, key) => ({
         ...(await httpPaymentProvider.createPayment(request, key)),
         amountCents: request.amountCents + 1,
@@ -1184,6 +1195,7 @@ describe('card payment: started after the checkout, picked up again by "Platite"
       await payOrder(aOwner, { orderId: order.id }, { provider: lying }),
     ).toEqual({ status: "unavailable" });
     const otherReference: PaymentProvider = {
+      ...httpPaymentProvider,
       createPayment: async (request, key) => ({
         ...(await httpPaymentProvider.createPayment(request, key)),
         reference: randomUUID(),
@@ -1317,6 +1329,378 @@ describe('card payment: started after the checkout, picked up again by "Platite"
       payOrder(aOwner, { orderId: randomUUID() }),
     ).rejects.toBeInstanceOf(NotFound);
     expect(await paymentsOf(order.id)).toHaveLength(1);
+  });
+});
+
+// ───────────────────────── payment events: the worker (D11-B2d) ─────────────────────────
+
+describe("payment events: the worker asks the gateway and books what it says", () => {
+  const paymentsOf = (orderId: string) =>
+    owner
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId))
+      .orderBy(payments.createdAt);
+  const receiptsOf = (orderId: string) =>
+    owner
+      .select()
+      .from(orderPayments)
+      .where(eq(orderPayments.orderId, orderId));
+  const statusOf = async (orderId: string) =>
+    (
+      await owner
+        .select({ s: orders.paymentStatus })
+        .from(orders)
+        .where(eq(orders.id, orderId))
+    )[0]!.s;
+  /** An order of buyer A: Alfa by card (24.20), and Beta direct when asked. */
+  const cardOrder = async (withDirect = false) => {
+    await fill(aMember, [
+      ["AL-1", 2],
+      ...(withDirect ? [["BE-1", 1] as [string, number]] : []),
+    ]);
+    const modes: Record<string, PurchaseMode> = { [alfa]: "platform" };
+    if (withDirect) modes[beta] = "direct";
+    return placed(
+      await placeOrder(aMember, confirm(await getCheckout(aMember), modes)),
+    );
+  };
+  /** The buyer enters a test card on the gateway's page; answers the gateway's payment id. */
+  const payWith = async (orderId: string, card: string) => {
+    const [attempt] = await paymentsOf(orderId);
+    gateway.payWithCard(attempt!.providerRef!, card);
+    return attempt!.providerRef!;
+  };
+  const newEventId = () => `evt_test${randomBytes(6).toString("hex")}`;
+
+  it("paid: the attempt `succeeded`, one receipt of its amount + audit, the order paid; the CARD sub-order's e-mail and submission are enqueued — the direct one's not again", async () => {
+    const order = await cardOrder(true);
+    const card = order.subOrders.find((s) => s.mode === "platform")!;
+    const direct = order.subOrders.find((s) => s.mode === "direct")!;
+    const gatewayId = await payWith(order.id, TEST_CARDS.success);
+
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("succeeded");
+
+    const [attempt] = await paymentsOf(order.id);
+    expect(attempt).toMatchObject({
+      status: "succeeded",
+      providerRef: gatewayId,
+    });
+    const receipts = await receiptsOf(order.id);
+    expect(
+      receipts.map((r) => [
+        r.type,
+        r.amountCents,
+        r.paymentId,
+        r.recordedByUserId,
+      ]),
+    ).toEqual([["receipt", 2420, attempt!.id, null]]);
+    const audit = await owner
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.entityId, attempt!.id));
+    expect(audit).toEqual([
+      expect.objectContaining({
+        action: "payment.receipt",
+        entityType: "payment",
+        actorUserId: null,
+        after: expect.objectContaining({ amountCents: 2420, currency: "EUR" }),
+      }),
+    ]);
+    expect(await statusOf(order.id)).toBe("paid");
+    const [sub] = await owner
+      .select({ s: subOrders.orderPaymentStatus })
+      .from(subOrders)
+      .where(eq(subOrders.id, card.id));
+    expect(sub!.s).toBe("paid");
+
+    expect(await jobs("email.send", "id", card.id)).toEqual([
+      { template: "supplier-new-sub-order", id: card.id },
+    ]);
+    expect(await jobs("supplier.submit", "subOrderId", card.id)).toHaveLength(
+      1,
+    );
+    // The direct sub-order's jobs come from the checkout only (one each).
+    expect(await jobs("email.send", "id", direct.id)).toHaveLength(1);
+    expect(await jobs("supplier.submit", "subOrderId", direct.id)).toHaveLength(
+      1,
+    );
+  });
+
+  it("the same event again (retry / admin replay) → `duplicate`; another event of a recorded payment → `already_recorded`: nothing booked or sent twice", async () => {
+    const order = await cardOrder();
+    const card = order.subOrders[0]!;
+    const gatewayId = await payWith(order.id, TEST_CARDS.success);
+    const eventId = newEventId();
+    expect(await processPaymentEvent({ eventId, paymentId: gatewayId })).toBe(
+      "succeeded",
+    );
+    expect(await processPaymentEvent({ eventId, paymentId: gatewayId })).toBe(
+      "duplicate",
+    );
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("already_recorded");
+    expect(await receiptsOf(order.id)).toHaveLength(1);
+    expect(await jobs("supplier.submit", "subOrderId", card.id)).toHaveLength(
+      1,
+    );
+    expect(await jobs("email.send", "id", card.id)).toHaveLength(1);
+  });
+
+  it('declined: the attempt `failed`, nothing booked, nothing sent; "Platite" then starts a new attempt', async () => {
+    const order = await cardOrder();
+    const gatewayId = await payWith(order.id, TEST_CARDS.declined);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("failed");
+    expect((await paymentsOf(order.id)).map((p) => p.status)).toEqual([
+      "failed",
+    ]);
+    expect(await receiptsOf(order.id)).toEqual([]);
+    expect(await statusOf(order.id)).toBe("unpaid");
+    expect(
+      await jobs("supplier.submit", "subOrderId", order.subOrders[0]!.id),
+    ).toEqual([]);
+
+    await payOrder(aOwner, { orderId: order.id });
+    expect((await paymentsOf(order.id)).map((p) => p.status)).toEqual([
+      "failed",
+      "pending",
+    ]);
+  });
+
+  it("an event before the card was entered → `waiting`, nothing changes; the real one later books normally", async () => {
+    const order = await cardOrder();
+    const [attempt] = await paymentsOf(order.id);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: attempt!.providerRef!,
+      }),
+    ).toBe("waiting");
+    expect((await paymentsOf(order.id))[0]!.status).toBe("pending");
+    await payWith(order.id, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: attempt!.providerRef!,
+      }),
+    ).toBe("succeeded");
+  });
+
+  it("a job the gateway does not back (unknown id, or a payment that is not ours) → `unknown_payment`, nothing written", async () => {
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: "pay_doesnotexist",
+      }),
+    ).toBe("unknown_payment");
+    const foreign = gateway.createPayment(
+      {
+        amountCents: 100,
+        currency: "EUR",
+        reference: randomUUID(),
+        returnUrl: "http://localhost/r",
+        callbackUrl: "http://localhost/c",
+        description: "not ours",
+      },
+      randomUUID(),
+    );
+    gateway.payWithCard(foreign.id, TEST_CARDS.success);
+    const eventId = newEventId();
+    expect(await processPaymentEvent({ eventId, paymentId: foreign.id })).toBe(
+      "unknown_payment",
+    );
+    expect(
+      await owner
+        .select()
+        .from(paymentEvents)
+        .where(eq(paymentEvents.providerEventId, eventId)),
+    ).toEqual([]);
+  });
+
+  it("the gateway answers for another id than asked, or a reference that is not one of our ids → `unknown_payment`", async () => {
+    const order = await cardOrder();
+    const [attempt] = await paymentsOf(order.id);
+    const real = (await httpPaymentProvider.getPayment(attempt!.providerRef!))!;
+    const anyId = { getPayment: async () => real };
+    expect(
+      await processPaymentEvent(
+        { eventId: newEventId(), paymentId: "pay_askedforthis" },
+        { provider: anyId },
+      ),
+    ).toBe("unknown_payment");
+    const notUuid = {
+      getPayment: async () => ({ ...real, reference: "not-a-uuid" }),
+    };
+    expect(
+      await processPaymentEvent(
+        { eventId: newEventId(), paymentId: real.id },
+        { provider: notUuid },
+      ),
+    ).toBe("unknown_payment");
+    expect((await paymentsOf(order.id))[0]!.status).toBe("pending");
+  });
+
+  it("a card part cancelled before payment: paying the rest submits only the live part; paying the old full attempt leaves the order `refund_due` and submits nothing", async () => {
+    const twoCards = async () => {
+      await fill(aMember, [
+        ["AL-1", 2],
+        ["BE-1", 1],
+      ]);
+      const order = placed(
+        await placeOrder(
+          aMember,
+          confirm(await getCheckout(aMember), {
+            [alfa]: "platform",
+            [beta]: "platform",
+          }),
+        ),
+      );
+      const alfaSub = order.subOrders.find((s) => s.supplierOrgId === alfa)!;
+      const betaSub = order.subOrders.find((s) => s.supplierOrgId === beta)!;
+      await owner
+        .update(subOrders)
+        .set({ status: "cancelled", cancelReason: "test" })
+        .where(eq(subOrders.id, betaSub.id));
+      return { order, alfaSub, betaSub };
+    };
+
+    // The buyer pays what is left (24.20): a new attempt, paid → the order is paid; Beta's part is not sent.
+    const rest = await twoCards();
+    await payOrder(aOwner, { orderId: rest.order.id });
+    const [, restAttempt] = await paymentsOf(rest.order.id);
+    expect(restAttempt!.amountCents).toBe(2420);
+    gateway.payWithCard(restAttempt!.providerRef!, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: restAttempt!.providerRef!,
+      }),
+    ).toBe("succeeded");
+    expect(await statusOf(rest.order.id)).toBe("paid");
+    expect(
+      await jobs("supplier.submit", "subOrderId", rest.alfaSub.id),
+    ).toHaveLength(1);
+    expect(
+      await jobs("supplier.submit", "subOrderId", rest.betaSub.id),
+    ).toEqual([]);
+    expect(await jobs("email.send", "id", rest.betaSub.id)).toEqual([]);
+
+    // The buyer pays the checkout's full attempt (54.45) in a tab left open: booked, but more than is due.
+    const full = await twoCards();
+    const [fullAttempt] = await paymentsOf(full.order.id);
+    expect(fullAttempt!.amountCents).toBe(5445);
+    gateway.payWithCard(fullAttempt!.providerRef!, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: fullAttempt!.providerRef!,
+      }),
+    ).toBe("succeeded");
+    expect(await statusOf(full.order.id)).toBe("refund_due");
+    expect(
+      await jobs("supplier.submit", "subOrderId", full.alfaSub.id),
+    ).toEqual([]);
+  });
+
+  it("the gateway's payment is not the one we started (other amount, or another gateway id for our reference) → `mismatch`: event kept, nothing booked", async () => {
+    const order = await cardOrder();
+    const gatewayId = await payWith(order.id, TEST_CARDS.success);
+    const real = (await httpPaymentProvider.getPayment(gatewayId))!;
+
+    const otherAmount = {
+      getPayment: async () => ({ ...real, amountCents: real.amountCents + 1 }),
+    };
+    const eventId = newEventId();
+    expect(
+      await processPaymentEvent(
+        { eventId, paymentId: gatewayId },
+        { provider: otherAmount },
+      ),
+    ).toBe("mismatch");
+    const otherId = {
+      getPayment: async () => ({ ...real, id: "pay_somebodyelse" }),
+    };
+    expect(
+      await processPaymentEvent(
+        { eventId: newEventId(), paymentId: "pay_somebodyelse" },
+        { provider: otherId },
+      ),
+    ).toBe("mismatch");
+
+    expect((await paymentsOf(order.id))[0]!.status).toBe("pending");
+    expect(await receiptsOf(order.id)).toEqual([]);
+    expect(
+      await owner
+        .select({ type: paymentEvents.type })
+        .from(paymentEvents)
+        .where(eq(paymentEvents.providerEventId, eventId)),
+    ).toEqual([{ type: "payment.succeeded" }]);
+  });
+
+  it("a second successful payment for a paid order → `second_success`: not booked (one `succeeded` per order)", async () => {
+    const order = await cardOrder();
+    const gatewayId = await payWith(order.id, TEST_CARDS.success);
+    await processPaymentEvent({ eventId: newEventId(), paymentId: gatewayId });
+
+    // A second attempt that was also paid at the gateway (e.g. an old tab): the owner stands in for the web here.
+    const [second] = await owner
+      .insert(payments)
+      .values({
+        orderId: order.id,
+        buyerOrgId: buyerA,
+        idempotencyKey: randomUUID(),
+        amountCents: 2420,
+        status: "pending",
+      })
+      .returning();
+    const paid = gateway.createPayment(
+      {
+        amountCents: 2420,
+        currency: "EUR",
+        reference: second!.id,
+        returnUrl: "http://localhost/r",
+        callbackUrl: "http://localhost/c",
+        description: order.number,
+      },
+      second!.idempotencyKey,
+    );
+    gateway.payWithCard(paid.id, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({ eventId: newEventId(), paymentId: paid.id }),
+    ).toBe("second_success");
+    expect((await paymentsOf(order.id)).map((p) => p.status).sort()).toEqual([
+      "pending",
+      "succeeded",
+    ]);
+    expect(await receiptsOf(order.id)).toHaveLength(1);
+  });
+
+  it("the gateway does not answer → the job throws (pg-boss retries it); nothing written", async () => {
+    const order = await cardOrder();
+    const gatewayId = await payWith(order.id, TEST_CARDS.success);
+    vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(hanging)}/gateway`);
+    try {
+      await expect(
+        processPaymentEvent({ eventId: newEventId(), paymentId: gatewayId }),
+      ).rejects.toBeInstanceOf(GatewayError);
+    } finally {
+      vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(mock)}/gateway`);
+    }
+    expect(await receiptsOf(order.id)).toEqual([]);
   });
 });
 
