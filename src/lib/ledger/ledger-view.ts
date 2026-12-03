@@ -40,6 +40,23 @@ export function entryDirection(amountCents: number): EntryDirection {
   return amountCents > 0 ? "credit" : "debit";
 }
 
+/**
+ * The "Napomena" cell of an entry: the platform's own note, or `null` when there is nothing to add to the row.
+ *   - A sub-order entry (sale, commission and their reversals) has none: its stored description only repeats the type
+ *     and the number, and a cancellation by the worker (`app.system_cancel_sub_order`) stores an ENGLISH system text
+ *     ("sale reversed: …") that users must never read. The type column, translated, says what the entry is.
+ *   - A payout or a commission payment recorded without a note is stored under its type's name ("Isplata"): the type
+ *     column says that already.
+ * `typeLabel` is the entry type as the screen shows it.
+ */
+export function entryNote(
+  entry: { subOrderId: string | null; description: string },
+  typeLabel: string,
+): string | null {
+  if (entry.subOrderId || entry.description === typeLabel) return null;
+  return entry.description;
+}
+
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }

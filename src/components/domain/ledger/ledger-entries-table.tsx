@@ -1,7 +1,9 @@
 "use client";
 
 /**
- * The supplier's ledger entries (D11-A1; matrix: ledger.view — the supplier OWNER, own entries only). Read-only.
+ * A supplier's ledger entries: the supplier's own screen (D11-A1; matrix: ledger.view — the supplier OWNER, own
+ * entries only) and, from D11-A2, the admin's page of one supplier. Read-only. It lives here, not next to one page,
+ * because both screens draw the same table.
  *
  * - Compact rows (supplier screen), newest first, server-side paging in the URL (the footer's page links replace the
  *   history entry, DESIGN.md). No sortable columns and no side panel: `getOwnLedger` has a fixed order, and an entry
@@ -13,7 +15,7 @@
  *   with its direction word ("Na Vaš teret 7,00 €"), and the "Na Vaš teret" column is left out.
  * - "Referenca": a sub-order entry links to that sub-order's side panel on /supplier/orders; a platform entry
  *   (payout, adjustment, commission payment) shows its bank reference. "Napomena" is the platform's note on those
- *   entries; a sub-order entry has none (its stored description is only the type and the number again).
+ *   entries; a sub-order entry has none (`entryNote`, ledger-view.ts).
  * - As the table narrows, the note goes first (`low`), then the reference (`medium`).
  */
 import Link from "next/link";
@@ -26,7 +28,7 @@ import {
 import { EmptyState } from "@/components/domain/empty-state";
 import { MoneyText } from "@/components/domain/money-text";
 import { Button } from "@/components/ui/button";
-import { entryDirection } from "@/lib/ledger/ledger-view";
+import { entryDirection, entryNote } from "@/lib/ledger/ledger-view";
 import type { LedgerEntry } from "@/lib/schemas/ledger";
 
 export type LedgerRow = LedgerEntry & {
@@ -50,7 +52,7 @@ function unsigned(cents: number): bigint {
   return BigInt(Math.abs(cents));
 }
 
-export function LedgerTable({
+export function LedgerEntriesTable({
   rows,
   pagination,
 }: {
@@ -91,12 +93,8 @@ export function LedgerTable({
     col.display({
       id: "note",
       header: t("columns.note"),
-      cell: ({ row }) => {
-        const { subOrderId, description, type } = row.original;
-        // A payout without a note is stored as "Isplata": the type column says that already.
-        if (subOrderId || description === t(`types.${type}`)) return <Dash />;
-        return description;
-      },
+      cell: ({ row }) =>
+        entryNote(row.original, t(`types.${row.original.type}`)) ?? <Dash />,
       meta: { mobile: "hidden", priority: "low" },
     }),
     col.display({
