@@ -39,3 +39,26 @@ export async function recordAudit(
     after: entry.after ?? null,
   });
 }
+
+/** What the worker records for nobody (CLAUDE.md "Security rules": payment receipts / refunds written by the worker). */
+export type SystemAuditAction = "payment.receipt";
+
+/**
+ * An entry the WORKER writes, acting for no user (D11-B2d): the actor columns stay NULL, which is exactly what the
+ * policy `audit_log_worker_insert` allows. Same transaction as the change, like `recordAudit`.
+ */
+export async function recordSystemAudit(
+  tx: Tx,
+  entry: Omit<AuditEntry, "action"> & { action: SystemAuditAction },
+): Promise<void> {
+  await tx.insert(auditLog).values({
+    actorUserId: null,
+    actorOrgId: null,
+    actorOrgType: null,
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId,
+    before: entry.before ?? null,
+    after: entry.after ?? null,
+  });
+}

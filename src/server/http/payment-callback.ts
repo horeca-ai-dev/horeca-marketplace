@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { withAnonymousTx, type Tx } from "@/server/db/tx";
 import { enqueue } from "@/server/jobs/enqueue";
-import { queues } from "@/server/jobs/queues";
+import { PAYMENT_EVENT_RETRY, queues } from "@/server/jobs/queues";
 import { getLogger } from "@/server/logger";
 import { verifySignature } from "@/server/payments/signature";
 import { problem } from "./problem";
@@ -90,7 +90,9 @@ export async function handlePaymentCallback(
     paymentId: parsed.data.data.paymentId,
   };
   try {
-    await withTx((tx) => enqueue(tx, "payment.event", payload));
+    await withTx((tx) =>
+      enqueue(tx, "payment.event", payload, PAYMENT_EVENT_RETRY),
+    );
   } catch (error) {
     log.error({ err: error, ...payload }, "payment event not enqueued");
     return problem(500, "INTERNAL", "Please send the event again.");

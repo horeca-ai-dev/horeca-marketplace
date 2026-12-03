@@ -2,7 +2,7 @@
  * The gateway client (D11-B2b) against a fake `fetch`: what it sends, and that every unusable answer is a
  * GatewayError. The real mock gateway is used in tests/integration/place-order.test.ts.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GATEWAY_TIMEOUT_MS,
   GatewayError,
@@ -37,6 +37,11 @@ const answer = (status: number, body: unknown) =>
       ? new Response(body, { status })
       : Response.json(body, { status }),
   );
+
+beforeEach(() => {
+  vi.stubEnv("PAYMENT_GATEWAY_URL", "http://gateway.test/gateway");
+  vi.stubEnv("PAYMENT_GATEWAY_API_KEY", "test-key");
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -91,5 +96,46 @@ describe("httpPaymentProvider.createPayment", () => {
         httpPaymentProvider.createPayment(request, KEY),
       ).rejects.toBeInstanceOf(GatewayError);
     }
+  });
+});
+
+describe("httpPaymentProvider.getPayment (the worker, D11-B2d)", () => {
+  it("GETs the payment with the API key; 404 → null; any other unusable answer → GatewayError", async () => {
+    vi.stubEnv("PAYMENT_GATEWAY_URL", "http://gateway.test/gateway/");
+    vi.stubEnv("PAYMENT_GATEWAY_API_KEY", "test-key");
+    const fetch = answer(200, { ...payment, status: "succeeded" });
+    vi.stubGlobal("fetch", fetch);
+    expect(await httpPaymentProvider.getPayment("pay_abc")).toMatchObject({
+      id: "pay_abc",
+      status: "succeeded",
+    });
+    const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(url)).toBe("http://gateway.test/gateway/payments/pay_abc");
+    expect(init.method).toBeUndefined();
+    expect(init.headers).toEqual({ Authorization: "Bearer test-key" });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+
+    vi.stubGlobal("fetch", answer(404, { title: "Not found" }));
+    expect(await httpPaymentProvider.getPayment("pay_nope")).toBeNull();
+
+    for (const fetchCase of [
+      answer(401, { title: "Unauthorized" }),
+      answer(503, "down"),
+      answer(200, { ...payment, status: "refunded" }),
+    ]) {
+      vi.stubGlobal("fetch", fetchCase);
+      await expect(
+        httpPaymentProvider.getPayment("pay_abc"),
+      ).rejects.toBeInstanceOf(GatewayError);
+    }
+  });
+
+  it("an id is one path segment: anything else is encoded, never a path of its own", async () => {
+    vi.stubEnv("PAYMENT_GATEWAY_URL", "http://gateway.test/gateway");
+    const fetch = answer(404, {});
+    vi.stubGlobal("fetch", fetch);
+    await httpPaymentProvider.getPayment("../admin");
+    const [url] = fetch.mock.calls[0] as unknown as [URL];
+    expect(String(url)).toBe("http://gateway.test/gateway/payments/..%2Fadmin");
   });
 });

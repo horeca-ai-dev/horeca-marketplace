@@ -1,7 +1,8 @@
 /**
  * PaymentProvider — our client of the card gateway (decision 012 §6; in the MVP the mock in `mock-services`).
  *
- *   POST {PAYMENT_GATEWAY_URL}/payments   Bearer PAYMENT_GATEWAY_API_KEY, Idempotency-Key → the payment
+ *   POST {PAYMENT_GATEWAY_URL}/payments        Bearer PAYMENT_GATEWAY_API_KEY, Idempotency-Key → the payment
+ *   GET  {PAYMENT_GATEWAY_URL}/payments/{id}   Bearer PAYMENT_GATEWAY_API_KEY → the payment (404 → null)
  *
  * The same Idempotency-Key with the same body answers the SAME payment again — that is how "Platite" picks up an
  * attempt that is still open without creating a second one. The answer is EXTERNAL input: it is validated, and
@@ -15,6 +16,8 @@ import { env } from "@/env.core";
 
 /** Rule 11: an external call in a web request waits 2–3 s at most. */
 export const GATEWAY_TIMEOUT_MS = 2_500;
+/** The worker asks the gateway for a payment's state (D11-B2d); a job has more time than a web request. */
+export const GATEWAY_JOB_TIMEOUT_MS = 5_000;
 
 export class GatewayError extends Error {
   override name = "GatewayError";
@@ -48,6 +51,8 @@ export interface PaymentProvider {
     request: CreatePaymentRequest,
     idempotencyKey: string,
   ): Promise<ProviderPayment>;
+  /** The gateway's payment as it is NOW; `null` when the gateway does not know the id. */
+  getPayment(id: string): Promise<ProviderPayment | null>;
 }
 
 /** `{PAYMENT_GATEWAY_URL}/{path}`. */
@@ -56,11 +61,46 @@ function gatewayUrl(path: string): URL {
   return new URL(path, base.endsWith("/") ? base : `${base}/`);
 }
 
+/** One call to the gateway; `null` only for a 404 when `notFoundIsNull`. Every other unusable answer throws. */
+async function callGateway(
+  url: URL,
+  init: RequestInit,
+  timeoutMs: number,
+  notFoundIsNull = false,
+): Promise<ProviderPayment | null> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    throw new GatewayError(
+      `the gateway did not answer (${(error as Error).name})`,
+    );
+  }
+  if (notFoundIsNull && response.status === 404) return null;
+  if (!response.ok) {
+    throw new GatewayError(`the gateway answered ${response.status}`);
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new GatewayError("the gateway's answer is not JSON");
+  }
+  const parsed = providerPaymentSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new GatewayError("the gateway's answer has an unexpected shape");
+  }
+  return parsed.data;
+}
+
 export const httpPaymentProvider: PaymentProvider = {
   async createPayment(request, idempotencyKey) {
-    let response: Response;
-    try {
-      response = await fetch(gatewayUrl("payments"), {
+    const payment = await callGateway(
+      gatewayUrl("payments"),
+      {
         method: "POST",
         headers: {
           Authorization: `Bearer ${env.PAYMENT_GATEWAY_API_KEY}`,
@@ -68,26 +108,18 @@ export const httpPaymentProvider: PaymentProvider = {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ ...request, currency: "EUR" }),
-        signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
-      });
-    } catch (error) {
-      throw new GatewayError(
-        `the gateway did not answer (${(error as Error).name})`,
-      );
-    }
-    if (!response.ok) {
-      throw new GatewayError(`the gateway answered ${response.status}`);
-    }
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      throw new GatewayError("the gateway's answer is not JSON");
-    }
-    const parsed = providerPaymentSchema.safeParse(body);
-    if (!parsed.success) {
-      throw new GatewayError("the gateway's answer has an unexpected shape");
-    }
-    return parsed.data;
+      },
+      GATEWAY_TIMEOUT_MS,
+    );
+    return payment!;
+  },
+
+  getPayment(id) {
+    return callGateway(
+      gatewayUrl(`payments/${encodeURIComponent(id)}`),
+      { headers: { Authorization: `Bearer ${env.PAYMENT_GATEWAY_API_KEY}` } },
+      GATEWAY_JOB_TIMEOUT_MS,
+      true,
+    );
   },
 };
