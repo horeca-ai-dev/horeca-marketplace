@@ -9,9 +9,10 @@
  *   2. The order page shows "Platite" while the order's `paymentStatus` is `unpaid`. The button calls `payOrder`,
  *      which starts the payment (or picks up the attempt still open, with the same amount — the buyer never pays
  *      twice) and answers where to send the buyer.
- *   3. The gateway sends the buyer back to the order's confirmation page and, separately, a signed callback; the
- *      worker records the payment and the order becomes `paid` a moment later (the page may still say `unpaid` when
- *      the buyer lands — refresh).
+ *   3. The gateway sends the buyer back to the order's payment return page `/buyer/orders/{id}/payment` (D10-A3)
+ *      and, separately, a signed callback; the worker records the payment and the order becomes `paid` a moment
+ *      later — the return page waits for that ("Čekamo potvrdu"), then goes on to the confirmation; a declined card
+ *      is shown there too.
  *
  * Card numbers are entered only on the gateway's page — never in our app (CLAUDE.md security rules).
  * Shared by UI and server (CLAUDE.md rule 13). Unknown keys are rejected.
