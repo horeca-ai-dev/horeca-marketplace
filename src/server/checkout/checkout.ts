@@ -10,7 +10,8 @@
  * placeOrder (D9-B1c, decision 11.8): idempotency → a fresh stock check (no transaction open) → ONE transaction that
  * locks the cart lines, rebuilds the view from the cart as it is NOW (with the stock answers just received) and
  * compares it with what the buyer confirmed; anything different rolls back and answers `changed` with that view.
- * Otherwise `createOrder` writes the order and the ordered lines leave the cart.
+ * Otherwise `createOrder` writes the order and the ordered lines leave the cart. When the order has a platform part,
+ * the card payment is started AFTER that commit (D11-B2, `startCardPayment`) and its hosted-page URL is answered.
  */
 import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
@@ -45,6 +46,10 @@ import { lineAmounts, sumAmounts } from "@/server/domain/money";
 import { assertCan } from "@/server/domain/policy";
 import { parseInput } from "@/server/domain/validation";
 import { getLogger } from "@/server/logger";
+import {
+  startCardPayment,
+  type PaymentDeps,
+} from "@/server/payments/pay-order";
 import {
   fetchSupplierStock,
   SupplierApiError,
@@ -421,9 +426,49 @@ async function checkoutTransaction(
 export async function placeOrder(
   actor: Actor,
   rawInput: PlaceOrderInput,
+  deps: PaymentDeps = {},
 ): Promise<PlaceOrderResult> {
   assertCan(actor, "checkout.placeOrder");
   const input = parseInput(placeOrderSchema, rawInput);
+  const result = await placeOrderOnly(actor, input);
+  if (result.status !== "placed" || result.order.platformGrossCents === 0) {
+    return result;
+  }
+  return {
+    status: "placed",
+    order: {
+      ...result.order,
+      paymentRedirectUrl: await paymentRedirectOf(actor, result.order, deps),
+    },
+  };
+}
+
+/**
+ * After the order committed (D11-B2): start the card payment of its platform part. The order exists whatever happens
+ * here, so nothing is thrown — without a URL the order page offers "Platite" (payOrder). A repeated request picks up
+ * the same open attempt, so a double click never starts a second payment.
+ */
+async function paymentRedirectOf(
+  actor: Actor,
+  order: PlacedOrder,
+  deps: PaymentDeps,
+): Promise<string | null> {
+  try {
+    const payment = await startCardPayment(actor, order.id, deps);
+    return payment.status === "redirect" ? payment.redirectUrl : null;
+  } catch (error) {
+    log.error(
+      { orderId: order.id, err: error },
+      "card payment not started after the checkout",
+    );
+    return null;
+  }
+}
+
+async function placeOrderOnly(
+  actor: Actor,
+  input: PlaceOrderData,
+): Promise<PlaceOrderResult> {
   const requestHash = requestHashOf(input);
 
   // A repeated request (double click, lost answer) gets its order back without asking any supplier again.

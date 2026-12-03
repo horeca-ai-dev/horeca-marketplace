@@ -1,0 +1,93 @@
+/**
+ * PaymentProvider — our client of the card gateway (decision 012 §6; in the MVP the mock in `mock-services`).
+ *
+ *   POST {PAYMENT_GATEWAY_URL}/payments   Bearer PAYMENT_GATEWAY_API_KEY, Idempotency-Key → the payment
+ *
+ * The same Idempotency-Key with the same body answers the SAME payment again — that is how "Platite" picks up an
+ * attempt that is still open without creating a second one. The answer is EXTERNAL input: it is validated, and
+ * anything unexpected (a non-2xx status, a timeout, a body of the wrong shape) is a `GatewayError` — the caller
+ * decides what "no answer" means. Never called inside a transaction (rule 11).
+ *
+ * No card data passes through here: the buyer enters the card on the gateway's own hosted page.
+ */
+import { z } from "zod";
+import { env } from "@/env.core";
+
+/** Rule 11: an external call in a web request waits 2–3 s at most. */
+export const GATEWAY_TIMEOUT_MS = 2_500;
+
+export class GatewayError extends Error {
+  override name = "GatewayError";
+}
+
+/** The fields of the gateway's payment we use. Unknown fields are ignored. */
+const providerPaymentSchema = z.object({
+  id: z.string().min(1).max(64),
+  status: z.enum(["requires_card", "succeeded", "declined"]),
+  amountCents: z.number().int().positive(),
+  currency: z.literal("EUR"),
+  reference: z.string().min(1).max(64),
+  hostedUrl: z.url({ protocol: /^https?$/ }).max(2048),
+});
+export type ProviderPayment = z.infer<typeof providerPaymentSchema>;
+
+export type CreatePaymentRequest = {
+  amountCents: number;
+  /** Our `payments.id`; comes back in every event. */
+  reference: string;
+  /** Where the gateway sends the buyer after the card page. */
+  returnUrl: string;
+  /** Where the gateway POSTs the signed events. */
+  callbackUrl: string;
+  /** Shown on the card page: the order number. */
+  description: string;
+};
+
+export interface PaymentProvider {
+  createPayment(
+    request: CreatePaymentRequest,
+    idempotencyKey: string,
+  ): Promise<ProviderPayment>;
+}
+
+/** `{PAYMENT_GATEWAY_URL}/{path}`. */
+function gatewayUrl(path: string): URL {
+  const base = env.PAYMENT_GATEWAY_URL;
+  return new URL(path, base.endsWith("/") ? base : `${base}/`);
+}
+
+export const httpPaymentProvider: PaymentProvider = {
+  async createPayment(request, idempotencyKey) {
+    let response: Response;
+    try {
+      response = await fetch(gatewayUrl("payments"), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.PAYMENT_GATEWAY_API_KEY}`,
+          "Idempotency-Key": idempotencyKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ...request, currency: "EUR" }),
+        signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new GatewayError(
+        `the gateway did not answer (${(error as Error).name})`,
+      );
+    }
+    if (!response.ok) {
+      throw new GatewayError(`the gateway answered ${response.status}`);
+    }
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new GatewayError("the gateway's answer is not JSON");
+    }
+    const parsed = providerPaymentSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new GatewayError("the gateway's answer has an unexpected shape");
+    }
+    return parsed.data;
+  },
+};
