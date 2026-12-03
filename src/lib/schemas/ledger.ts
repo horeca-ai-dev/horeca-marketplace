@@ -58,7 +58,8 @@ export const listSupplierBalancesSchema = z.strictObject({ page, pageSize });
 
 /**
  * A payout to the supplier (no real money): stored as `payout` −amount. Refused with 409 `PAYOUT_EXCEEDS_BALANCE`
- * when the amount is larger than the supplier's balance at that moment (decided 02.12.2026).
+ * when the amount is larger than the supplier's balance at that moment (decided 02.12.2026) less the part still
+ * awaiting card payment (`availableForPayoutCents`, decided 03.12.2026, #200).
  */
 export const recordPayoutSchema = z.strictObject({
   supplierId,
@@ -135,6 +136,13 @@ export type LedgerTotals = {
   paidOutCents: number;
   /** Commission the supplier paid (direct mode) = Σ commission_payment; ≥ 0. */
   commissionPaidCents: number;
+  /**
+   * The part of the balance not yet collected: Σ entries of the supplier's card (platform) sub-orders whose order is
+   * still unpaid; ≥ 0 (decided 03.12.2026, #200). Show it next to the balance ("čeka plaćanje karticom").
+   */
+  awaitingCardPaymentCents: number;
+  /** What a payout may be at most = balance − awaitingCardPaymentCents, never below 0 (`recordPayout`'s limit). */
+  availableForPayoutCents: number;
 };
 
 /** A supplier's ledger page (D11-A1 for the owner, the admin's drill-down in D11-A2). */

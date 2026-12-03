@@ -6,10 +6,12 @@
  * The order and its checkout / cancellation entries are inserted directly as the owner (checkout and cancellation are
  * tested elsewhere): a ledger test needs exact amounts.
  *
- *   Alfa  (platform) S1 net 10000 · gross 12100 · commission 800       → sale +12100, commission −800
+ *   Alfa  (platform) S1 net 10000 · gross 12100 · commission 800       → sale +12100, commission −800 (order PAID)
  *                    S2 cancelled · gross 6050 · commission 400        → sale, commission and both reversals (sum 0)
  *   Beta  (direct)   S3 net 5000 · commission 400                      → commission −400 (Beta owes the platform)
  *   Gama  no entries (the payout race starts from an adjustment)
+ *   Delta (platform) S4 like S1, but its order is UNPAID               → 11300 awaiting card payment (#200)
+ *   Eps   (direct)   S5 in Delta's unpaid order · commission 400        → never awaiting: direct is not card money
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -45,13 +47,17 @@ const buyer = `t_lgB_${run}`;
 const alfa = `t_lgAlfa_${run}`;
 const beta = `t_lgBeta_${run}`;
 const gama = `t_lgGama_${run}`;
-const suppliers = [alfa, beta, gama];
+const delta = `t_lgDelta_${run}`;
+const eps = `t_lgEps_${run}`;
+const suppliers = [alfa, beta, gama, delta, eps];
 const orgIds = [buyer, ...suppliers];
 const NAMES: Record<string, string> = {
   [buyer]: `Hotel Ledger ${run}`,
   [alfa]: `Ledger Alfa ${run}`,
   [beta]: `Ledger Beta ${run}`,
   [gama]: `Ledger Gama ${run}`,
+  [delta]: `Ledger Delta ${run}`,
+  [eps]: `Ledger Epsilon ${run}`,
 };
 
 const actor = (
@@ -91,9 +97,14 @@ const orderId = randomUUID();
 const orderNumber = `ORD-2026-L${run}`;
 const order2Id = randomUUID();
 const order2Number = `ORD-2026-M${run}`;
+const order3Id = randomUUID();
+const order3Number = `ORD-2026-N${run}`;
+const orderIds = [orderId, order2Id, order3Id];
 const s1 = randomUUID();
 const s2 = randomUUID();
 const s3 = randomUUID();
+const s4 = randomUUID();
+const s5 = randomUUID();
 
 /** The balance of a supplier straight from the table (owner, no RLS): the reference for every check below. */
 async function sumOf(supplierId: string): Promise<number> {
@@ -154,7 +165,7 @@ beforeAll(async () => {
     id: string,
     number: string,
     netCents: number,
-    cancelled: boolean,
+    paymentStatus: "paid" | "unpaid" | "not_applicable",
   ) => ({
     id,
     number,
@@ -167,16 +178,18 @@ beforeAll(async () => {
     netCents,
     vatCents: (netCents * 21) / 100,
     grossCents: netCents + (netCents * 21) / 100,
-    status: cancelled ? ("cancelled" as const) : ("in_progress" as const),
-    paymentStatus: cancelled
-      ? ("not_applicable" as const)
-      : ("unpaid" as const),
+    status:
+      paymentStatus === "not_applicable"
+        ? ("cancelled" as const)
+        : ("in_progress" as const),
+    paymentStatus,
   });
   await owner
     .insert(orders)
     .values([
-      order(orderId, orderNumber, 15_000, false),
-      order(order2Id, order2Number, 5_000, true),
+      order(orderId, orderNumber, 15_000, "paid"),
+      order(order2Id, order2Number, 5_000, "not_applicable"),
+      order(order3Id, order3Number, 15_000, "unpaid"),
     ]);
   const sub = (
     id: string,
@@ -196,7 +209,9 @@ beforeAll(async () => {
     mode,
     status: cancelled ? ("cancelled" as const) : ("pending" as const),
     cancelReason: cancelled ? "Test" : null,
-    orderPaymentStatus: "unpaid" as const,
+    // The order's status, copied (app.recompute_order). S2 keeps "unpaid": a cancelled sub-order sums to 0 anyway.
+    orderPaymentStatus:
+      inOrder === orderId ? ("paid" as const) : ("unpaid" as const),
     buyerSnapshot: snapshot,
     deliverySnapshot: delivery,
     netCents,
@@ -220,6 +235,8 @@ beforeAll(async () => {
         400,
         true,
       ),
+      sub(s4, order3Id, `${order3Number}-1`, delta, "platform", 10_000, 800),
+      sub(s5, order3Id, `${order3Number}-2`, eps, "direct", 5_000, 400),
     ]);
   const entry = (
     supplierOrgId: string,
@@ -246,6 +263,9 @@ beforeAll(async () => {
       entry(alfa, s2, "sale_reversal", -6_050),
       entry(alfa, s2, "commission_reversal", 400),
       entry(beta, s3, "commission", -400),
+      entry(delta, s4, "sale", 12_100),
+      entry(delta, s4, "commission", -800),
+      entry(eps, s5, "commission", -400),
     ]);
 });
 
@@ -260,10 +280,8 @@ afterAll(async () => {
     await owner
       .delete(ledgerEntries)
       .where(inArray(ledgerEntries.supplierOrgId, suppliers));
-    await owner
-      .delete(subOrders)
-      .where(inArray(subOrders.orderId, [orderId, order2Id]));
-    await owner.delete(orders).where(inArray(orders.id, [orderId, order2Id]));
+    await owner.delete(subOrders).where(inArray(subOrders.orderId, orderIds));
+    await owner.delete(orders).where(inArray(orders.id, orderIds));
     await owner
       .delete(orgProfiles)
       .where(inArray(orgProfiles.organizationId, orgIds));
@@ -298,6 +316,9 @@ describe("reading a ledger", () => {
       commissionCents: 800,
       paidOutCents: 0,
       commissionPaidCents: 0,
+      // S1's order is paid; the cancelled S2 sums to 0 although its copy still says unpaid.
+      awaitingCardPaymentCents: 0,
+      availableForPayoutCents: 11_300,
     });
     expect(ledger.totals.balanceCents).toBe(await sumOf(alfa));
     expect(ledger.total).toBe(6);
@@ -339,6 +360,8 @@ describe("reading a ledger", () => {
       commissionCents: 400,
       paidOutCents: 0,
       commissionPaidCents: 0,
+      awaitingCardPaymentCents: 0,
+      availableForPayoutCents: 0,
     });
   });
 
@@ -391,12 +414,19 @@ describe("the per-supplier overview", () => {
       commissionCents: 0,
       paidOutCents: 0,
       commissionPaidCents: 0,
+      awaitingCardPaymentCents: 0,
+      availableForPayoutCents: 0,
+    });
+    expect(row(delta)).toMatchObject({
+      balanceCents: 11_300,
+      awaitingCardPaymentCents: 11_300,
+      availableForPayoutCents: 0,
     });
     expect(row(buyer)).toBeUndefined();
     const ours = page.items
       .map((r) => r.supplierId)
       .filter((id) => suppliers.includes(id));
-    expect(ours).toEqual([alfa, beta, gama]); // by legal name
+    expect(ours).toEqual([alfa, beta, delta, eps, gama]); // by legal name
 
     // KPIs against the table itself (every supplier in the database, not only ours).
     const res = await owner.execute<{
@@ -645,5 +675,69 @@ describe("the default commission rate", () => {
         setDefaultCommissionRate(tx, alfaOwner, { rateBps: 0 }),
       ),
     ).rejects.toBeInstanceOf(NotFound);
+  });
+});
+
+describe("card money booked at checkout but not yet collected (#200)", () => {
+  it("an unpaid card sub-order is awaiting payment; a direct one in the same unpaid order never is", async () => {
+    const d = await as(platform, (tx) =>
+      getSupplierLedger(tx, platform, { supplierId: delta }),
+    );
+    expect(d.totals).toMatchObject({
+      balanceCents: 11_300,
+      awaitingCardPaymentCents: 11_300, // sale 12 100 − commission 800
+      availableForPayoutCents: 0,
+    });
+    // Eps's direct sub-order is in the same unpaid order: its commission is not card money.
+    const e = await as(platform, (tx) =>
+      getSupplierLedger(tx, platform, { supplierId: eps }),
+    );
+    expect(e.totals).toMatchObject({
+      balanceCents: -400,
+      awaitingCardPaymentCents: 0,
+      availableForPayoutCents: 0,
+    });
+  });
+
+  it("the payout limit leaves out the awaiting part: only what was added on top can be paid out", async () => {
+    await as(platform, (tx) =>
+      recordAdjustment(tx, platform, {
+        supplierId: delta,
+        amountCents: 2_000,
+        description: "Bonus",
+      }),
+    );
+    const before = await sumOf(delta);
+    expect(before).toBe(13_300);
+    const error = await as(platform, (tx) =>
+      recordPayout(tx, platform, { supplierId: delta, amountCents: 2_001 }),
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Conflict);
+    expect((error as Conflict).reason).toBe("PAYOUT_EXCEEDS_BALANCE");
+    expect(await sumOf(delta)).toBe(before);
+
+    const { balanceCents } = await as(platform, (tx) =>
+      recordPayout(tx, platform, { supplierId: delta, amountCents: 2_000 }),
+    );
+    expect(balanceCents).toBe(11_300);
+  });
+
+  it("once the order is paid, the whole balance can be paid out", async () => {
+    // As app.recompute_order would after the receipt (the worker, D11-B2).
+    await owner
+      .update(subOrders)
+      .set({ orderPaymentStatus: "paid" })
+      .where(inArray(subOrders.orderId, [order3Id]));
+    const d = await as(platform, (tx) =>
+      getSupplierLedger(tx, platform, { supplierId: delta }),
+    );
+    expect(d.totals).toMatchObject({
+      awaitingCardPaymentCents: 0,
+      availableForPayoutCents: 11_300,
+    });
+    const { balanceCents } = await as(platform, (tx) =>
+      recordPayout(tx, platform, { supplierId: delta, amountCents: 11_300 }),
+    );
+    expect(balanceCents).toBe(0);
   });
 });
