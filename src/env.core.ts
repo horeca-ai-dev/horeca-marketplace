@@ -177,7 +177,8 @@ const ROLE_KEYS = {
     "AI_ENABLED",
   ],
   migrate: ["DATABASE_MIGRATE_URL", "MIGRATIONS_DIR"],
-  // Reference rows as the owner; demo users through Better Auth, which needs the app login and its secrets.
+  // Reference rows as the owner; demo users through Better Auth, which needs the app login and its secrets; the
+  // dummy images through the storage module.
   seed: [
     "APP_ENV",
     "APP_URL",
@@ -185,6 +186,13 @@ const ROLE_KEYS = {
     "DATABASE_MIGRATE_URL",
     "BETTER_AUTH_URL",
     "BETTER_AUTH_SECRET",
+    // The demo products' dummy images go into the bucket (D10-A4).
+    "S3_ENDPOINT",
+    "S3_REGION",
+    "S3_BUCKET",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
+    "S3_FORCE_PATH_STYLE",
   ],
   // Rebuilds the search index from Postgres, as the worker login (src/search-reindex.ts).
   "search-reindex": [

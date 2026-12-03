@@ -13,8 +13,7 @@
  * a second run creates nothing and a supplier's later edits survive a re-seed. Create + status change of
  * one product are ONE transaction: a failed run leaves no half-made product, and the next run continues.
  *
- * TODO(D6-B1): no images yet — attach dummy images per category (through the storage module and the image
- * job) once the image job exists. Tracked as D10-A4 in TASKS.md.
+ * Images are attached afterwards by `seedProductImages` (product-images.ts, D10-A4).
  */
 import { and, asc, eq } from "drizzle-orm";
 import type { Actor } from "@/server/domain/actor";
@@ -39,7 +38,10 @@ export type ProductSeedResult = {
 };
 
 /** The supplier's owner as an actor — what the session would resolve to if that user were logged in. */
-async function supplierOwnerActor(owner: Db, key: string): Promise<Actor> {
+export async function supplierOwnerActor(
+  owner: Db,
+  key: string,
+): Promise<Actor> {
   const [row] = await owner
     .select({ orgId: organization.id, userId: member.userId })
     .from(organization)
@@ -58,17 +60,24 @@ async function supplierOwnerActor(owner: Db, key: string): Promise<Actor> {
   };
 }
 
-/** Every SKU the supplier already has, in any status (the list service pages by 100). */
-async function existingSkus(actor: Actor): Promise<Set<string>> {
-  const skus = new Set<string>();
+type OwnProduct = Awaited<ReturnType<typeof listProducts>>["items"][number];
+
+/** Every product the supplier has, in any status, through the list service (it pages by 100). */
+export async function ownProducts(actor: Actor): Promise<OwnProduct[]> {
+  const all: OwnProduct[] = [];
   const pageSize = 100;
   for (let page = 1; ; page++) {
     const result = await withTx(actor, (tx) =>
-      listProducts(tx, actor, { page, pageSize }),
+      listProducts(tx, actor, { page, pageSize, sort: "sku", dir: "asc" }),
     );
-    for (const item of result.items) skus.add(item.sku);
-    if (page * pageSize >= result.total) return skus;
+    all.push(...result.items);
+    if (page * pageSize >= result.total) return all;
   }
+}
+
+/** Every SKU the supplier already has, in any status. */
+async function existingSkus(actor: Actor): Promise<Set<string>> {
+  return new Set((await ownProducts(actor)).map((p) => p.sku));
 }
 
 /** One product: created as a draft, then moved to its target status — in one transaction. */
