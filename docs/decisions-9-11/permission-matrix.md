@@ -140,7 +140,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `agreement.accept` / `.reject` | S\* | `supplier_org_id` | `requested` | — |
 | `agreement.end` | Bo, So | `buyer_org_id` or `supplier_org_id` | `active` | — |
 | `agreement.view` | B\*, S\*, P | `buyer_org_id` or `supplier_org_id`; P all | — | — |
-| `payment.payByCard` | B\* | own order | order has a non-cancelled `platform` sub-order; no payment `pending` | — |
+| `payment.payByCard` | B\* | own order | order `unpaid` (a non-cancelled `platform` sub-order, not paid yet), else 409 NOTHING_TO_PAY; an open attempt with the same amount is picked up again, never a second one (D11-B2, decided 03.12.2026) | — |
 | `payment.view` | B\*, P | `buyer_org_id`; P all | — | — |
 | `ledger.view` | So, P | supplier_org_id | — | — |
 | `ledger.recordPayout` / `.recordAdjustment` / `.recordCommissionPayment` | P | — | supplier exists (404); payout ≤ the supplier's balance, else 409 `PAYOUT_EXCEEDS_BALANCE` (D11-B1, decided 02.12.2026); adjustment: reason required, never 0 | ✓ |

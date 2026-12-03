@@ -79,6 +79,8 @@ export const CONFLICT_REASONS = [
   "SAME_COMPANY",
   /** A payout larger than the supplier's current balance (decided 02.12.2026; D11-B1). */
   "PAYOUT_EXCEEDS_BALANCE",
+  /** "Platite" on an order with nothing left to pay by card: already paid, no platform part, or all of it cancelled. */
+  "NOTHING_TO_PAY",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
