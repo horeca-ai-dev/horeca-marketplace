@@ -1,0 +1,19 @@
+﻿sku,name,description,brand,gtin,mpn,unit,min_order_qty,order_step,base_price,vat_rate_bps,status,material,pack_qty,dishwasher_safe,volume_ml,glass_type
+SS-2003,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,300,water
+SS-2004,"Čaša za crno vino Morača Staklo Vranac 450 ml, kutija 6 kom","Kaljeno staklo, visoka stopa.",Morača Staklo,,,box,1,1,16.80,2100,,glass,6,true,450,wine
+SS-2901,,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,300,water
+SS 2902!,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,300,water
+SS-2003,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,300,water
+SS-2904,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,komad,24,12,0.95,2100,,glass,,true,300,water
+SS-2905,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,12.999,2100,,glass,,true,300,water
+SS-2906,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,"0,95",2100,,glass,,true,300,water
+SS-2907,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2000,,glass,,true,300,water
+SS-2908,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,10,12,0.95,2100,,glass,,true,300,water
+SS-2909,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,0,0.95,2100,,glass,,true,300,water
+SS-2910,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,12345,,piece,24,12,0.95,2100,,glass,,true,300,water
+SS-2911,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,published,glass,,true,300,water
+SS-2912,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,5000,water
+SS-2913,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,300ml,water
+SS-2914,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,true,300,mug
+SS-2915,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,,,piece,24,12,0.95,2100,,glass,,maybe,300,water
+SS-2916,Čaša za vodu Morača Staklo Izvor 300 ml,,Morača Staklo,

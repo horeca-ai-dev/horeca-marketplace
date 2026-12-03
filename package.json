@@ -26,6 +26,7 @@
     "db:check": "drizzle-kit check",
     "db:seed": "tsx --env-file-if-exists=.env src/seed.ts",
     "search:reindex": "tsx --env-file-if-exists=.env src/search-reindex.ts",
+    "samples:csv": "tsx scripts/write-sample-csvs.ts",
     "db:studio": "drizzle-kit studio",
     "auth:generate": "auth generate --config src/server/auth/cli.ts --output src/server/db/schema/auth.ts --yes",
     "prepare": "husky"
