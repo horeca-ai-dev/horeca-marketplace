@@ -135,7 +135,7 @@ Staging shows a thin full-width banner at the top in the attention tone: "STAGIN
 - **Purchase mode per supplier group** (`CartSupplierGroup`): **radio options that state the consequence in plain words** — title + one sentence saying what happens to the money. If direct is unavailable the option stays visible, disabled, **says why**, and offers **"Zatražite ugovor"** in the same place; while a request is pending it shows the request's status instead.
 - **Checkout summary:** the total is **split into "Naplaćujemo sa Vaše kartice sada" and "Fakturišu Vam dobavljači"**, each with its amount, above the grand total; the amounts form one right-aligned tabular column. The one solid green button: "Potvrdite porudžbinu".
 - **Invoice:** a **paper-like preview** (white sheet with a 1 px border on `--surface`, A4 proportions) and **one download button**.
-- **Ledger:** the balance is stated **in words** — "Platforma Vam duguje 1.234,56 €" / "Dugujete platformi 1.234,56 €" (admin view: "Platforma duguje dobavljaču" / "Dobavljač duguje platformi"), never only + / −. Entry rows have a type label and a signed, right-aligned amount.
+- **Ledger:** the balance is stated **in words** — "Platforma Vam duguje 1.234,56 €" / "Dugujete platformi 1.234,56 €" (admin view: "Platforma duguje dobavljaču" / "Dobavljač duguje platformi"), never only + / −. Entry rows have a type label and state their direction in words too: two right-aligned amount columns, „U Vašu korist" (the platform owes the supplier more) and „Na Vaš teret", each amount without a sign.
 - **Empty states:** every table has a designed empty state — one sentence saying what will appear here and **one action that is the next step** (e.g. no orders → "Otvorite katalog").
 
 ### Mobile (below `md`)
@@ -241,7 +241,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
   | Mode option: direct | „Dobavljač Vam fakturiše direktno" — „Plaćate dobavljaču po uslovima Vašeg ugovora. Platforma Vam ne naplaćuje ništa." |
   | Direct unavailable | „Nije dostupno: za direktnu kupovinu potreban je aktivan ugovor sa dobavljačem." + „Zatražite ugovor" |
   | Checkout split | „Naplaćujemo sa Vaše kartice sada" · „Fakturišu Vam dobavljači" |
-  | Ledger balance | „Platforma Vam duguje {iznos}" · „Dugujete platformi {iznos}" |
+  | Ledger balance | „Platforma Vam duguje {iznos}" · „Dugujete platformi {iznos}" · „Stanje je izmireno: 0,00 €" |
   | Price note | „bez PDV-a" |
   | Stock | „Na stanju" · „Malo na stanju" · „Nema na stanju" · „Dostupnost nepoznata" |
 - Error messages say what happened and what to do („Red 14: cijena mora biti pozitivan broj"). Never blame the user; never show internal IDs or stack traces.
