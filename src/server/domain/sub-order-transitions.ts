@@ -14,7 +14,8 @@
  *      the 409 the matrix wants;
  *   5. cancel only: the reversal ledger entries (below), and an audit entry when the platform cancelled;
  *   6. the `sub_order_events` row (RLS checks that it matches the new status and the actor; a cancel carries the
- *      reason as its note);
+ *      reason as its note) and, in the same transaction, its status e-mail (`email.send` `sub-order-status-changed`,
+ *      id = the event; who gets it is the processor's rule, D12-B1 part 4);
  *   7. `app.recompute_order()` — the order becomes `completed` when its last sub-order is delivered, `cancelled` when
  *      all are cancelled; the card part's payment status follows (all of it cancelled → `not_applicable`);
  *   8. cancel only: an order that now holds more card money than it owes (`refund_due`) gets a `payment.refund` job
@@ -159,15 +160,23 @@ export async function transitionSubOrder(
     }
   }
 
-  await tx.insert(subOrderEvents).values({
-    subOrderId: sub.id,
-    buyerOrgId: sub.buyerOrgId,
-    supplierOrgId: sub.supplierOrgId,
-    fromStatus: sub.status,
-    toStatus: step.to,
-    actorUserId: actor.userId,
-    actorOrgId: actor.orgId,
-    note: reason,
+  // RETURNING is allowed: every side reads the events of its own sub-orders (RLS `sub_order_events_read`).
+  const [event] = await tx
+    .insert(subOrderEvents)
+    .values({
+      subOrderId: sub.id,
+      buyerOrgId: sub.buyerOrgId,
+      supplierOrgId: sub.supplierOrgId,
+      fromStatus: sub.status,
+      toStatus: step.to,
+      actorUserId: actor.userId,
+      actorOrgId: actor.orgId,
+      note: reason,
+    })
+    .returning({ id: subOrderEvents.id });
+  await enqueue(tx, "email.send", {
+    template: "sub-order-status-changed",
+    id: String(event!.id),
   });
   await tx.execute(sql`select app.recompute_order(${sub.orderId})`);
 

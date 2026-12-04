@@ -398,7 +398,7 @@ export async function listSubOrders(
 }
 
 /** Who made a status change, as a side: no actor user = the worker; otherwise the actor's organization. */
-function sideOf(
+export function sideOf(
   event: { actorUserId: string | null; actorOrgId: string | null },
   sub: { buyerOrgId: string; supplierOrgId: string },
 ): SubOrderEventBy {
