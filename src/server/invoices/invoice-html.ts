@@ -15,11 +15,12 @@
 import { z } from "zod";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { PRODUCT_UNITS } from "@/lib/schemas/product";
-import type {
-  BuyerSnapshot,
-  ProformaContent,
-  ProformaSection,
-  ProformaVatRow,
+import {
+  issuerSnapshotSchema,
+  type BuyerSnapshot,
+  type ProformaContent,
+  type ProformaSection,
+  type ProformaVatRow,
 } from "@/lib/schemas/proforma";
 import type { proformaInvoices } from "@/server/db/schema/orders";
 import { cssString, html, raw, type SafeHtml } from "./html";
@@ -49,18 +50,6 @@ export type ProformaInvoiceInput = Pick<
 
 /** The two subset files of Schibsted Grotesk (src/app/fonts/) as base64 woff2 — see ./fonts.ts. */
 export type InvoiceFonts = { latin: string; latinExt: string };
-
-/** `settings.platform_company` as checkout copied it into `issuer_snapshot` (src/server/db/seed/settings.ts). */
-export type IssuerSnapshot = z.infer<typeof issuerSchema>;
-
-const issuerSchema = z.object({
-  legal_name: z.string(),
-  tax_id: z.string(),
-  vat_number: z.string().nullable(),
-  address: z.string(),
-  iban: z.string(),
-  bank_name: z.string(),
-});
 
 const buyerSchema = z.object({
   legal_name: z.string(),
@@ -326,7 +315,7 @@ export function renderInvoiceHtml(
   fonts: InvoiceFonts,
 ): string {
   const t = invoiceTranslator();
-  const issuer = issuerSchema.parse(invoice.issuerSnapshot);
+  const issuer = issuerSnapshotSchema.parse(invoice.issuerSnapshot);
   const buyer = buyerSchema.parse(invoice.buyerSnapshot);
   const content = contentSchema.parse(invoice.contentSnapshot);
   const vatRows = vatBreakdownSchema.parse(invoice.vatBreakdown);
