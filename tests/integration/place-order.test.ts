@@ -111,7 +111,16 @@ const actor = (
 const aOwner = actor(buyerA, "buyer");
 const aMember = actor(buyerA, "buyer", "member");
 const bOwner = actor(buyerB, "buyer");
-const userIds = [aOwner.userId, aMember.userId, bOwner.userId, `u_${beta}`];
+const alfaOwner = actor(alfa, "supplier");
+const platformAdmin = actor(`t_poP_${run}`, "platform");
+const userIds = [
+  aOwner.userId,
+  aMember.userId,
+  bOwner.userId,
+  `u_${beta}`,
+  alfaOwner.userId,
+  platformAdmin.userId,
+];
 
 const KEY = `place-order-test-key-${run}`;
 const GATEWAY_KEY = `place-order-gateway-key-${run}`;
@@ -340,6 +349,13 @@ afterAll(async () => {
   );
   await owner.execute(
     sql`delete from ledger_entries where sub_order_id in (${subs})`,
+  );
+  await owner.execute(
+    sql`delete from pgboss.job where name = 'email.send' and data->>'template' = 'sub-order-status-changed'
+        and data->>'id' in (select id::text from sub_order_events where sub_order_id in (${subs}))`,
+  );
+  await owner.execute(
+    sql`delete from audit_log where entity_type = 'sub_order' and entity_id in (select id::text from sub_orders where order_id in (${mine}))`,
   );
   await owner.execute(
     sql`delete from sub_order_events where sub_order_id in (${subs})`,
@@ -743,7 +759,8 @@ describe("order e-mails: what the email.send processor sends", () => {
       "Beta d.o.o.",
       sku("AL-1"),
       sku("BE-1"),
-      new URL(`/buyer/orders/${order.id}`, env.APP_URL).toString(),
+      // The list page opens the order's panel (there is no /buyer/orders/<id> page).
+      new URL(`/buyer/orders?open=${order.id}`, env.APP_URL).toString(),
     ]) {
       expect(mail!.text).toContain(piece);
     }
@@ -2119,5 +2136,259 @@ describe("createOrder: a failure after it leaves nothing behind (rollback)", () 
     expect(await jobs("email.send", "id", created!.id)).toEqual([]);
     expect(await jobs("email.send", "id", subId!)).toEqual([]);
     expect(await cartOf(buyerA)).toEqual(["AL-1×2"]);
+  });
+});
+
+// ───────────────────────── status e-mails (D12-B1 part 4) ─────────────────────────
+
+describe("sub-order status e-mails: enqueued with the change, sent to the other side", () => {
+  const mailpitApi = `http://${new URL(env.SMTP_URL).hostname}:8025/api/v1`;
+  const mailIds: string[] = [];
+  type Mail = { subject: string; text: string };
+  /** The mails to a company about one sub-order (its number is in every subject). */
+  const mailsAbout = async (orgId: string, number: string): Promise<Mail[]> => {
+    const query = encodeURIComponent(
+      `to:"${orgId}@example.test" subject:"${number}"`,
+    );
+    const found = (await (
+      await fetch(`${mailpitApi}/search?query=${query}`)
+    ).json()) as { messages: { ID: string }[] };
+    const mails: Mail[] = [];
+    for (const { ID } of found.messages) {
+      mailIds.push(ID);
+      const full = (await (
+        await fetch(`${mailpitApi}/message/${ID}`)
+      ).json()) as { Subject: string; Text: string };
+      mails.push({ subject: full.Subject, text: full.Text });
+    }
+    return mails;
+  };
+  const betaOwner: Actor = {
+    userId: `u_${beta}`,
+    orgId: beta,
+    orgType: "supplier",
+    role: "owner",
+  };
+  /** The change as the screens make it, then the e-mail job it enqueued, run by the processor. */
+  const change = async (
+    who: Actor,
+    subOrderId: string,
+    event: "confirm" | "ship" | "deliver" | "cancel",
+    reason = "Nemamo na stanju",
+  ) => {
+    await withTx(who, (tx) =>
+      transitionSubOrder(
+        tx,
+        who,
+        event === "cancel"
+          ? { subOrderId, event, reason }
+          : { subOrderId, event },
+      ),
+    );
+    const [last] = await owner
+      .select({ id: subOrderEvents.id })
+      .from(subOrderEvents)
+      .where(eq(subOrderEvents.subOrderId, subOrderId))
+      .orderBy(sql`${subOrderEvents.id} desc`)
+      .limit(1);
+    const id = String(last!.id);
+    expect(await jobs("email.send", "id", id)).toEqual([
+      { template: "sub-order-status-changed", id },
+    ]);
+    await processEmailSend({ template: "sub-order-status-changed", id });
+  };
+  const order = async (modes: Record<string, PurchaseMode>) => {
+    await fill(aOwner, [
+      ["AL-1", 1],
+      ["BE-1", 1],
+    ]);
+    const placedOrder = placed(
+      await placeOrder(aOwner, confirm(await getCheckout(aOwner), modes)),
+    );
+    return {
+      order: placedOrder,
+      alfaSub: placedOrder.subOrders.find((s) => s.supplierOrgId === alfa)!,
+      betaSub: placedOrder.subOrders.find((s) => s.supplierOrgId === beta)!,
+    };
+  };
+  /** The card part paid and recorded, as the payment processing does it. */
+  const payCard = async (orderId: string) => {
+    const [attempt] = await owner
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId));
+    gateway.payWithCard(attempt!.providerRef!, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({
+        eventId: `evt_test${randomBytes(6).toString("hex")}`,
+        paymentId: attempt!.providerRef!,
+      }),
+    ).toBe("succeeded");
+  };
+  const buyerName = `Kupac ${buyerA}`;
+
+  afterAll(async () => {
+    if (mailIds.length > 0) {
+      await fetch(`${mailpitApi}/messages`, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ IDs: [...new Set(mailIds)] }),
+      });
+    }
+  });
+
+  it("the supplier confirms, ships and delivers: each time the buyer is told, the supplier is not", async () => {
+    const { betaSub } = await order({ [alfa]: "platform", [beta]: "direct" });
+    await change(betaOwner, betaSub.id, "confirm");
+    await change(betaOwner, betaSub.id, "ship");
+    await change(betaOwner, betaSub.id, "deliver");
+
+    const toBuyer = await mailsAbout(buyerA, betaSub.number);
+    expect(toBuyer.map((m) => m.subject).sort()).toEqual(
+      [
+        `Dobavljač Beta d.o.o. je potvrdio porudžbinu ${betaSub.number}`,
+        `Dobavljač Beta d.o.o. je poslao porudžbinu ${betaSub.number}`,
+        `Porudžbina ${betaSub.number} je isporučena`,
+      ].sort(),
+    );
+    expect(toBuyer[0]!.text).toContain(
+      new URL(`/buyer/orders?open=`, env.APP_URL).toString(),
+    );
+    expect(await mailsAbout(beta, betaSub.number)).toEqual([]);
+  });
+
+  it("the buyer cancels a direct part: the supplier is told why (its own page, nothing of the order); the buyer is not", async () => {
+    const { order: placedOrder, betaSub } = await order({
+      [alfa]: "platform",
+      [beta]: "direct",
+    });
+    await change(aOwner, betaSub.id, "cancel", "Predomislili smo se");
+
+    const [mail, ...more] = await mailsAbout(beta, betaSub.number);
+    expect(more).toEqual([]);
+    expect(mail!.subject).toBe(`Porudžbina ${betaSub.number} je otkazana`);
+    for (const piece of [
+      `kupac ${buyerName} je otkazao porudžbinu ${betaSub.number}`,
+      "Predomislili smo se",
+      "Ovu porudžbinu ne treba pripremati ni slati.",
+      new URL(`/supplier/orders?open=${betaSub.id}`, env.APP_URL).toString(),
+    ]) {
+      expect(mail!.text).toContain(piece);
+    }
+    expect(mail!.text).not.toContain(placedOrder.number + " ");
+    expect(mail!.text).not.toContain("vraćen");
+    expect(await mailsAbout(buyerA, betaSub.number)).toEqual([]);
+  });
+
+  it("the buyer cancels an UNPAID card part: nobody is told — the supplier never heard of it", async () => {
+    const { order: placedOrder, alfaSub } = await order({
+      [alfa]: "platform",
+      [beta]: "direct",
+    });
+    // The checkout's attempt is open; the buyer may cancel once it is no longer (here: declined).
+    const [attempt] = await owner
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, placedOrder.id));
+    gateway.payWithCard(attempt!.providerRef!, TEST_CARDS.declined);
+    await processPaymentEvent({
+      eventId: `evt_test${randomBytes(6).toString("hex")}`,
+      paymentId: attempt!.providerRef!,
+    });
+    await change(aOwner, alfaSub.id, "cancel");
+    expect(await mailsAbout(alfa, alfaSub.number)).toEqual([]);
+    expect(await mailsAbout(buyerA, alfaSub.number)).toEqual([]);
+  });
+
+  it("the supplier cancels a PAID card part: the buyer is told, with the refund of its gross", async () => {
+    const { order: placedOrder, alfaSub } = await order({
+      [alfa]: "platform",
+      [beta]: "direct",
+    });
+    await payCard(placedOrder.id);
+    await change(alfaOwner, alfaSub.id, "cancel", "Roba oštećena");
+
+    const [mail, ...more] = await mailsAbout(buyerA, alfaSub.number);
+    expect(more).toEqual([]);
+    for (const piece of [
+      `dobavljač Alfa d.o.o. je otkazao svoj dio Vaše porudžbine ${placedOrder.number}`,
+      "Roba oštećena",
+      // formatMoney puts a no-break space before the euro sign.
+      "Iznos od 12,10 € biće vraćen na karticu kojom ste platili.",
+      new URL(`/buyer/orders?open=${placedOrder.id}`, env.APP_URL).toString(),
+    ]) {
+      expect(mail!.text).toContain(piece);
+    }
+    expect(await mailsAbout(alfa, alfaSub.number)).toEqual([]);
+  });
+
+  it("the platform cancels a paid card part: both are told; the supplier's mail has neither the order nor the refund", async () => {
+    const { order: placedOrder, alfaSub } = await order({
+      [alfa]: "platform",
+      [beta]: "direct",
+    });
+    await payCard(placedOrder.id);
+    await change(
+      platformAdmin,
+      alfaSub.id,
+      "cancel",
+      "Dobavljač ne može isporučiti",
+    );
+
+    const [toBuyer] = await mailsAbout(buyerA, alfaSub.number);
+    expect(toBuyer!.text).toContain(
+      "platforma je otkazala dio Vaše porudžbine",
+    );
+    expect(toBuyer!.text).toContain("12,10 €");
+    const [toSupplier, ...more] = await mailsAbout(alfa, alfaSub.number);
+    expect(more).toEqual([]);
+    expect(toSupplier!.text).toContain(
+      `platforma je otkazala porudžbinu ${alfaSub.number} kupca ${buyerName}`,
+    );
+    expect(toSupplier!.text).not.toContain("12,10");
+    expect(toSupplier!.text).not.toContain(placedOrder.number + " ");
+  });
+
+  it("the platform cancels an UNPAID card part: the buyer is told, with no refund; the supplier never heard of it", async () => {
+    const { alfaSub } = await order({ [alfa]: "platform", [beta]: "direct" });
+    await change(platformAdmin, alfaSub.id, "cancel", "Kupac je zvao");
+    const [toBuyer, ...more] = await mailsAbout(buyerA, alfaSub.number);
+    expect(more).toEqual([]);
+    expect(toBuyer!.text).toContain(
+      "platforma je otkazala dio Vaše porudžbine",
+    );
+    expect(toBuyer!.text).not.toContain("vraćen");
+    expect(await mailsAbout(alfa, alfaSub.number)).toEqual([]);
+  });
+
+  it("nothing to tell: a malformed or unknown id, the creation event — no mail, no error", async () => {
+    const { betaSub } = await order({ [alfa]: "platform", [beta]: "direct" });
+    const [created] = await owner
+      .select({ id: subOrderEvents.id })
+      .from(subOrderEvents)
+      .where(eq(subOrderEvents.subOrderId, betaSub.id));
+    // Every mail to either company, whatever its subject (a creation event has no status text to put in one).
+    const countTo = async (orgId: string) =>
+      (
+        (await (
+          await fetch(
+            `${mailpitApi}/search?query=${encodeURIComponent(`to:"${orgId}@example.test"`)}`,
+          )
+        ).json()) as { messages_count: number }
+      ).messages_count;
+    const total = async () => (await countTo(buyerA)) + (await countTo(beta));
+    const before = await total();
+    for (const id of [
+      "not-a-number",
+      "0",
+      "-1",
+      "99999999999",
+      String(created!.id),
+    ]) {
+      await expect(
+        processEmailSend({ template: "sub-order-status-changed", id }),
+      ).resolves.toBeUndefined();
+    }
+    expect(await total()).toBe(before);
   });
 });

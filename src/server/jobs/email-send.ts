@@ -25,6 +25,14 @@
  *   payment processing enqueues it, D11-B2), never a cancelled one. The same rule as `supplier.submit`; so a forged
  *   or early payload cannot tell a supplier to prepare an unpaid order.
  *
+ * sub-order-status-changed (`id` = the status change, `sub_order_events.id`; D12-A1's template, D12-B1 part 4):
+ *   Enqueued with the change, in the same transaction. Goes to the OTHER side's company contact e-mail (decided
+ *   04.12.2026): confirmed / shipped / delivered (the supplier) → the buyer; the buyer cancelled → the supplier; the
+ *   supplier cancelled → the buyer; the platform or the system cancelled → both. The supplier is never told about a
+ *   card part it never heard of — the order was never paid by card (its new-sub-order e-mail goes only after payment).
+ *   The buyer's cancellation e-mail names the refund (the part's gross) only when the order was paid by card. An event
+ *   is history, so a repeated or forged payload can only resend a true message to a party of that sub-order.
+ *
  * Sending twice (a retry after the SMTP server answered but the worker crashed) gives the same mail twice — accepted.
  */
 import { and, asc, desc, eq, gt, inArray, like, sql } from "drizzle-orm";
@@ -35,15 +43,18 @@ import { invoicePath } from "@/lib/orders/invoice-path";
 import type { DeliverySnapshot, BuyerSnapshot } from "@/lib/schemas/proforma";
 import {
   orderLines,
+  orderPayments,
   orders,
   orgProfiles,
   proformaInvoices,
+  subOrderEvents,
   subOrders,
   supplierAgreements,
   user,
   verification,
 } from "@/server/db/schema";
 import { withSystemTx } from "@/server/db/tx";
+import { sideOf } from "@/server/domain/orders";
 import { sendEmail } from "@/server/email/send";
 import {
   renderAgreementDecided,
@@ -55,6 +66,10 @@ import {
   type OrderEmailLine,
 } from "@/server/email/templates/order";
 import { renderPasswordReset } from "@/server/email/templates/password-reset";
+import {
+  renderSubOrderStatusChanged,
+  type SubOrderStatusChangedInput,
+} from "@/server/email/templates/sub-order-status";
 import { getLogger } from "@/server/logger";
 import type { Payload } from "./queues";
 import { cardPartCovered } from "./supplier-submit";
@@ -87,6 +102,10 @@ export async function processEmailSend(
   }
   if (data.template === "supplier-new-sub-order") {
     await sendSupplierNewSubOrder(data.id);
+    return;
+  }
+  if (data.template === "sub-order-status-changed") {
+    await sendSubOrderStatusChanged(data.id);
     return;
   }
   // Every template has its branch: a new one in queues.ts fails to compile here until it gets one.
@@ -222,10 +241,16 @@ async function sendAgreementDecided(agreementId: string): Promise<void> {
 
 // ───────────────────────── orders (D8-A2 templates) ─────────────────────────
 
-/** The buyer's order page and the supplier's sub-orders (the screens come with D10-A1). */
+/**
+ * The buyer's order and the supplier's sub-orders: the list pages open a row's side panel with `?open=<id>`
+ * (D10-A1). There is no `/buyer/orders/<id>` page.
+ */
 export const ORDER_PATHS = {
-  buyerOrder: (orderId: string) => `/buyer/orders/${orderId}`,
+  buyerOrder: (orderId: string) =>
+    `/buyer/orders?open=${encodeURIComponent(orderId)}`,
   supplierSubOrders: "/supplier/orders",
+  supplierSubOrder: (subOrderId: string) =>
+    `/supplier/orders?open=${encodeURIComponent(subOrderId)}`,
 } as const;
 
 /** The payload id is untrusted (rule 11): anything but a UUID is "no such row", not a database error and a retry. */
@@ -388,4 +413,102 @@ async function sendSupplierNewSubOrder(subOrderId: string): Promise<void> {
   });
   await sendEmail({ to: sub.supplierEmail, subject, text, html });
   log.info({ subOrderId }, "new sub-order e-mail sent");
+}
+
+// ───────────────────────── sub-order status (D12-B1 part 4) ─────────────────────────
+
+const buyerOrg = alias(orgProfiles, "status_buyer");
+const supplierOrg = alias(orgProfiles, "status_supplier");
+/** A status change that has an e-mail: the first event (`pending`, the sub-order was created) has none. */
+const EMAILED_STATUSES = ["confirmed", "shipped", "delivered", "cancelled"];
+
+async function sendSubOrderStatusChanged(eventId: string): Promise<void> {
+  // A bigint identity: digits only, or it is "no such event", not a database error and a retry.
+  const found = !/^[1-9][0-9]{0,17}$/.test(eventId)
+    ? null
+    : await withSystemTx(async (tx) => {
+        const [row] = await tx
+          .select({
+            toStatus: subOrderEvents.toStatus,
+            actorUserId: subOrderEvents.actorUserId,
+            actorOrgId: subOrderEvents.actorOrgId,
+            note: subOrderEvents.note,
+            subOrderId: subOrders.id,
+            subOrderNumber: subOrders.number,
+            mode: subOrders.mode,
+            grossCents: subOrders.grossCents,
+            buyerOrgId: subOrders.buyerOrgId,
+            supplierOrgId: subOrders.supplierOrgId,
+            orderId: orders.id,
+            orderNumber: orders.number,
+            buyerName: buyerOrg.legalName,
+            buyerEmail: buyerOrg.contactEmail,
+            supplierName: supplierOrg.legalName,
+            supplierEmail: supplierOrg.contactEmail,
+            // The card money arrived (a receipt), whatever happened to it since.
+            cardPaid: sql<boolean>`exists (select 1 from ${orderPayments} where ${orderPayments.orderId} = ${orders.id} and ${orderPayments.type} = 'receipt')`,
+          })
+          .from(subOrderEvents)
+          .innerJoin(subOrders, eq(subOrders.id, subOrderEvents.subOrderId))
+          .innerJoin(orders, eq(orders.id, subOrders.orderId))
+          .innerJoin(
+            buyerOrg,
+            eq(buyerOrg.organizationId, subOrders.buyerOrgId),
+          )
+          .innerJoin(
+            supplierOrg,
+            eq(supplierOrg.organizationId, subOrders.supplierOrgId),
+          )
+          .where(eq(subOrderEvents.id, Number(eventId)));
+        return row ?? null;
+      });
+  if (!found || !EMAILED_STATUSES.includes(found.toStatus)) {
+    log.info(
+      { eventId, toStatus: found?.toStatus ?? null },
+      "no status change to tell anyone about; nothing sent",
+    );
+    return;
+  }
+
+  const by = sideOf(found, found);
+  const cancelled = found.toStatus === "cancelled";
+  // The supplier has heard of a card part only once it was paid (its new-sub-order e-mail).
+  const supplierKnows = found.mode === "direct" || found.cardPaid;
+  const audiences: SubOrderStatusChangedInput["audience"][] = [];
+  if (by !== "buyer") audiences.push("buyer");
+  if (by !== "supplier" && supplierKnows) audiences.push("supplier");
+
+  for (const audience of audiences) {
+    const { subject, html, text } = await renderSubOrderStatusChanged({
+      audience,
+      orderNumber: found.orderNumber,
+      subOrderNumber: found.subOrderNumber,
+      supplierName: found.supplierName,
+      buyerName: found.buyerName,
+      toStatus: found.toStatus as SubOrderStatusChangedInput["toStatus"],
+      by,
+      reason: cancelled ? found.note : null,
+      // Decision 012 §6: a cancelled paid card part goes back whole — its gross.
+      refundCents:
+        cancelled && found.mode === "platform" && found.cardPaid
+          ? found.grossCents
+          : null,
+      url: new URL(
+        audience === "buyer"
+          ? ORDER_PATHS.buyerOrder(found.orderId)
+          : ORDER_PATHS.supplierSubOrder(found.subOrderId),
+        env.APP_URL,
+      ).toString(),
+    });
+    await sendEmail({
+      to: audience === "buyer" ? found.buyerEmail : found.supplierEmail,
+      subject,
+      text,
+      html,
+    });
+  }
+  log.info(
+    { eventId, toStatus: found.toStatus, by, sentTo: audiences },
+    "sub-order status e-mail sent",
+  );
 }

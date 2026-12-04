@@ -29,6 +29,8 @@ export const queues = {
       // D8-B4: `id` = the contract (supplier_agreements.id).
       "agreement-requested",
       "agreement-decided",
+      // D12-B1 part 4: `id` = the status change (sub_order_events.id).
+      "sub-order-status-changed",
     ]),
     id: z.string().min(1).max(64),
   }),
