@@ -288,7 +288,9 @@
         "DELIVERY_LOCATION_ARCHIVED": "Ova adresa za dostavu je u međuvremenu arhivirana. Izaberite drugu adresu.",
         "SAME_COMPANY": "Ne možete naručiti od sopstvene firme.",
         "PAYOUT_EXCEEDS_BALANCE": "Isplata je veća od iznosa koji se sada može isplatiti (stanje bez porudžbina koje još čekaju plaćanje karticom). Osvježite stranicu i provjerite iznos.",
-        "NOTHING_TO_PAY": "Za ovu porudžbinu nema ništa za plaćanje karticom. Osvježite stranicu."
+        "NOTHING_TO_PAY": "Za ovu porudžbinu nema ništa za plaćanje karticom. Osvježite stranicu.",
+        "SUB_ORDER_STATUS_INVALID": "Ovaj dio porudžbine je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
+        "SUB_ORDER_NOT_PAID": "Ovaj dio porudžbine se plaća karticom i još nije plaćen, pa ga ne možete poslati. Sačekajte uplatu."
       }
     },
     "validation": {
