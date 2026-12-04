@@ -1483,5 +1483,55 @@
       "otherCategory": "Proizvod sa ovom šifrom je u drugoj kategoriji. Uvoz ne premješta proizvode između kategorija.",
       "notImported": "Red nije uvezen. Provjerite vrijednosti u redu i pokušajte ponovo."
     }
+  },
+  "invoice": {
+    "title": "Predračun",
+    "documentTitle": "Predračun {number}",
+    "notice": "PRO-FORMA — nije fiskalni račun",
+    "meta": {
+      "number": "Broj predračuna",
+      "issuedAt": "Datum izdavanja",
+      "dueDate": "Rok plaćanja",
+      "orderNumber": "Broj porudžbine",
+      "paymentReference": "Poziv na broj"
+    },
+    "party": {
+      "issuer": "Izdavalac",
+      "buyer": "Kupac",
+      "taxId": "PIB: {taxId}",
+      "vatNumber": "PDV broj: {vatNumber}",
+      "iban": "IBAN: {iban}",
+      "bank": "Banka: {bankName}"
+    },
+    "section": {
+      "supplier": "Dobavljač: {name}",
+      "subOrderNumber": "Broj: {number}",
+      "subtotal": "Ukupno za dobavljača"
+    },
+    "columns": {
+      "position": "R. br.",
+      "product": "Proizvod",
+      "quantity": "Količina",
+      "unitPrice": "Cijena bez PDV-a",
+      "vatRate": "PDV",
+      "net": "Iznos bez PDV-a",
+      "vat": "Iznos PDV-a",
+      "gross": "Iznos sa PDV-om"
+    },
+    "percent": "{rate} %",
+    "vatSummary": {
+      "heading": "PDV po stopama",
+      "rate": "Stopa PDV-a",
+      "base": "Osnovica",
+      "vat": "PDV"
+    },
+    "totals": {
+      "net": "Ukupno bez PDV-a",
+      "vat": "Ukupno PDV",
+      "gross": "Ukupno za plaćanje"
+    },
+    "footer": {
+      "page": "Strana {page} od {pages}"
+    }
   }
 }
