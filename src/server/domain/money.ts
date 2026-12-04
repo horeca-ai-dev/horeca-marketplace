@@ -373,3 +373,22 @@ export function parseCents(text: string): Cents | null {
   const [euros = "", fraction = ""] = text.split(/[.,]/);
   return Number(euros) * 100 + Number(fraction.padEnd(2, "0"));
 }
+
+/**
+ * A retail price INCLUDING VAT → the net unit price, rounded half-up to whole cents (D13-A3): only for turning a shop's
+ * gross price into a catalogue price (the scraped seed). NOT order money — orders always start from the net price, so
+ * the two roundings of rule 7 are unchanged.
+ *
+ * net = gross × 10000 / (10000 + rate). Adding VAT back (`lineAmounts`, quantity 1) gives the gross again to within one
+ * cent: the net is off by at most ½ cent, × (1 + rate) ≤ ½ × 2, plus the VAT rounding's ½ cent.
+ */
+export function netFromGrossCents(
+  grossCents: Cents,
+  vatRateBps: BasisPoints,
+): Cents {
+  assertCents(grossCents, "grossCents");
+  assertBps(vatRateBps, "vatRateBps");
+  return toSafeNumber(
+    roundDiv(BigInt(grossCents) * BPS, BPS + BigInt(vatRateBps)),
+  );
+}
