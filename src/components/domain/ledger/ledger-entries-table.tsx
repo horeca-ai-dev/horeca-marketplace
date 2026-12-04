@@ -17,7 +17,7 @@
  *   columns as "U korist dobavljača" / "Na teret dobavljača" — the same sign rule, the platform's wording. The two
  *   catalogue namespaces (`VIEWS`) have the same keys. The entry-type labels are one set for both (`ledger.types`).
  * - "Referenca": a sub-order entry links to that sub-order's side panel on /supplier/orders (the admin sees the
- *   number as text: the admin's order screen does not exist yet); a platform entry
+ *   number as text; the admin's order screen, /admin/orders (D12-A2), is not linked from here); a platform entry
  *   (payout, adjustment, commission payment) shows its bank reference. "Napomena" is the platform's note on those
  *   entries; a sub-order entry has none (`entryNote`, ledger-view.ts).
  * - As the table narrows, the note goes first (`low`), then the reference (`medium`).
