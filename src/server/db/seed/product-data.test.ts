@@ -5,11 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { createProductSchema } from "@/lib/schemas/product";
-import {
-  attributeValuesSchema,
-  type AttributeDefinition,
-} from "@/server/domain/attributes";
-import { flattenCategories } from "./catalogue-data";
+import { attributeValuesSchema } from "@/server/domain/attributes";
+import { flattenCategories, seedDefinitionsOf } from "./catalogue-data";
 import { DEMO_ORGS } from "./demo-data";
 import {
   DEMO_PRODUCTS,
@@ -28,26 +25,7 @@ const all = Object.entries(DEMO_PRODUCTS).flatMap(([supplier, products]) =>
   products.map((product) => ({ supplier, product })),
 );
 
-/** The definitions a leaf really has: its own and its ancestors' (what `loadAttributeDefinitions` returns). */
-function definitionsOf(path: string): AttributeDefinition[] {
-  const parts = path.split(".");
-  return parts.flatMap((_, i) => {
-    const ancestor = flat.find(
-      (c) => c.path === parts.slice(0, i + 1).join("."),
-    );
-    return (ancestor?.attributes ?? []).map((a) => ({
-      key: a.key,
-      label: a.label,
-      type: a.type,
-      unit: a.unit ?? null,
-      required: a.required,
-      options: a.options ?? null,
-      minValue: a.min === undefined ? null : String(a.min),
-      maxValue: a.max === undefined ? null : String(a.max),
-      isActive: true,
-    }));
-  });
-}
+const definitionsOf = (path: string) => seedDefinitionsOf(path, flat);
 
 const ANY_CATEGORY_ID = "00000000-0000-4000-8000-000000000000";
 

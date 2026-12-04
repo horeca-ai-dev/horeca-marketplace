@@ -9,6 +9,7 @@
  * attributes with no overrides · a key is unique along one path (it may repeat in another branch) ·
  * values are stored only in the canonical unit named by the key.
  */
+import type { AttributeDefinition } from "@/server/domain/attributes";
 
 export type AttributeSeed = {
   key: string;
@@ -342,4 +343,31 @@ export function flattenCategories(
   };
   walk(tree, null, 1);
   return out;
+}
+
+/**
+ * The attribute definitions a leaf really has — its own and its ancestors' — in the shape `loadAttributeDefinitions`
+ * returns from the database, so the seed data can be checked with `attributeValuesSchema` before it reaches it.
+ */
+export function seedDefinitionsOf(
+  path: string,
+  flat: FlatCategory[] = flattenCategories(),
+): AttributeDefinition[] {
+  const parts = path.split(".");
+  return parts.flatMap((_, i) => {
+    const ancestor = flat.find(
+      (c) => c.path === parts.slice(0, i + 1).join("."),
+    );
+    return (ancestor?.attributes ?? []).map((a) => ({
+      key: a.key,
+      label: a.label,
+      type: a.type,
+      unit: a.unit ?? null,
+      required: a.required,
+      options: a.options ?? null,
+      minValue: a.min === undefined ? null : String(a.min),
+      maxValue: a.max === undefined ? null : String(a.max),
+      isActive: true,
+    }));
+  });
 }
