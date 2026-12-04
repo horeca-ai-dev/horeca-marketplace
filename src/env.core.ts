@@ -58,6 +58,11 @@ const schema = {
     .string()
     .min(8, "must be at least 8 characters")
     .optional(),
+  /**
+   * Directory of the scraper's output (D13-A3), e.g. `.seed-private/scraped`. Optional: unset = only the generated demo
+   * products. Set = the seed also adds the scraped ones, and fails if the directory cannot be read.
+   */
+  SEED_SCRAPED_DIR: z.string().min(1).optional(),
 
   MEILI_HOST: url,
   MEILI_API_KEY: z.string().min(16, "must be at least 16 characters"),
@@ -328,6 +333,10 @@ export const env = {
   /** Password of the demo accounts; undefined when not set. Production refuses to seed without it. */
   get SEED_DEMO_PASSWORD() {
     return read("SEED_DEMO_PASSWORD");
+  },
+  /** Scraped products for the seed (D13-A3); undefined = generated products only. */
+  get SEED_SCRAPED_DIR() {
+    return read("SEED_SCRAPED_DIR");
   },
 
   /** Meilisearch base URL — server-side only. */
