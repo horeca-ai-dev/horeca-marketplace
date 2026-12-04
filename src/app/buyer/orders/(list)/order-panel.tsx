@@ -8,6 +8,13 @@
  * The pro-forma (D13-B1): an order with a card part has one; its PDF opens from the download route once the worker
  * has rendered it (`pdfReady`), until then the panel says it is being prepared. The buyer's order timeline is D12-A1.
  *
+ * Each card carries „Otkažite ovaj dio" (SubOrderActions, D12-A1) while the state machine lets the buyer cancel it
+ * (a pending sub-order) — a secondary button; the reason is asked in a dialog.
+ *
+ * FOLLOW-UP (D12-A1, waits for Member B): the timeline per sub-order. `getOrder`'s sub-orders do not carry `history`
+ * yet; when they do, pass `<StepperTimeline events={subOrder.history} … />` into the card (the component is ready and
+ * used by the supplier's panel).
+ *
  * While the order is `unpaid` (`canPayOrder`) it also holds „Platite" (D11-A5) under the facts — the panel's one
  * primary button; the list page has no other.
  *
@@ -20,12 +27,14 @@ import {
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
 import { PayOrderButton } from "@/components/domain/orders/pay-order-button";
+import { SubOrderActions } from "@/components/domain/orders/sub-order-actions";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatDate, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
 import { invoicePath } from "@/lib/orders/invoice-path";
 import { canPayOrder } from "@/lib/orders/pay";
+import { machineStateOf } from "@/lib/orders/sub-order-actions";
 import type { OrderDetail } from "@/lib/schemas/order";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
@@ -96,6 +105,15 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
             key={subOrder.id}
             subOrder={subOrder}
             headingLevel="h3"
+            actions={
+              <SubOrderActions
+                subOrderId={subOrder.id}
+                number={subOrder.number}
+                state={machineStateOf(subOrder)}
+                side="buyer"
+                className="mt-4"
+              />
+            }
           />
         ))}
       </section>

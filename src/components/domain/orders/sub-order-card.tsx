@@ -3,13 +3,17 @@
  * supplier, the sub-order's number, mode, status and payment badge (platform only), its lines and amounts, and one
  * sentence on what happens next (per mode, or the cancel reason). Shared by the order confirmation (D9-A2) and the
  * buyer's order side panel (D10-A1); the admin's order panel (D12-A2) shows it without the buyer-facing next step.
+ * The two panels pass their cancel button as `actions` (D12-A1); the confirmation page passes none. A cancel reason
+ * the system stored as a code is shown in words.
  *
  * Presentational, no arithmetic: every amount is the contract's own; `BigInt()` is a type conversion for MoneyText.
  */
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { AmountRows, CART_CARD } from "@/components/domain/cart/cart-page-view";
 import { OrderLines } from "@/components/domain/orders/order-lines";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
+import { systemCancelReasonOf } from "@/lib/orders/cancel-reason";
 import { nextStepOf, paymentBadgeOf } from "@/lib/orders/confirmation";
 import type { OrderSubOrder } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
@@ -24,14 +28,16 @@ function NextStep({
   cancelOnly: boolean;
 }) {
   const t = useTranslations("checkout.confirmation.next");
+  const reasons = useTranslations("subOrderCancelReason");
   const step = nextStepOf(subOrder);
   if (cancelOnly && step.kind !== "cancelled") return null;
-  const text =
-    step.kind === "cancelled"
-      ? step.reason
-        ? t("cancelled", { reason: step.reason })
-        : t("cancelledNoReason")
-      : t(step.kind);
+  let text: string;
+  if (step.kind !== "cancelled") text = t(step.kind);
+  else if (!step.reason) text = t("cancelledNoReason");
+  else {
+    const code = systemCancelReasonOf(step.reason);
+    text = t("cancelled", { reason: code ? reasons(code) : step.reason });
+  }
   return (
     <p
       className={cn(
@@ -48,6 +54,7 @@ export function SubOrderCard({
   subOrder,
   headingLevel = "h2",
   nextStep = "buyer",
+  actions,
 }: {
   subOrder: OrderSubOrder;
   /** `h3` inside the side panel, whose title is the h2. */
@@ -57,6 +64,8 @@ export function SubOrderCard({
    * `cancelReason`: only the cancellation sentence, for a reader who is not the buyer (the admin's panel, D12-A2).
    */
   nextStep?: "buyer" | "cancelReason";
+  /** What the reader can do with this sub-order (its cancel button), under the closing sentence. */
+  actions?: ReactNode;
 }) {
   const t = useTranslations();
   const Heading = headingLevel;
@@ -122,6 +131,7 @@ export function SubOrderCard({
         className="mt-3 ml-auto max-w-xs"
       />
       <NextStep subOrder={subOrder} cancelOnly={nextStep === "cancelReason"} />
+      {actions}
     </section>
   );
 }

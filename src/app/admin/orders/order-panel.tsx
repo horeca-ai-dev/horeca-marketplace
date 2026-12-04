@@ -9,8 +9,10 @@
  * oldest first — when it was started, its status badge (plus „Vraćeno {amount}" when anything was refunded,
  * payment-attempts.ts) and its amount. No attempt (direct only, or never paid) → one sentence.
  *
- * No admin actions (cancel, refund, status change — D12-B1 and later), no timeline (D12-A1). Failed supplier
- * submissions are not flagged yet: `getOrder` does not carry them (a follow-up, TASKS.md D12-A2).
+ * Each card carries „Otkažite ovaj dio" (SubOrderActions, D12-A1) while the state machine lets the platform cancel
+ * it (pending or confirmed); the reason is asked in a dialog, and the domain audits it. No other admin action (refund
+ * — D12-B1 part 3), and no timeline: `getOrder` does not carry the history yet (the same follow-up as the buyer's
+ * panel). Failed supplier submissions are not flagged yet either (a follow-up, TASKS.md D12-A2).
  *
  * No "use client": the page renders it on the server as the SidePanel's children.
  */
@@ -21,11 +23,13 @@ import {
   DeliveryAddress,
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
+import { SubOrderActions } from "@/components/domain/orders/sub-order-actions";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
 import { paymentAttemptBadgesOf } from "@/lib/orders/payment-attempts";
+import { machineStateOf } from "@/lib/orders/sub-order-actions";
 import type { OrderDetail } from "@/lib/schemas/order";
 import type { OrderPaymentAttempt, OrderPayments } from "@/lib/schemas/payment";
 
@@ -118,6 +122,15 @@ export function AdminOrderPanel({
             subOrder={subOrder}
             headingLevel="h3"
             nextStep="cancelReason"
+            actions={
+              <SubOrderActions
+                subOrderId={subOrder.id}
+                number={subOrder.number}
+                state={machineStateOf(subOrder)}
+                side="platform"
+                className="mt-4"
+              />
+            }
           />
         ))}
       </section>
