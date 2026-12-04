@@ -131,7 +131,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `order.list` / `order.view` | B\*, P | own; P all | — | — |
 | `subOrder.list` / `subOrder.view` | B\*, S\*, P | buyer_org_id or supplier_org_id; P all | — | — |
 | `subOrder.confirm` | S\* | supplier_org_id | `pending` | — |
-| `subOrder.ship` | S\* | supplier_org_id | `confirmed` | — |
+| `subOrder.ship` | S\* | supplier_org_id | `confirmed`; a `platform` sub-order only when its order is `paid` (M2), else 409 SUB_ORDER_NOT_PAID | — |
 | `subOrder.deliver` | S\* | supplier_org_id | `shipped` | — |
 | `subOrder.cancel` | B\*, S\*, P | buyer: own order; supplier: own sub-order | B: `pending`; S and P: `pending` or `confirmed`; reason required | ✓ (P only) |
 | `invoice.download` | B\*, P | buyer_org_id; P all | PDF rendered | — |

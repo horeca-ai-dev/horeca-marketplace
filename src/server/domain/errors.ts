@@ -84,6 +84,13 @@ export const CONFLICT_REASONS = [
   "PAYOUT_EXCEEDS_BALANCE",
   /** "Platite" on an order with nothing left to pay by card: already paid, no platform part, or all of it cancelled. */
   "NOTHING_TO_PAY",
+  /**
+   * The sub-order's status does not allow this change for this side (sub-order-machine.ts) — or it changed while the
+   * request ran (another tab, the other party, the worker): reload.
+   */
+  "SUB_ORDER_STATUS_INVALID",
+  /** M2 (012 §4): a platform sub-order ships only after its order is paid. */
+  "SUB_ORDER_NOT_PAID",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

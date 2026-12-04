@@ -90,6 +90,55 @@ export type GetOrderInput = z.input<typeof getOrderSchema>;
 export type ListSubOrdersInput = z.input<typeof listSubOrdersSchema>;
 export type GetSubOrderInput = z.input<typeof getSubOrderSchema>;
 
+// ───────────────────────── status changes (D12-B1) ─────────────────────────
+
+/**
+ * What a person can do to a sub-order (matrix: subOrder.confirm / .ship / .deliver / .cancel). Which one is legal
+ * from which status, for which side, is `src/lib/orders/sub-order-machine.ts`.
+ */
+export const SUB_ORDER_TRANSITIONS = [
+  "confirm",
+  "ship",
+  "deliver",
+  "cancel",
+] as const;
+export type SubOrderTransition = (typeof SUB_ORDER_TRANSITIONS)[number];
+
+/**
+ * Why the SYSTEM cancelled a sub-order — stored as these codes in `cancel_reason` (and the event's note) by
+ * `app.system_cancel_sub_order`, so the screens and e-mails translate them. A person's reason is free text.
+ *   payment_expired   — the card part was not paid in time (D15-B0)
+ *   supplier_rejected — the supplier's order API refused the sub-order (D12-B1)
+ */
+export const SYSTEM_CANCEL_REASONS = [
+  "payment_expired",
+  "supplier_rejected",
+] as const;
+export type SystemCancelReason = (typeof SYSTEM_CANCEL_REASONS)[number];
+
+/** A cancel reason, as typed by a person. */
+const cancelReason = z.string().trim().min(1).max(500);
+
+/** One status change of an own sub-order. A cancellation needs a reason; the other changes take none. */
+export const transitionSubOrderSchema = z.discriminatedUnion("event", [
+  z.strictObject({
+    subOrderId: z.uuid(),
+    event: z.enum(["confirm", "ship", "deliver"]),
+  }),
+  z.strictObject({
+    subOrderId: z.uuid(),
+    event: z.literal("cancel"),
+    reason: cancelReason,
+  }),
+]);
+export type TransitionSubOrderInput = z.input<typeof transitionSubOrderSchema>;
+
+/** The sub-order after the change. */
+export type TransitionSubOrderResult = {
+  subOrderId: string;
+  status: SubOrderStatus;
+};
+
 // ───────────────────────── results ─────────────────────────
 
 /** One ordered line as checkout stored it (`order_lines`, by `position`). */

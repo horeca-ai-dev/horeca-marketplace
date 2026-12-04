@@ -67,8 +67,9 @@ function ownOrders(actor: Actor): SQL | undefined {
   return eq(orders.buyerOrgId, actor.orgId);
 }
 
-/** The sub-orders the actor may read: the buyer's or the supplier's side, the platform all. */
-function ownSubOrders(actor: Actor): SQL | undefined {
+/** The sub-orders the actor may read: the buyer's or the supplier's side, the platform all. Also the scope of
+ * `transitionSubOrder` (sub-order-transitions.ts). */
+export function ownSubOrders(actor: Actor): SQL | undefined {
   if (actor.orgType === "buyer") return eq(subOrders.buyerOrgId, actor.orgId);
   if (actor.orgType === "supplier")
     return eq(subOrders.supplierOrgId, actor.orgId);
