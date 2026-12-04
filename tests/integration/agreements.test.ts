@@ -20,6 +20,7 @@ import type { Actor } from "@/server/domain/actor";
 import {
   acceptAgreement,
   endAgreement,
+  getAgreement,
   getAgreementWith,
   listAgreements,
   rejectAgreement,
@@ -612,6 +613,51 @@ describe("contracts: who sees what (listAgreements)", () => {
       endAgreement(tx, alfaOwner, { agreementId: id }),
     );
     expect(record.status).toBe("ended");
+  });
+});
+
+describe("contracts: one contract (getAgreement)", () => {
+  beforeAll(async () => {
+    await deleteAgreements();
+  });
+
+  it("getAgreement: both parties and the platform read one contract; anyone else gets NotFound", async () => {
+    const id = await seedAgreement(aOwner, betaOwner, "active");
+
+    for (const reader of [aMember, betaOwner, platform]) {
+      const record = await as(reader, (tx) =>
+        getAgreement(tx, reader, { agreementId: id }),
+      );
+      expect(record).toMatchObject({
+        id,
+        status: "active",
+        buyerName: NAMES[buyerA],
+        supplierName: NAMES[beta],
+      });
+    }
+    for (const stranger of [bOwner, alfaOwner]) {
+      expect(
+        await outcomeOf(() =>
+          as(stranger, (tx) => getAgreement(tx, stranger, { agreementId: id })),
+        ),
+      ).toBe("not_found");
+    }
+    // A malformed id is NotFound too (the page's 404), not a Validation error.
+    expect(
+      await outcomeOf(() =>
+        as(aOwner, (tx) => getAgreement(tx, aOwner, { agreementId: "nope" })),
+      ),
+    ).toBe("not_found");
+    // A well-formed id that names no contract.
+    expect(
+      await outcomeOf(() =>
+        as(aOwner, (tx) =>
+          getAgreement(tx, aOwner, {
+            agreementId: "00000000-0000-4000-8000-000000000001",
+          }),
+        ),
+      ),
+    ).toBe("not_found");
   });
 });
 

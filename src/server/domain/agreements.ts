@@ -19,6 +19,7 @@
 import {
   acceptAgreementSchema,
   endAgreementSchema,
+  getAgreementSchema,
   listAgreementsSchema,
   rejectAgreementSchema,
   requestAgreementSchema,
@@ -28,6 +29,7 @@ import {
   type AgreementState,
   type AgreementStatusValue,
   type EndAgreementInput,
+  type GetAgreementInput,
   type ListAgreementsInput,
   type RejectAgreementInput,
   type RequestAgreementInput,
@@ -199,6 +201,25 @@ export async function listAgreements(
     page: input.page,
     pageSize: input.pageSize,
   };
+}
+
+/**
+ * One of the actor's own contracts (the platform: any), for the side panel of D12-A3. A malformed id is "no such
+ * contract" (404), like getOrder — not a Validation error page; another organization's contract is NotFound too.
+ */
+export async function getAgreement(
+  tx: Tx,
+  actor: Actor,
+  rawInput: GetAgreementInput,
+): Promise<AgreementRecord> {
+  assertCan(actor, "agreement.view");
+  const parsed = getAgreementSchema.safeParse(rawInput);
+  if (!parsed.success) throw new NotFound();
+  const [row] = await selectRecords(tx).where(
+    and(eq(supplierAgreements.id, parsed.data.agreementId), ownSide(actor)),
+  );
+  if (!row) throw new NotFound();
+  return toRecord(row);
 }
 
 // ───────────────────────── writes ─────────────────────────
