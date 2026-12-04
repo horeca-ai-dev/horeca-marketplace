@@ -1502,6 +1502,10 @@
       "viewOrder": "Pogledajte porudžbinu"
     }
   },
+  "subOrderCancelReason": {
+    "payment_expired": "Plaćanje karticom nije izvršeno na vrijeme.",
+    "supplier_rejected": "Dobavljač nije prihvatio porudžbinu."
+  },
   "email": {
     "layout": {
       "brand": "HoReCa Marketplace",
@@ -1570,6 +1574,61 @@
         "direct": "Kupac kupuje po ugovoru sa Vama: Vi mu fakturišete direktno, a on Vam plaća po uslovima ugovora.",
         "platform": "Kupac je platio karticom preko platforme, a platforma Vam isplaćuje iznos umanjen za proviziju. Porudžbinu možete pripremiti.",
         "total": "Ukupno za ovu porudžbinu"
+      }
+    },
+    "subOrderStatus": {
+      "greeting": "Poštovani,",
+      "reason": "Razlog otkazivanja:",
+      "buyer": {
+        "preview": "Dobavljač: {supplier}",
+        "confirmed": {
+          "subject": "Dobavljač {supplier} je potvrdio porudžbinu {number}",
+          "intro": "dobavljač {supplier} je potvrdio svoj dio Vaše porudžbine {order} (broj {number}) i priprema ga za isporuku."
+        },
+        "shipped": {
+          "subject": "Dobavljač {supplier} je poslao porudžbinu {number}",
+          "intro": "dobavljač {supplier} je poslao svoj dio Vaše porudžbine {order} (broj {number})."
+        },
+        "delivered": {
+          "subject": "Porudžbina {number} je isporučena",
+          "intro": "dobavljač {supplier} je označio svoj dio Vaše porudžbine {order} (broj {number}) kao isporučen."
+        },
+        "cancelled": {
+          "subject": "Porudžbina {number} je otkazana",
+          "intro": {
+            "buyer": "otkazali ste dio Vaše porudžbine {order} koji isporučuje dobavljač {supplier} (broj {number}).",
+            "supplier": "dobavljač {supplier} je otkazao svoj dio Vaše porudžbine {order} (broj {number}).",
+            "platform": "platforma je otkazala dio Vaše porudžbine {order} koji isporučuje dobavljač {supplier} (broj {number}).",
+            "system": "dio Vaše porudžbine {order} koji isporučuje dobavljač {supplier} (broj {number}) automatski je otkazan."
+          },
+          "others": "Ostali djelovi porudžbine, ako ih ima, ostaju nepromijenjeni.",
+          "refund": "Iznos od {amount} biće vraćen na karticu kojom ste platili."
+        }
+      },
+      "supplier": {
+        "preview": "Kupac: {buyer}",
+        "confirmed": {
+          "subject": "Porudžbina {number} je potvrđena",
+          "intro": "porudžbina {number} kupca {buyer} je potvrđena."
+        },
+        "shipped": {
+          "subject": "Porudžbina {number} je poslata",
+          "intro": "porudžbina {number} kupca {buyer} je označena kao poslata."
+        },
+        "delivered": {
+          "subject": "Porudžbina {number} je isporučena",
+          "intro": "porudžbina {number} kupca {buyer} je označena kao isporučena."
+        },
+        "cancelled": {
+          "subject": "Porudžbina {number} je otkazana",
+          "intro": {
+            "buyer": "kupac {buyer} je otkazao porudžbinu {number}.",
+            "supplier": "otkazali ste porudžbinu {number} kupca {buyer}.",
+            "platform": "platforma je otkazala porudžbinu {number} kupca {buyer}.",
+            "system": "porudžbina {number} kupca {buyer} automatski je otkazana."
+          },
+          "stop": "Ovu porudžbinu ne treba pripremati ni slati."
+        }
       }
     }
   },
