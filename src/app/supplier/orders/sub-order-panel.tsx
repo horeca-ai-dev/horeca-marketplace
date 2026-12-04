@@ -1,19 +1,26 @@
 /**
- * The side panel's content for one of the supplier's sub-orders (D10-A1; matrix: subOrder.view). Presentational and
- * read-only: it shows exactly what `getSubOrder` answers — the badges, the lines and amounts as checkout stored them,
- * the buyer and the delivery address as copied at checkout (rule 8). Nothing of the order, no other supplier's lines,
- * no pro-forma (decision 9.5). The legal status transitions and the history timeline come with D12-A1.
+ * The side panel's content for one of the supplier's sub-orders (D10-A1, D12-A1; matrix: subOrder.view; DESIGN.md →
+ * "Supplier sub-order detail"). It shows exactly what `getSubOrder` answers — the badges, the lines and amounts as
+ * checkout stored them, the buyer and the delivery address as copied at checkout (rule 8), and last the history as a
+ * StepperTimeline. Nothing of the order, no other supplier's lines, no pro-forma (decision 9.5).
  *
- * No "use client": the page renders it on the server as the SidePanel's children. No arithmetic: `BigInt()` is a type
- * conversion for MoneyText.
+ * Under the facts: the status buttons (SubOrderActions, D12-A1) — only what the state machine allows the supplier
+ * now; the next step is the panel's one green button. A cancel reason the system stored as a code is shown in words.
+ *
+ * No "use client": the page renders it on the server as the SidePanel's children (the buttons are a client
+ * component). No arithmetic: `BigInt()` is a type conversion for MoneyText.
  */
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { AmountRows } from "@/components/domain/cart/cart-page-view";
 import { OrderLines } from "@/components/domain/orders/order-lines";
+import { StepperTimeline } from "@/components/domain/orders/stepper-timeline";
+import { SubOrderActions } from "@/components/domain/orders/sub-order-actions";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatDate, formatTime } from "@/lib/format";
+import { systemCancelReasonOf } from "@/lib/orders/cancel-reason";
 import { paymentBadgeOf } from "@/lib/orders/confirmation";
+import { machineStateOf } from "@/lib/orders/sub-order-actions";
 import type { SubOrderDetail } from "@/lib/schemas/order";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
@@ -37,6 +44,7 @@ export function SubOrderPanel({ subOrder }: { subOrder: SubOrderDetail }) {
   const contact = [delivery.contact_name, delivery.contact_phone]
     .filter(Boolean)
     .join(", ");
+  const systemReason = systemCancelReasonOf(subOrder.cancelReason);
 
   return (
     <div
@@ -70,9 +78,19 @@ export function SubOrderPanel({ subOrder }: { subOrder: SubOrderDetail }) {
           />
         </Fact>
         {subOrder.status === "cancelled" && subOrder.cancelReason ? (
-          <Fact label={p("cancelReason")}>{subOrder.cancelReason}</Fact>
+          <Fact label={p("cancelReason")}>
+            {systemReason
+              ? t(`subOrderCancelReason.${systemReason}`)
+              : subOrder.cancelReason}
+          </Fact>
         ) : null}
       </dl>
+      <SubOrderActions
+        subOrderId={subOrder.id}
+        number={subOrder.number}
+        state={machineStateOf(subOrder)}
+        side="supplier"
+      />
 
       <section aria-labelledby="sub-order-lines" className={SECTION}>
         <h3 id="sub-order-lines" className="text-base font-medium">
@@ -131,6 +149,16 @@ export function SubOrderPanel({ subOrder }: { subOrder: SubOrderDetail }) {
             </>
           ) : null}
         </address>
+      </section>
+
+      <section aria-labelledby="sub-order-history" className={SECTION}>
+        <h3 id="sub-order-history" className="text-base font-medium">
+          {t("subOrderTimeline.title")}
+        </h3>
+        <StepperTimeline
+          events={subOrder.history}
+          label={t("subOrderTimeline.label", { number: subOrder.number })}
+        />
       </section>
     </div>
   );
