@@ -6,6 +6,7 @@
  * three approved demo suppliers, two buyers and the multi-organization user (README → Demo accounts), and
  * the suppliers' generated demo products (D8-A3; fictional — the same on every environment) with a generated dummy
  * image each (D10-A4: the original goes into the bucket, the running worker's image job writes the sizes).
+ * With SEED_SCRAPED_DIR set it also adds the scraped products (D13-A3; data never committed, see run.ts).
  * Production refuses to run without a real SEED_DEMO_PASSWORD.
  */
 import { assertEnv, env } from "@/env.core";
@@ -21,6 +22,7 @@ async function main() {
   const result = await runSeed({
     appEnv: env.APP_ENV,
     password: env.SEED_DEMO_PASSWORD,
+    scrapedDir: env.SEED_SCRAPED_DIR,
   });
   // What was ADDED this run — all zeros on a repeat.
   log.info(result, "seed done");
