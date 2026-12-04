@@ -11,6 +11,12 @@
  * sentence"), formatted by formatMoney like every other amount inside a sentence. Formatting only — the balance is
  * the domain's (money.ts `ledgerTotals`).
  *
+ * Under the sentence, always: "Čeka plaćanje karticom: 120,00 €" (#200) — the part of the balance that is booked
+ * but not collected yet (the domain's `awaitingCardPaymentCents`: card sub-orders whose order is still unpaid). It is
+ * shown also when it is 0,00 €, so the block has ONE height: the loading skeleton draws the same three lines and
+ * nothing moves when the page arrives (DESIGN.md → Skeletons). It is not "of which": after an earlier payout the
+ * awaiting part can be larger than the balance.
+ *
  * `LEDGER_BALANCE_SKELETON` is its loading state at the same size, for loading.tsx.
  *
  * No "use client": a Server Component (the supplier's page, the admin's page of one supplier) can use it.
@@ -20,10 +26,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/format";
 import { balanceStatement, type LedgerView } from "@/lib/ledger/ledger-view";
 
-/** The block: label, 2 px, the sentence; 32 px to the table below (PageHeader's spacing between sections). */
+/** The block: label, the sentence, the awaiting line, 2 px apart; 32 px to the table below (PageHeader's spacing). */
 const BLOCK = "mb-8 flex flex-col gap-0.5";
 
-/** Both namespaces have the same keys: heading, platformOwes, supplierOwes, settled. */
+/** Both namespaces have the same keys: heading, platformOwes, supplierOwes, settled, awaiting. */
 const NAMESPACE = {
   supplier: "supplierLedger.balance",
   admin: "adminLedger.balance",
@@ -31,9 +37,12 @@ const NAMESPACE = {
 
 export function LedgerBalance({
   balanceCents,
+  awaitingCardPaymentCents,
   view = "supplier",
 }: {
   balanceCents: number;
+  /** ≥ 0, as the domain gives it (`LedgerTotals`). */
+  awaitingCardPaymentCents: number;
   view?: LedgerView;
 }) {
   const t = useTranslations(NAMESPACE[view]);
@@ -46,6 +55,11 @@ export function LedgerBalance({
       <p className="text-xl">
         {t(kind, { amount: formatMoney(BigInt(amountCents)) })}
       </p>
+      <p className="text-sm text-muted-foreground">
+        {t("awaiting", {
+          amount: formatMoney(BigInt(awaitingCardPaymentCents)),
+        })}
+      </p>
     </section>
   );
 }
@@ -56,6 +70,7 @@ export function LedgerBalanceSkeleton() {
     <div className={BLOCK}>
       <Skeleton className="w-20 text-sm">&nbsp;</Skeleton>
       <Skeleton className="w-full max-w-96 text-xl">&nbsp;</Skeleton>
+      <Skeleton className="w-full max-w-64 text-sm">&nbsp;</Skeleton>
     </div>
   );
 }
