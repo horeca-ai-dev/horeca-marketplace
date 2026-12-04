@@ -27,8 +27,11 @@ import {
 import { Conflict, NotFound } from "@/server/domain/errors";
 import { storage } from "@/server/storage";
 
-/** `Content-Disposition: attachment` for a file name of any kind. */
-export function contentDisposition(filename: string): string {
+/** `Content-Disposition` (`attachment` unless asked otherwise) for a file name of any kind. */
+export function contentDisposition(
+  filename: string,
+  type: "attachment" | "inline" = "attachment",
+): string {
   const ascii =
     filename
       .normalize("NFKD")
@@ -39,7 +42,7 @@ export function contentDisposition(filename: string): string {
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }
 
 export function csvResponse(filename: string, body: string): Response {

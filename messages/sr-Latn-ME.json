@@ -1178,6 +1178,9 @@
       "noResults": "Nijedna porudžbina nema izabrani status."
     },
     "panel": {
+      "proforma": "Predračun",
+      "proformaDownload": "{number} (PDF)",
+      "proformaPending": "{number} · PDF se priprema, osvježite stranicu za minut",
       "placed": "Naručeno",
       "placedAt": "{date} u {time}",
       "status": "Status",
@@ -1554,6 +1557,7 @@
       "gross": "Ukupno sa PDV-om",
       "lineMeta": "{sku} · {quantity} {unit} × {price} · PDV {rate} %",
       "button": "Pogledajte porudžbinu",
+      "proforma": "Predračun za dio koji plaćate karticom (PDF)",
       "confirmation": {
         "subject": "Primili smo Vašu porudžbinu {number}",
         "preview": "{suppliers, plural, one {# dobavljač} few {# dobavljača} other {# dobavljača}} · ukupno {total} sa PDV-om",

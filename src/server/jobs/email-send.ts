@@ -31,11 +31,13 @@ import { and, asc, desc, eq, gt, inArray, like, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { env } from "@/env.core";
+import { invoicePath } from "@/lib/orders/invoice-path";
 import type { DeliverySnapshot, BuyerSnapshot } from "@/lib/schemas/proforma";
 import {
   orderLines,
   orders,
   orgProfiles,
+  proformaInvoices,
   subOrders,
   supplierAgreements,
   user,
@@ -262,6 +264,8 @@ async function sendOrderConfirmation(orderId: string): Promise<void> {
             grossCents: orders.grossCents,
             deliverySnapshot: orders.deliverySnapshot,
             buyerEmail: orgProfiles.contactEmail,
+            // An order with a card part has a pro-forma (D13-B1): the e-mail links its PDF.
+            hasProforma: sql<boolean>`exists (select 1 from ${proformaInvoices} where ${proformaInvoices.orderId} = ${orders.id})`,
           })
           .from(orders)
           .innerJoin(
@@ -317,6 +321,9 @@ async function sendOrderConfirmation(orderId: string): Promise<void> {
       lines: lines.filter((line) => line.subOrderId === sub.id),
     })),
     url: new URL(ORDER_PATHS.buyerOrder(orderId), env.APP_URL).toString(),
+    invoiceUrl: order.hasProforma
+      ? new URL(invoicePath(orderId), env.APP_URL).toString()
+      : null,
   });
   await sendEmail({ to: order.buyerEmail, subject, text, html });
   log.info({ orderId }, "order confirmation e-mail sent");

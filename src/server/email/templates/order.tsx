@@ -17,7 +17,7 @@ import type { PlacedSubOrder, PurchaseMode } from "@/lib/schemas/checkout";
 import { PRODUCT_UNITS } from "@/lib/schemas/product";
 import type { BuyerSnapshot, DeliverySnapshot } from "@/lib/schemas/proforma";
 import type { orderLines, orders, subOrders } from "@/server/db/schema";
-import { render, Text } from "@react-email/components";
+import { Link, render, Text } from "@react-email/components";
 import type { CSSProperties, ReactElement } from "react";
 import {
   emailTranslator,
@@ -61,6 +61,8 @@ export type OrderConfirmationInput = {
     Pick<PlacedSubOrder, "supplierName"> & { lines: OrderEmailLine[] })[];
   /** The buyer's order page. */
   url: string;
+  /** The pro-forma PDF (D13-B1) — only when the order has a card part; `null` otherwise. */
+  invoiceUrl: string | null;
 };
 
 export type SupplierNewSubOrderInput = {
@@ -307,6 +309,7 @@ export function OrderConfirmationEmail({
   delivery,
   subOrders,
   url,
+  invoiceUrl,
   t,
   shared,
 }: OrderConfirmationInput & { t: EmailTranslator; shared: SharedTranslator }) {
@@ -344,6 +347,13 @@ export function OrderConfirmationEmail({
         {t("order.confirmation.total")}
       </Text>
       <AmountRows amounts={order} t={t} />
+      {invoiceUrl ? (
+        <Text style={emailText}>
+          <Link href={invoiceUrl} style={{ color: emailColors.primary }}>
+            {t("order.proforma")}
+          </Link>
+        </Text>
+      ) : null}
       <EmailAction
         label={t("order.button")}
         url={url}

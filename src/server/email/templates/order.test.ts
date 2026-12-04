@@ -7,6 +7,7 @@ import {
 } from "./order";
 
 const BUYER_URL = "https://horeca.test/buyer/orders/ord-1";
+const INVOICE_URL = "https://horeca.test/api/orders/ord-1/invoice";
 const SUPPLIER_URL = "https://horeca.test/supplier/orders";
 // 30.11.2026 23:30 UTC is already 01.12.2026 in Podgorica: the date must follow APP_TIME_ZONE.
 const PLACED_AT = new Date("2026-11-30T23:30:00Z");
@@ -90,6 +91,7 @@ const confirmation: OrderConfirmationInput = {
     },
   ],
   url: BUYER_URL,
+  invoiceUrl: INVOICE_URL,
 };
 
 const newSubOrder = (
@@ -185,6 +187,18 @@ describe("renderOrderConfirmation", () => {
     expect(mail.html.split(`href="${BUYER_URL}"`).length - 1).toBe(2);
     expect(mail.text).toContain(BUYER_URL);
     expect(mail.text).toContain("Pogledajte porudžbinu");
+  });
+
+  it("links the pro-forma PDF when the order has a card part, and says nothing of it otherwise", async () => {
+    const mail = await renderOrderConfirmation(confirmation);
+    expect(mail.html).toContain(`href="${INVOICE_URL}"`);
+    expect(mail.text).toContain("Predračun za dio koji plaćate karticom (PDF)");
+    const direct = await renderOrderConfirmation({
+      ...confirmation,
+      invoiceUrl: null,
+    });
+    expect(direct.html).not.toContain("/invoice");
+    expect(direct.text).not.toContain("Predračun");
   });
 
   it("leaves out the contact line when the location has none", async () => {
