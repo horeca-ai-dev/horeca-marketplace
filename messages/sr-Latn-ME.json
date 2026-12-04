@@ -290,7 +290,8 @@
         "PAYOUT_EXCEEDS_BALANCE": "Isplata je veća od iznosa koji se sada može isplatiti (stanje bez porudžbina koje još čekaju plaćanje karticom). Osvježite stranicu i provjerite iznos.",
         "NOTHING_TO_PAY": "Za ovu porudžbinu nema ništa za plaćanje karticom. Osvježite stranicu.",
         "SUB_ORDER_STATUS_INVALID": "Ovaj dio porudžbine je u međuvremenu promijenio status. Osvježite stranicu i pokušajte ponovo.",
-        "SUB_ORDER_NOT_PAID": "Ovaj dio porudžbine se plaća karticom i još nije plaćen, pa ga ne možete poslati. Sačekajte uplatu."
+        "SUB_ORDER_NOT_PAID": "Ovaj dio porudžbine se plaća karticom i još nije plaćen, pa ga ne možete poslati. Sačekajte uplatu.",
+        "PAYMENT_PENDING": "Plaćanje karticom za ovu porudžbinu je u toku. Ovaj dio možete otkazati kada se plaćanje završi."
       }
     },
     "validation": {

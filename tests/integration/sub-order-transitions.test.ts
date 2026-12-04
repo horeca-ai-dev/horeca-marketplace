@@ -11,7 +11,9 @@
  *   U  card, pending, order UNPAID           → confirm is allowed; ship → 409 SUB_ORDER_NOT_PAID
  *   P  card, confirmed, order PAID (receipt) → ship → shipped, the order stays paid
  *   C  direct, pending                       → two confirms at once: one wins, one event
- *   K  direct, confirmed                     → the buyer may not cancel it (409, not 404); cancel is refused for now
+ *   K  direct, confirmed                     → the buyer may not cancel it (409, not 404)
+ *
+ * Cancelling (reversals, the payment block, audit) is tests/integration/sub-order-cancel.test.ts.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
@@ -357,18 +359,6 @@ describe("transitionSubOrder", () => {
     }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Conflict);
     expect((err as Conflict).reason).toBe("SUB_ORDER_STATUS_INVALID");
-  });
-
-  it("a legal cancellation is refused for now (reversals come with D12-B1 part 2) and changes nothing", async () => {
-    await expect(
-      transition(supplierMember, {
-        subOrderId: subOf.K,
-        event: "cancel",
-        reason: "Nema na stanju",
-      }),
-    ).rejects.toBeInstanceOf(Conflict);
-    expect((await rowOf(subOf.K)).status).toBe("confirmed");
-    expect(await eventsOf(subOf.K)).toHaveLength(0);
   });
 
   it("every successful change wrote exactly one event, every refused one none", async () => {
