@@ -48,6 +48,11 @@ export const endAgreementSchema = z.strictObject({
   agreementId: z.uuid(),
 });
 
+/** One own contract (the side panel of "My contracts" and the supplier's list). */
+export const getAgreementSchema = z.strictObject({
+  agreementId: z.uuid(),
+});
+
 /** Own contracts (as the buyer or as the supplier), newest request first. */
 export const listAgreementsSchema = z.strictObject({
   status: z.enum(AGREEMENT_STATUSES).optional(),
@@ -59,6 +64,7 @@ export type RequestAgreementInput = z.input<typeof requestAgreementSchema>;
 export type AcceptAgreementInput = z.input<typeof acceptAgreementSchema>;
 export type RejectAgreementInput = z.input<typeof rejectAgreementSchema>;
 export type EndAgreementInput = z.input<typeof endAgreementSchema>;
+export type GetAgreementInput = z.input<typeof getAgreementSchema>;
 export type ListAgreementsInput = z.input<typeof listAgreementsSchema>;
 
 // ───────────────────────── results ─────────────────────────
