@@ -6,6 +6,22 @@
  * The pro-forma covers the PLATFORM part of an order only (the sub-orders paid by card through the platform); an
  * order without one gets no pro-forma.
  */
+import { z } from "zod";
+
+/**
+ * `settings.platform_company` as checkout copies it into `proforma_invoices.issuer_snapshot` (the seed:
+ * src/server/db/seed/settings.ts). Checked by the invoice HTML before anything is printed (D13-A1); moved here from
+ * src/server/invoices/invoice-html.ts (D13-B1) so checkout can check the setting with the same schema.
+ */
+export const issuerSnapshotSchema = z.object({
+  legal_name: z.string(),
+  tax_id: z.string(),
+  vat_number: z.string().nullable(),
+  address: z.string(),
+  iban: z.string(),
+  bank_name: z.string(),
+});
+export type IssuerSnapshot = z.infer<typeof issuerSnapshotSchema>;
 
 /** The buyer as it was at checkout (also `orders.buyer_snapshot` and `sub_orders.buyer_snapshot`). */
 export type BuyerSnapshot = {

@@ -65,7 +65,10 @@ async function main() {
 
   await handle("image.purge", (data) => processImagePurge(data));
 
-  await handle("invoice.render", (data) => processInvoiceRender(data));
+  // One PDF at a time (work() takes one job per call): Chromium must fit the worker's memory limit (D5-A4).
+  await handle("invoice.render", (data) =>
+    processInvoiceRender(data).then(() => undefined),
+  );
 
   // Card payment events (D11-B2d): the processor asks the gateway and throws when it does not answer → retried.
   await handle("payment.event", (data) =>
