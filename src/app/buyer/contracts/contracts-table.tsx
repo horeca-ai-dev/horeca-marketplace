@@ -8,11 +8,18 @@
  * - "Rok plaćanja" is informational (stated by the supplier on acceptance); an empty cell shows a dash, with the
  *   reason for screen readers. Same for "Okončano".
  * - A row opens the side panel (`?open=<id>`), which shows both notes in full; the page renders the panel itself.
+ * - An active contract has „Okončajte" in the row's "⋯" menu for the buyer's OWNER (`canEnd`; matrix: agreement.end),
+ *   behind a confirmation (EndAgreementDialog). Members see no menu; the server checks again.
  * - As the table narrows, the end date goes first (`low`), then the term (`medium`); stacked rows below 768 px keep
  *   the supplier, the status and the request date.
  */
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import {
+  EndAgreementDialog,
+  type EndTarget,
+} from "@/components/domain/agreements/end-agreement-dialog";
 import { useResetFilterHref } from "@/components/domain/agreements/contracts-toolbar";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
 import { DataTable } from "@/components/domain/data-table/data-table";
@@ -21,6 +28,7 @@ import { usePanelNavigation } from "@/components/domain/data-table/use-panel-nav
 import { EmptyState } from "@/components/domain/empty-state";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { ContractRow } from "@/lib/agreements/contract-row";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 
@@ -37,15 +45,19 @@ function Dash({ reason }: { reason: string }) {
 export function ContractsTable({
   rows,
   filtered,
+  canEnd,
   pagination,
 }: {
   rows: ContractRow[];
   filtered: boolean;
+  /** May the actor end a contract (agreement.end: the owner)? */
+  canEnd: boolean;
   pagination: { page: number; pageSize: number; total: number };
 }) {
   const t = useTranslations("agreements.list");
   const panel = usePanelNavigation();
   const resetHref = useResetFilterHref();
+  const [ending, setEnding] = useState<EndTarget | null>(null);
 
   const col = dataTableColumns<ContractRow>();
   const columns = col.columns([
@@ -106,21 +118,39 @@ export function ContractsTable({
   );
 
   return (
-    <DataTable
-      caption={t("buyerCaption")}
-      columns={columns}
-      data={rows}
-      getRowId={(row) => row.id}
-      rowLabel={(row) => row.supplierName}
-      density="comfortable"
-      openable
-      rowAction={(row) => (
-        <Button asChild variant="ghost">
-          <Link {...panel.linkProps(row.id)}>{t("open")}</Link>
-        </Button>
-      )}
-      empty={empty}
-      pagination={pagination}
-    />
+    <>
+      <DataTable
+        caption={t("buyerCaption")}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        rowLabel={(row) => row.supplierName}
+        density="comfortable"
+        openable
+        rowAction={(row) => (
+          <Button asChild variant="ghost">
+            <Link {...panel.linkProps(row.id)}>{t("open")}</Link>
+          </Button>
+        )}
+        rowMenu={(row) =>
+          canEnd && row.status === "active" ? (
+            <DropdownMenuItem
+              onSelect={() =>
+                setEnding({ agreementId: row.id, name: row.supplierName })
+              }
+            >
+              {t("end")}
+            </DropdownMenuItem>
+          ) : null
+        }
+        empty={empty}
+        pagination={pagination}
+      />
+      <EndAgreementDialog
+        target={ending}
+        side="buyer"
+        onClose={() => setEnding(null)}
+      />
+    </>
   );
 }

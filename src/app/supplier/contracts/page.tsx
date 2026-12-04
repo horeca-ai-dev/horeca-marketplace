@@ -8,8 +8,8 @@
  * Reads in one transaction through the domain only (rule 4): `listAgreements` and, with a panel open,
  * `getAgreement`. Both limit a supplier to its own contracts (the domain's `ownSide` and RLS); this page adds no
  * checks of its own. A malformed or another supplier's `?open=` id is NotFound → the area's 404 page (rule 6). A
- * buyer or an admin never gets here: requireArea answers 404. Accept and reject are Server Actions
- * (src/server/actions/agreements.ts), called from the table's dialogs.
+ * buyer or an admin never gets here: requireArea answers 404. Accept, reject and end (the owner only) are Server
+ * Actions (src/server/actions/agreements.ts), called from the table's dialogs.
  */
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -24,6 +24,7 @@ import { toContractRow } from "@/lib/agreements/contract-row";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getAgreement, listAgreements } from "@/server/domain/agreements";
+import { can } from "@/server/domain/policy";
 import { loadPage } from "@/server/http/load-page";
 import { ContractsTable } from "./contracts-table";
 
@@ -75,6 +76,7 @@ export default async function SupplierContractsPage({
       <ContractsTable
         rows={page.items.map(toContractRow)}
         filtered={filtered}
+        canEnd={can(actor, "agreement.end")}
         pagination={{
           page: page.page,
           pageSize: page.pageSize,

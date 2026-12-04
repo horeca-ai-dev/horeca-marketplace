@@ -7,7 +7,8 @@
  * Reads in one transaction through the domain only (rule 4): `listAgreements` and, with a panel open,
  * `getAgreement`. Both limit a buyer to its own organization's contracts (and RLS does again); this page adds no
  * checks of its own. A malformed or another buyer's `?open=` id is NotFound → the area's 404 page (rule 6). A
- * supplier or an admin never gets here: requireArea answers 404.
+ * supplier or an admin never gets here: requireArea answers 404. Ending an active contract (the owner only) is a
+ * Server Action called from the table's confirmation dialog.
  */
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -22,6 +23,7 @@ import { toContractRow } from "@/lib/agreements/contract-row";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getAgreement, listAgreements } from "@/server/domain/agreements";
+import { can } from "@/server/domain/policy";
 import { loadPage } from "@/server/http/load-page";
 import { ContractsTable } from "./contracts-table";
 
@@ -72,6 +74,7 @@ export default async function BuyerContractsPage({
       <ContractsTable
         rows={page.items.map(toContractRow)}
         filtered={filtered}
+        canEnd={can(actor, "agreement.end")}
         pagination={{
           page: page.page,
           pageSize: page.pageSize,

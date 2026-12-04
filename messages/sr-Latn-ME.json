@@ -825,6 +825,7 @@
       "noTerm": "Rok plaćanja nije naveden",
       "notEnded": "Ugovor nije okončan",
       "open": "Detalji",
+      "end": "Okončajte",
       "filters": {
         "status": "Status",
         "allStatuses": "Svi statusi",
@@ -849,6 +850,17 @@
         "supplierNote": "Napomena dobavljača",
         "noNote": "Bez napomene"
       }
+    },
+    "end": {
+      "title": "Okončavate ugovor: {name}",
+      "description": {
+        "buyer": "Od ovog dobavljača više nećete moći da poručujete direktno. I dalje možete kupovati plaćanjem karticom i poslati novi zahtjev za ugovor.",
+        "supplier": "Ovaj kupac od Vas više neće moći da poručuje direktno. I dalje može kupovati plaćanjem karticom i poslati novi zahtjev za ugovor."
+      },
+      "cancel": "Odustanite",
+      "submit": "Okončajte ugovor",
+      "submitting": "Šaljemo…",
+      "done": "Ugovor okončan: {name}"
     }
   },
   "supplierOrders": {
