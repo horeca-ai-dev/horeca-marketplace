@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ADMIN_COMMISSION_PATH,
   owedColumns,
+  payoutOffer,
   supplierLedgerHref,
 } from "./admin-ledger";
 
@@ -38,5 +39,47 @@ describe("owedColumns", () => {
       platformOwesCents: null,
       supplierOwesCents: null,
     });
+  });
+});
+
+// The two numbers as the domain gives them (#200): available = max(0, balance − awaiting card payment).
+describe("payoutOffer", () => {
+  it("balance 0: no payout to offer", () => {
+    expect(
+      payoutOffer({ balanceCents: 0, availableForPayoutCents: 0 }),
+    ).toEqual({ state: "hidden" });
+  });
+
+  it("the supplier owes the platform: no payout to offer", () => {
+    expect(
+      payoutOffer({ balanceCents: -400, availableForPayoutCents: 0 }),
+    ).toEqual({ state: "hidden" });
+  });
+
+  it("everything awaits card payment: shown, but blocked", () => {
+    // balance 11 300, awaiting 11 300
+    expect(
+      payoutOffer({ balanceCents: 11_300, availableForPayoutCents: 0 }),
+    ).toEqual({ state: "blocked" });
+  });
+
+  it("more awaits card payment than the balance holds (after an earlier payout): blocked", () => {
+    // balance 2 000, awaiting 11 300 → the domain answers 0, never a negative amount
+    expect(
+      payoutOffer({ balanceCents: 2_000, availableForPayoutCents: 0 }),
+    ).toEqual({ state: "blocked" });
+  });
+
+  it("part awaits card payment: a payout up to the rest", () => {
+    // balance 11 300, awaiting 5 000
+    expect(
+      payoutOffer({ balanceCents: 11_300, availableForPayoutCents: 6_300 }),
+    ).toEqual({ state: "available", maxCents: 6_300 });
+  });
+
+  it("nothing awaits card payment: a payout up to the whole balance", () => {
+    expect(
+      payoutOffer({ balanceCents: 11_300, availableForPayoutCents: 11_300 }),
+    ).toEqual({ state: "available", maxCents: 11_300 });
   });
 });

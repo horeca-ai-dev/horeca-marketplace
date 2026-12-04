@@ -18,16 +18,27 @@ import { parseMoneyInput } from "@/lib/number-input";
 import { MAX_LEDGER_AMOUNT_CENTS } from "@/lib/schemas/ledger";
 import type { EntryDirection } from "./ledger-view";
 
-export type AmountError = "required" | "invalid" | "zero" | "tooLarge";
+export type AmountError =
+  "required" | "invalid" | "zero" | "tooLarge" | "aboveAvailable";
 
-/** "1.234,56" → 123456. An amount is typed without a sign: the form's words give the direction. */
+/**
+ * "1.234,56" → 123456. An amount is typed without a sign: the form's words give the direction.
+ *
+ * `maxCents` is the payout's limit (#200): what may be paid out now, as the page last read it
+ * (`availableForPayoutCents`). An amount above it is refused here with `aboveAvailable`, so the form does not offer
+ * what the server will refuse; exactly the limit is allowed. The page may be stale either way, so `recordPayout`'s
+ * own check under its lock (409) stays the real one.
+ */
 export function parseLedgerAmount(
   text: string,
+  maxCents?: number,
 ): { ok: true; cents: number } | { ok: false; error: AmountError } {
   if (text.trim() === "") return { ok: false, error: "required" };
   const cents = parseMoneyInput(text);
   if (cents === null) return { ok: false, error: "invalid" };
   if (cents === 0) return { ok: false, error: "zero" };
+  if (maxCents !== undefined && cents > maxCents)
+    return { ok: false, error: "aboveAvailable" };
   if (cents > MAX_LEDGER_AMOUNT_CENTS) return { ok: false, error: "tooLarge" };
   return { ok: true, cents };
 }
