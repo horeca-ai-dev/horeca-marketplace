@@ -1505,6 +1505,62 @@
       "viewOrder": "Pogledajte porudžbinu"
     }
   },
+  "subOrderActions": {
+    "confirm": {
+      "button": "Potvrdite porudžbinu",
+      "pending": "Potvrđujemo…",
+      "done": "Porudžbina {number} je potvrđena."
+    },
+    "ship": {
+      "button": "Označite kao poslato",
+      "pending": "Čuvamo…",
+      "done": "Porudžbina {number} je označena kao poslata."
+    },
+    "deliver": {
+      "button": "Označite kao isporučeno",
+      "pending": "Čuvamo…",
+      "done": "Porudžbina {number} je označena kao isporučena."
+    },
+    "cancel": {
+      "button": {
+        "supplier": "Otkažite porudžbinu",
+        "part": "Otkažite ovaj dio"
+      },
+      "buttonLabel": "{label}: {number}",
+      "title": {
+        "supplier": "Otkazujete porudžbinu {number}",
+        "part": "Otkazujete dio porudžbine {number}"
+      },
+      "description": "Otkazivanje nije moguće poništiti. Razlog vide kupac, dobavljač i platforma.",
+      "reason": {
+        "label": "Razlog otkazivanja",
+        "help": "Obavezno, najviše {max} znakova.",
+        "invalid": "Upišite razlog otkazivanja, najviše {max} znakova."
+      },
+      "back": "Odustanite",
+      "submit": "Otkažite",
+      "submitting": "Otkazujemo…",
+      "done": "Porudžbina {number} je otkazana."
+    },
+    "errors": {
+      "generic": "Promjena nije sačuvana. Provjerite vezu i pokušajte ponovo.",
+      "invalid": "Razlog otkazivanja je obavezan i može imati najviše 500 znakova.",
+      "notFound": "Ova porudžbina više nije dostupna. Osvježite stranicu."
+    }
+  },
+  "subOrderTimeline": {
+    "title": "Istorija",
+    "label": "Istorija porudžbine {number}",
+    "created": "Naručeno",
+    "meta": "{date} u {time} · {by}",
+    "by": {
+      "buyer": "Kupac",
+      "supplier": "Dobavljač",
+      "platform": "Platforma",
+      "system": "Automatski"
+    },
+    "reason": "Razlog: {reason}"
+  },
   "subOrderCancelReason": {
     "payment_expired": "Plaćanje karticom nije izvršeno na vrijeme.",
     "supplier_rejected": "Dobavljač nije prihvatio porudžbinu."
