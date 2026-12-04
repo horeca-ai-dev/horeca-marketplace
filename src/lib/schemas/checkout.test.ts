@@ -19,12 +19,26 @@ const valid = (over: Partial<PlaceOrderInput> = {}): PlaceOrderInput => ({
     {
       supplierOrgId: "org-alfa",
       mode: "direct",
-      lines: [{ productId: productId(1), quantity: 6, unitPriceCents: 1000 }],
+      lines: [
+        {
+          productId: productId(1),
+          quantity: 6,
+          unitPriceCents: 1000,
+          vatRateBps: 2100,
+        },
+      ],
     },
     {
       supplierOrgId: "org-beta",
       mode: "platform",
-      lines: [{ productId: productId(2), quantity: 1, unitPriceCents: 0 }],
+      lines: [
+        {
+          productId: productId(2),
+          quantity: 1,
+          unitPriceCents: 0,
+          vatRateBps: 2100,
+        },
+      ],
     },
   ],
   ...over,
@@ -65,7 +79,12 @@ describe("placeOrderSchema", () => {
     const group = (line: object, mode = "platform") => ({
       groups: [{ supplierOrgId: "org-alfa", mode, lines: [line] }],
     });
-    const line = { productId: productId(1), quantity: 1, unitPriceCents: 100 };
+    const line = {
+      productId: productId(1),
+      quantity: 1,
+      unitPriceCents: 100,
+      vatRateBps: 2100,
+    };
     expect(fieldsOf({ ...valid(), ...group(line, "invoice") })).toEqual([
       "groups.0.mode",
     ]);
@@ -80,7 +99,12 @@ describe("placeOrderSchema", () => {
   });
 
   it("a supplier once, a product once", () => {
-    const line = { productId: productId(1), quantity: 1, unitPriceCents: 100 };
+    const line = {
+      productId: productId(1),
+      quantity: 1,
+      unitPriceCents: 100,
+      vatRateBps: 2100,
+    };
     expect(
       fieldsOf(
         valid({
@@ -116,6 +140,7 @@ describe("placeOrderSchema", () => {
         productId: productId(from + i),
         quantity: 1,
         unitPriceCents: 1,
+        vatRateBps: 2100,
       }));
     const twoGroups = (a: number, b: number) =>
       valid({
@@ -126,6 +151,25 @@ describe("placeOrderSchema", () => {
       });
     expect(placeOrderSchema.safeParse(twoGroups(100, 100)).success).toBe(true);
     expect(fieldsOf(twoGroups(100, 101))).toEqual(["groups"]);
+  });
+
+  it("a line carries the VAT rate shown: required, whole basis points from 0 to 100 % (A2)", () => {
+    const [group] = valid().groups;
+    const withRate = (vatRateBps: unknown) =>
+      valid({
+        groups: [
+          {
+            ...group!,
+            lines: [{ ...group!.lines[0]!, vatRateBps } as never],
+          },
+        ],
+      });
+    for (const ok of [0, 700, 2100, 10_000]) {
+      expect(fieldsOf(withRate(ok))).toEqual([]);
+    }
+    for (const bad of [undefined, -1, 10_001, 21.5, "2100"]) {
+      expect(fieldsOf(withRate(bad))).toEqual(["groups.0.lines.0.vatRateBps"]);
+    }
   });
 
   it("rejects unknown keys at every level (no buyer or price fields from the client)", () => {
@@ -140,7 +184,7 @@ describe("placeOrderSchema", () => {
           groups: [
             {
               ...group!,
-              lines: [{ ...group!.lines[0]!, vatRateBps: 0 } as never],
+              lines: [{ ...group!.lines[0]!, grossCents: 0 } as never],
             },
           ],
         }),

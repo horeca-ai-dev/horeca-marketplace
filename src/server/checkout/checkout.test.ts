@@ -255,14 +255,16 @@ describe("requestHashOf", () => {
     supplierOrgId: "org-a",
     mode: "platform" as const,
     lines: [
-      { productId: P1, quantity: 1, unitPriceCents: 100 },
-      { productId: P2, quantity: 2, unitPriceCents: 200 },
+      { productId: P1, quantity: 1, unitPriceCents: 100, vatRateBps: 2100 },
+      { productId: P2, quantity: 2, unitPriceCents: 200, vatRateBps: 2100 },
     ],
   };
   const b = {
     supplierOrgId: "org-b",
     mode: "direct" as const,
-    lines: [{ productId: P3, quantity: 3, unitPriceCents: 300 }],
+    lines: [
+      { productId: P3, quantity: 3, unitPriceCents: 300, vatRateBps: 2100 },
+    ],
   };
 
   it("the same order in another order of groups and lines is the same request", () => {
@@ -278,6 +280,7 @@ describe("requestHashOf", () => {
       parsed([a, { ...b, mode: "platform" }]),
       parsed([a, { ...b, lines: [{ ...b.lines[0]!, quantity: 4 }] }]),
       parsed([a, { ...b, lines: [{ ...b.lines[0]!, unitPriceCents: 301 }] }]),
+      parsed([a, { ...b, lines: [{ ...b.lines[0]!, vatRateBps: 700 }] }]),
       parsed([a]),
       parsed([a, b], "44444444-4444-4444-8444-444444444444"),
     ];
@@ -292,7 +295,12 @@ describe("confirmedMatches", () => {
     cartOf(
       group("s1", [
         line("A", { productId: P1, unitPriceCents: 100 }),
-        line("B", { productId: P2, quantity: 2, unitPriceCents: 200 }),
+        line("B", {
+          productId: P2,
+          quantity: 2,
+          unitPriceCents: 200,
+          vatRateBps: 2100,
+        }),
       ]),
       group("s2", [line("C", { productId: "p3" })], {
         agreement: {
@@ -318,8 +326,8 @@ describe("confirmedMatches", () => {
   const s1 = (
     over: Partial<{ mode: "platform" | "direct" }> = {},
     lines = [
-      { productId: P1, quantity: 1, unitPriceCents: 100 },
-      { productId: P2, quantity: 2, unitPriceCents: 200 },
+      { productId: P1, quantity: 1, unitPriceCents: 100, vatRateBps: 2100 },
+      { productId: P2, quantity: 2, unitPriceCents: 200, vatRateBps: 2100 },
     ],
   ) => ({ supplierOrgId: "s1", mode: "platform" as const, lines, ...over });
 
@@ -327,29 +335,41 @@ describe("confirmedMatches", () => {
     expect(confirmedMatches(parsed([s1()]), view)).toBe(true);
   });
 
-  it("false for: a price, a quantity, a line less, a line more, a mode not allowed, a group not orderable or not in the cart", () => {
+  it("false for: a price, a VAT rate, a quantity, a line less, a line more, a mode not allowed, a group not orderable or not in the cart", () => {
     const cases = [
+      // A2: the net price is the same, the VAT rate is not — the gross confirmed would not be the gross charged.
       parsed([
         s1({}, [
-          { productId: P1, quantity: 1, unitPriceCents: 99 },
-          { productId: P2, quantity: 2, unitPriceCents: 200 },
+          { productId: P1, quantity: 1, unitPriceCents: 100, vatRateBps: 700 },
+          { productId: P2, quantity: 2, unitPriceCents: 200, vatRateBps: 2100 },
         ]),
       ]),
       parsed([
         s1({}, [
-          { productId: P1, quantity: 2, unitPriceCents: 100 },
-          { productId: P2, quantity: 2, unitPriceCents: 200 },
+          { productId: P1, quantity: 1, unitPriceCents: 99, vatRateBps: 2100 },
+          { productId: P2, quantity: 2, unitPriceCents: 200, vatRateBps: 2100 },
         ]),
       ]),
-      parsed([s1({}, [{ productId: P1, quantity: 1, unitPriceCents: 100 }])]),
       parsed([
         s1({}, [
-          { productId: P1, quantity: 1, unitPriceCents: 100 },
-          { productId: P2, quantity: 2, unitPriceCents: 200 },
+          { productId: P1, quantity: 2, unitPriceCents: 100, vatRateBps: 2100 },
+          { productId: P2, quantity: 2, unitPriceCents: 200, vatRateBps: 2100 },
+        ]),
+      ]),
+      parsed([
+        s1({}, [
+          { productId: P1, quantity: 1, unitPriceCents: 100, vatRateBps: 2100 },
+        ]),
+      ]),
+      parsed([
+        s1({}, [
+          { productId: P1, quantity: 1, unitPriceCents: 100, vatRateBps: 2100 },
+          { productId: P2, quantity: 2, unitPriceCents: 200, vatRateBps: 2100 },
           {
             productId: "55555555-5555-4555-8555-555555555555",
             quantity: 1,
             unitPriceCents: 1,
+            vatRateBps: 2100,
           },
         ]),
       ]),
@@ -363,6 +383,7 @@ describe("confirmedMatches", () => {
               productId: "66666666-6666-4666-8666-666666666666",
               quantity: 1,
               unitPriceCents: 1000,
+              vatRateBps: 2100,
             },
           ],
         },
@@ -371,7 +392,14 @@ describe("confirmedMatches", () => {
         {
           supplierOrgId: "nobody",
           mode: "platform",
-          lines: [{ productId: P1, quantity: 1, unitPriceCents: 100 }],
+          lines: [
+            {
+              productId: P1,
+              quantity: 1,
+              unitPriceCents: 100,
+              vatRateBps: 2100,
+            },
+          ],
         },
       ]),
     ];
@@ -395,6 +423,7 @@ describe("confirmedMatches", () => {
                   productId: "77777777-7777-4777-8777-777777777777",
                   quantity: 1,
                   unitPriceCents: viewLine.unitPriceCents,
+                  vatRateBps: 2100,
                 },
               ],
             },

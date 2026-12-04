@@ -183,6 +183,7 @@ const confirm = (
         productId: l.productId,
         quantity: l.quantity,
         unitPriceCents: l.unitPriceCents,
+        vatRateBps: l.vatRateBps,
       })),
     })),
 });
@@ -885,6 +886,37 @@ describe("placeOrder: anything different from what was confirmed → `changed`, 
       await owner
         .update(products)
         .set({ basePriceCents: 1000 })
+        .where(eq(products.id, p["AL-1"]!));
+    }
+  });
+
+  it("A2: a VAT rate changed since the view (same net price): nothing ordered; the fresh view shows the new rate and gross; confirming it orders at that rate", async () => {
+    await fill(aOwner, [["AL-1", 1]]);
+    const input = confirm(await getCheckout(aOwner), { [alfa]: "platform" });
+    expect(input.groups[0]!.lines[0]!.vatRateBps).toBe(2100);
+    await owner
+      .update(products)
+      .set({ vatRateBps: 700 })
+      .where(eq(products.id, p["AL-1"]!));
+    try {
+      const fresh = await expectChanged(input);
+      const line = fresh!.groups[0]!.lines[0]!;
+      expect([line.unitPriceCents, line.vatRateBps, line.grossCents]).toEqual([
+        1000, 700, 1070,
+      ]);
+      const again = confirm(
+        fresh!,
+        { [alfa]: "platform" },
+        loc.a,
+        input.idempotencyKey,
+      );
+      const result = await placeOrder(aOwner, again);
+      expect(result.status).toBe("placed");
+      expect(placed(result).grossCents).toBe(1070);
+    } finally {
+      await owner
+        .update(products)
+        .set({ vatRateBps: 2100 })
         .where(eq(products.id, p["AL-1"]!));
     }
   });

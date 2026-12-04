@@ -142,6 +142,7 @@ export function orderDraftOf(
         productId: line.productId,
         quantity: line.quantity,
         unitPriceCents: line.unitPriceCents,
+        vatRateBps: line.vatRateBps,
       })),
     }));
   return groups.length === 0 ? null : { deliveryLocationId, groups };

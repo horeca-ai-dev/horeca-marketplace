@@ -31,6 +31,11 @@ const confirmedLineSchema = z.strictObject({
   quantity: z.number().int().min(1).max(MAX_ORDER_QUANTITY),
   /** The net unit price shown — if it is not the price NOW, nothing is ordered and the view comes back. */
   unitPriceCents: z.number().int().min(0),
+  /**
+   * The VAT rate shown (basis points; 2100 = 21 %). The same rule as the price: another rate NOW orders nothing — the
+   * gross the buyer confirmed would not be the gross charged (mentor finding A2).
+   */
+  vatRateBps: z.number().int().min(0).max(10_000),
 });
 
 const orderedGroupSchema = z.strictObject({
