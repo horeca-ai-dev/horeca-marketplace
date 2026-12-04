@@ -1079,6 +1079,42 @@
       }
     }
   },
+  "adminOverview": {
+    "description": "Šta platforma treba da evidentira za dobavljače, kako stoje porudžbine i koji ugovori čekaju odgovor.",
+    "money": {
+      "heading": "Isplate i provizija",
+      "lead": "Platforma duguje dobavljačima {owed}. Dobavljači duguju platformi {owedBy}.",
+      "caption": "Dobavljači kojima se može isplatiti ili koji duguju proviziju",
+      "columns": {
+        "supplier": "Dobavljač",
+        "payable": "Može se isplatiti",
+        "owed": "Dobavljač duguje"
+      },
+      "empty": "Nema isplata ni dugovanja koja čekaju.",
+      "tooMany": "Imate više od {max, number} dobavljača, pa ovdje ne prikazujemo pojedinačna stanja. Sva su na stranici „Provizija i salda”.",
+      "all": "Svi dobavljači ({count, number})"
+    },
+    "orders": {
+      "heading": "Porudžbine",
+      "counts": "Porudžbine po stanju",
+      "inProgress": "U toku: {count, number}",
+      "unpaid": "Čekaju plaćanje karticom: {count, number}",
+      "refundDue": "Povraćaj u toku: {count, number}",
+      "caption": "Najnovije porudžbine",
+      "all": "Sve porudžbine ({count, number})"
+    },
+    "contracts": {
+      "heading": "Zatraženi ugovori",
+      "lead": "Zahtjeva na koje dobavljač još nije odgovorio: {count, number}. Prikazujemo najviše {max, number} najnovijih. Na zahtjev odgovara dobavljač.",
+      "caption": "Zahtjevi za ugovor koji čekaju odgovor dobavljača",
+      "columns": {
+        "buyer": "Kupac",
+        "supplier": "Dobavljač",
+        "requested": "Zatraženo"
+      },
+      "empty": "Nema zahtjeva za ugovor koji čekaju odgovor."
+    }
+  },
   "adminOrders": {
     "description": "Sve porudžbine kupaca na platformi, najnovije prve. Svaka je podijeljena po dobavljačima: svaki dio ima svoj način kupovine i status.",
     "caption": "Sve porudžbine",
