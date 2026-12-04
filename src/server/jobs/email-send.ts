@@ -57,6 +57,7 @@ import {
 import { renderPasswordReset } from "@/server/email/templates/password-reset";
 import { getLogger } from "@/server/logger";
 import type { Payload } from "./queues";
+import { cardPartCovered } from "./supplier-submit";
 
 const log = getLogger("email");
 
@@ -369,7 +370,7 @@ async function sendSupplierNewSubOrder(subOrderId: string): Promise<void> {
   // The supplier hears of a sub-order only once it may act on it — the same rule as `supplier.submit`.
   if (
     sub.status === "cancelled" ||
-    (sub.mode === "platform" && sub.paid !== "paid")
+    (sub.mode === "platform" && !cardPartCovered(sub.paid))
   ) {
     log.info(
       { subOrderId, status: sub.status, mode: sub.mode, paid: sub.paid },
