@@ -1071,6 +1071,43 @@
       }
     }
   },
+  "adminOrders": {
+    "description": "Sve porudžbine kupaca na platformi, najnovije prve. Svaka je podijeljena po dobavljačima: svaki dio ima svoj način kupovine i status.",
+    "caption": "Sve porudžbine",
+    "columns": {
+      "number": "Broj",
+      "buyer": "Kupac",
+      "suppliers": "Dobavljači",
+      "status": "Status",
+      "payment": "Plaćanje",
+      "gross": "Iznos sa PDV-om",
+      "placed": "Naručeno"
+    },
+    "noPayment": "Ništa se ne plaća karticom preko platforme",
+    "open": "Detalji",
+    "filters": {
+      "status": "Status",
+      "allStatuses": "Svi statusi",
+      "paymentStatus": "Plaćanje",
+      "allPaymentStatuses": "Sva plaćanja",
+      "notApplicable": "Bez plaćanja karticom",
+      "reset": "Poništite filtere"
+    },
+    "empty": {
+      "none": "Još nema porudžbina. Ovdje će se pojaviti kada kupci naruče iz kataloga.",
+      "noResults": "Nijedna porudžbina ne odgovara izabranim filterima."
+    },
+    "panel": {
+      "placed": "Naručeno",
+      "placedAt": "{date} u {time}",
+      "buyer": "Kupac",
+      "status": "Status",
+      "payment": "Plaćanje",
+      "subOrders": "Po dobavljačima",
+      "delivery": "Isporuka",
+      "amounts": "Iznosi"
+    }
+  },
   "buyerOrders": {
     "description": "Vaše porudžbine, najnovije prve. Svaka je podijeljena po dobavljačima: svaki dio ima svoj način kupovine i status.",
     "caption": "Moje porudžbine",
