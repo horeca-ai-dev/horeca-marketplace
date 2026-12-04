@@ -127,7 +127,7 @@ Local mail: Mailpit UI at `http://localhost:8025`. Local media files: the Garage
 **Database logins:** on first start, `deploy/postgres/init/01-roles.sh` creates `horeca_owner` (owns the `horeca` database, runs migrations), `horeca_app` and `horeca_worker` from the `POSTGRES_*_PASSWORD` values in `.env`. The script runs **only on an empty data volume**. If you change those passwords, or want a clean database, reset the volumes with `docker compose -f docker-compose.dev.yml down -v`, which deletes all local data. All ports are bound to `127.0.0.1`.
 
 ### Local mock-services (supplier stock API)
-`mock-services` plays the systems **outside** our platform ([decision 012 §6–§8](docs/decisions/012-purchase-modes-payments-stock.md)): today the suppliers' stock systems, from D10 also the card gateway (`/gateway/`, not built yet). It never reads our database; its state is **in memory**, loaded on start from `src/server/db/seed/stock-data.ts`, and **reset by every restart** (so by every deploy).
+`mock-services` plays the systems **outside** our platform ([decision 012 §6–§8](docs/decisions/012-purchase-modes-payments-stock.md)): the suppliers' stock systems and the card gateway (`/gateway/`: payments, refunds, the hosted card page, the admin replay). It never reads our database; its state is **in memory**, loaded on start from `src/server/db/seed/stock-data.ts`, and **reset by every restart** (so by every deploy).
 
 ```bash
 pnpm mock:dev                  # the normal way, on every OS → http://127.0.0.1:4010 (restarts on file changes)
