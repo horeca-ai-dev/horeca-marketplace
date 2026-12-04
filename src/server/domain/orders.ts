@@ -172,6 +172,9 @@ export async function listOrders(
   const where = and(
     ownOrders(actor),
     input.status ? eq(orders.status, input.status) : undefined,
+    input.paymentStatus
+      ? eq(orders.paymentStatus, input.paymentStatus)
+      : undefined,
   );
   const [total] = await tx.select({ n: count() }).from(orders).where(where);
   const rows = warnIfEmptyRead(
