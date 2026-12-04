@@ -1,6 +1,6 @@
 /**
- * The gateway over HTTP (D10-B3b): the API with its own key and Idempotency-Key, the admin behind basic auth with
- * the replay, and a real callback receiver that checks the signature over the raw body. Logs never hold a key, a
+ * The gateway over HTTP (D10-B3b): the API with its own key and Idempotency-Key, refunds (D12-B1), the admin behind
+ * basic auth with the replay, and a real callback receiver that checks the signature over the raw body. Logs never hold a key, a
  * password or a card number.
  */
 import { createHmac } from "node:crypto";
@@ -11,7 +11,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createLogger } from "@/server/logger";
 import { adminCredentials, escapeHtml, isAdmin } from "./gateway-api";
 import { createGateway } from "./gateway-service";
-import { TEST_CARDS, type GatewayPayment } from "./gateway-types";
+import {
+  TEST_CARDS,
+  type GatewayPayment,
+  type GatewayRefund,
+} from "./gateway-types";
 import { createMockServer } from "./http";
 import { createStockStore } from "./stock-store";
 
@@ -31,7 +35,12 @@ const log = createLogger({
 });
 
 /** Our platform's side, for the test: records what arrives and checks the signature over the RAW body. */
-const received: { eventId: string; paymentId: string; valid: boolean }[] = [];
+const received: {
+  eventId: string;
+  paymentId: string;
+  valid: boolean;
+  type?: string;
+}[] = [];
 const receiver: Server = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c: Buffer) => chunks.push(c));
@@ -47,12 +56,14 @@ const receiver: Server = createServer((req, res) => {
         .digest("hex") === match[2];
     const event = JSON.parse(raw) as {
       id: string;
+      type: string;
       data: { paymentId: string };
     };
     received.push({
       eventId: event.id,
       paymentId: event.data.paymentId,
       valid,
+      ...(event.type === "refund.succeeded" ? { type: event.type } : {}),
     });
     res.writeHead(200).end();
   });
@@ -197,6 +208,126 @@ describe("GET /gateway/payments/{id}", () => {
     expect(
       (await fetch(`${base}/gateway/payments/pay_unknown`, auth)).status,
     ).toBe(404);
+  });
+});
+
+describe("POST /gateway/payments/{id}/refunds", () => {
+  const refund = (
+    id: string,
+    payload: unknown,
+    headers: Record<string, string> = {
+      authorization: `Bearer ${API_KEY}`,
+      "idempotency-key": "refund-1",
+    },
+  ) =>
+    fetch(`${base}/gateway/payments/${id}/refunds`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: typeof payload === "string" ? payload : JSON.stringify(payload),
+    });
+  const newPayment = async (key: string) =>
+    (await (
+      await create(body(), {
+        authorization: `Bearer ${API_KEY}`,
+        "idempotency-key": key,
+      })
+    ).json()) as GatewayPayment;
+
+  it("needs the key, an Idempotency-Key, JSON and a positive integer amount (nothing else)", async () => {
+    const { id } = await newPayment("key-refund-input");
+    gateway.payWithCard(id, TEST_CARDS.success);
+    for (const authorization of [undefined, `Bearer ${SUPPLIER_KEY}`]) {
+      const res = await refund(
+        id,
+        { amountCents: 1 },
+        {
+          ...(authorization ? { authorization } : {}),
+          "idempotency-key": "k",
+        },
+      );
+      expect(res.status).toBe(401);
+    }
+    const auth = { authorization: `Bearer ${API_KEY}` };
+    expect((await refund(id, { amountCents: 1 }, auth)).status).toBe(400);
+    expect(
+      (await refund(id, "{", { ...auth, "idempotency-key": "k" })).status,
+    ).toBe(400);
+    for (const bad of [
+      { amountCents: 0 },
+      { amountCents: 1.5 },
+      { amountCents: 1, reason: "x" },
+      {},
+    ]) {
+      expect(
+        (await refund(id, bad, { ...auth, "idempotency-key": "k" })).status,
+      ).toBe(422);
+    }
+    const after = await fetch(`${base}/gateway/payments/${id}`, {
+      headers: auth,
+    });
+    expect(((await after.json()) as GatewayPayment).refundedCents).toBe(0);
+  });
+
+  it("404 unknown payment; 409 not_paid before the card; 200 the refund; 409 exceeds_remaining; a reused key with another amount 409", async () => {
+    expect((await refund("pay_unknown", { amountCents: 1 })).status).toBe(404);
+    const { id } = await newPayment("key-refund-flow");
+
+    const early = await refund(id, { amountCents: 1 });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toMatchObject({ reason: "not_paid" });
+
+    gateway.payWithCard(id, TEST_CARDS.success);
+    const res = await refund(id, { amountCents: 2055 });
+    expect(res.status).toBe(200);
+    const made = (await res.json()) as GatewayRefund;
+    expect(made).toMatchObject({
+      paymentId: id,
+      status: "succeeded",
+      amountCents: 2055,
+      currency: "EUR",
+    });
+    // The same key and body again: the same refund.
+    expect(await (await refund(id, { amountCents: 2055 })).json()).toEqual(
+      made,
+    );
+    const reused = await refund(id, { amountCents: 1 });
+    expect(reused.status).toBe(409);
+    expect(await reused.json()).not.toHaveProperty("reason");
+
+    const tooMuch = await refund(
+      id,
+      { amountCents: 3001 },
+      { authorization: `Bearer ${API_KEY}`, "idempotency-key": "refund-2" },
+    );
+    expect(tooMuch.status).toBe(409);
+    expect(await tooMuch.json()).toMatchObject({ reason: "exceeds_remaining" });
+
+    const payment = (await (
+      await fetch(`${base}/gateway/payments/${id}`, {
+        headers: { authorization: `Bearer ${API_KEY}` },
+      })
+    ).json()) as GatewayPayment;
+    expect(payment).toMatchObject({ status: "succeeded", refundedCents: 2055 });
+    expect(payment.refunds).toEqual([made]);
+
+    // Our platform gets ONE signed refund.succeeded for it (after the payment's own event).
+    await vi.waitFor(() =>
+      expect(
+        received.filter(
+          (r) => r.paymentId === id && r.type === "refund.succeeded",
+        ),
+      ).toHaveLength(1),
+    );
+    expect(
+      received.filter((r) => r.paymentId === id).every((r) => r.valid),
+    ).toBe(true);
+  });
+
+  it("GET on the refunds path is 405", async () => {
+    const res = await fetch(`${base}/gateway/payments/pay_1/refunds`, {
+      headers: { authorization: `Bearer ${API_KEY}` },
+    });
+    expect([res.status, res.headers.get("allow")]).toEqual([405, "POST"]);
   });
 });
 

@@ -4,7 +4,8 @@
  * over HTTP (D11-B2), never by importing this file: the gateway plays an EXTERNAL system.
  *
  *   POST /gateway/payments          API key + Idempotency-Key → GatewayPayment (with `hostedUrl`)
- *   GET  /gateway/payments/{id}     API key → GatewayPayment
+ *   GET  /gateway/payments/{id}     API key → GatewayPayment (with its refunds)
+ *   POST /gateway/payments/{id}/refunds   API key + Idempotency-Key → GatewayRefund (D12-B1)
  *   GET  /gateway/pay/{id}          the hosted card page (D10-A3)        ┐ no key: the buyer's browser;
  *   POST /gateway/pay/{id}          the card form → payWithCard → 303    ┘ the payment id is the secret
  *   GET  /gateway/admin             basic auth → a page with "replay last callback"
@@ -48,6 +49,27 @@ export const createPaymentSchema = z.strictObject({
 });
 export type CreatePaymentInput = z.input<typeof createPaymentSchema>;
 
+/** Body of `POST /gateway/payments/{id}/refunds` (D12-B1). Unknown keys are refused. */
+export const createRefundSchema = z.strictObject({
+  /** Positive integer cents, at most what is left of the payment (`amountCents - refundedCents`). */
+  amountCents: z.number().int().positive().max(100_000_000),
+});
+export type CreateRefundInput = z.input<typeof createRefundSchema>;
+
+/**
+ * One refund of a succeeded payment (D12-B1, decision 012 §6). The mock refunds at once, so it is always
+ * `succeeded`; the `refund.succeeded` event is sent when it is created. A payment may have several refunds.
+ */
+export type GatewayRefund = {
+  /** `re_…` */
+  id: string;
+  paymentId: string;
+  status: "succeeded";
+  amountCents: number;
+  currency: "EUR";
+  createdAt: string;
+};
+
 /** A payment as the gateway shows it (API answers, the hosted page). Dates are ISO 8601. */
 export type GatewayPayment = {
   /** `pay_…`, unguessable: it is the only thing that protects the hosted page. */
@@ -63,6 +85,10 @@ export type GatewayPayment = {
   createdAt: string;
   /** When the card was accepted or declined; `null` while `requires_card`. */
   completedAt: string | null;
+  /** The sum of `refunds` (0 when none). A refund never changes `status`: a refunded payment stays `succeeded`. */
+  refundedCents: number;
+  /** Oldest first. */
+  refunds: GatewayRefund[];
 };
 
 /** What the card form gets back from `payWithCard` (D10-A3 renders or redirects on it). */
@@ -78,11 +104,23 @@ export type PayWithCardResult =
   /** No such payment: 404. */
   | { outcome: "not_found" };
 
+/** What `refundPayment` answers (the API maps it to 200 / 404 / 409). */
+export type RefundResult =
+  /** Created now, or the same refund again for a repeated Idempotency-Key with the same body. */
+  | { outcome: "refunded"; refund: GatewayRefund }
+  | { outcome: "not_found" }
+  /** `not_paid`: the payment is not `succeeded`. `exceeds_remaining`: more than is left to refund. */
+  | { outcome: "not_refundable"; reason: "not_paid" | "exceeds_remaining" };
+
 /**
  * One signed event, POSTed to the payment's `callbackUrl` as JSON. `id` is unique per event and stays the same when
- * the event is sent again (retry or admin replay) — the receiver dedupes on it.
+ * the event is sent again (retry or admin replay) — the receiver dedupes on it. Both kinds carry `data.paymentId`
+ * (our callback route enqueues on it); the receiver asks `GET /gateway/payments/{id}` for the truth either way.
  */
-export type GatewayEvent = {
+export type GatewayEvent = GatewayPaymentEvent | GatewayRefundEvent;
+
+/** A payment was completed. `amountCents` = the payment's amount. */
+export type GatewayPaymentEvent = {
   /** `evt_…` */
   id: string;
   type: "payment.succeeded" | "payment.failed";
@@ -91,6 +129,22 @@ export type GatewayEvent = {
     paymentId: string;
     reference: string;
     status: "succeeded" | "declined";
+    amountCents: number;
+    currency: "EUR";
+  };
+};
+
+/** A refund was made (D12-B1). `amountCents` = THIS refund's amount, not the payment's. */
+export type GatewayRefundEvent = {
+  /** `evt_…` */
+  id: string;
+  type: "refund.succeeded";
+  created: string;
+  data: {
+    paymentId: string;
+    refundId: string;
+    reference: string;
+    status: "succeeded";
     amountCents: number;
     currency: "EUR";
   };
@@ -121,6 +175,16 @@ export interface Gateway {
    * (with its retries) WITHOUT waiting for it. The number is used for this decision only.
    */
   payWithCard(id: string, cardNumber: string): PayWithCardResult;
+  /**
+   * Refunds part or all of a succeeded payment at once and starts the signed `refund.succeeded` callback (with its
+   * retries) without waiting for it. A repeated `idempotencyKey` (per payment) with the same body gives the same
+   * refund and no second event; with another body it throws `IdempotencyConflict`.
+   */
+  refundPayment(
+    paymentId: string,
+    input: CreateRefundInput,
+    idempotencyKey: string,
+  ): RefundResult;
   /** Sends the most recent event again (same id, new signature) and waits for the answer. */
   replayLastCallback(): Promise<ReplayResult>;
 }

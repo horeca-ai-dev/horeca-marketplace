@@ -10,6 +10,9 @@
  * header (HMAC-SHA256 over `<t>.<raw body>`). A non-2xx answer or a network error is retried after the configured
  * delays (default 0 s, 5 s, 30 s = three attempts); our platform answers non-2xx while it does not know the payment
  * yet, and the retry covers that. Every attempt is signed anew with the current time; the event id stays the same.
+ *
+ * Refunds (D12-B1): a succeeded payment can be refunded in parts up to its amount; each refund is made at once and
+ * sends its own `refund.succeeded` event the same way.
  */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import type { Logger } from "@/server/logger";
@@ -20,7 +23,9 @@ import {
   type GatewayEvent,
   type GatewayPayment,
   type GatewayPaymentStatus,
+  type GatewayRefund,
   type PayWithCardResult,
+  type RefundResult,
   type ReplayResult,
 } from "./gateway-types";
 
@@ -38,7 +43,7 @@ export type GatewayOptions = {
   now?: () => number;
 };
 
-/** A repeated Idempotency-Key with a DIFFERENT request: the API answers 409. */
+/** A repeated Idempotency-Key with a DIFFERENT request (a payment, or a refund of the same payment): the API answers 409. */
 export class IdempotencyConflict extends Error {}
 
 export const DEFAULT_RETRY_DELAYS_MS = [0, 5_000, 30_000] as const;
@@ -51,6 +56,7 @@ type StoredPayment = {
   input: CreatePaymentInput;
   createdAt: Date;
   completedAt: Date | null;
+  refunds: GatewayRefund[];
 };
 
 /** `t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>` — the `Gateway-Signature` header. */
@@ -69,8 +75,11 @@ export function signatureHeader(
 const normalizeCard = (cardNumber: string) => cardNumber.replace(/[\s-]/g, "");
 
 /** Opaque, unguessable ids (the payment id protects the hosted page): letters, digits, `_` and `-` only. */
-const newId = (prefix: "pay" | "evt") =>
+const newId = (prefix: "pay" | "evt" | "re") =>
   `${prefix}_${randomBytes(18).toString("base64url")}`;
+
+const hashOf = (value: unknown) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 const sleep = (ms: number) =>
   ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : undefined;
@@ -79,11 +88,19 @@ export function createGateway(options: GatewayOptions): Gateway {
   const payments = new Map<string, StoredPayment>();
   /** Idempotency-Key → the payment and a hash of the request it was created with. */
   const byKey = new Map<string, { paymentId: string; requestHash: string }>();
+  /** `<paymentId> <Idempotency-Key>` → the refund and a hash of the request it was created with. */
+  const byRefundKey = new Map<
+    string,
+    { refund: GatewayRefund; requestHash: string }
+  >();
   const fetchFn = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
   const delays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
   const base = options.publicUrl.replace(/\/+$/, "");
   let lastEvent: { event: GatewayEvent; callbackUrl: string } | null = null;
+
+  const refundedOf = (p: StoredPayment) =>
+    p.refunds.reduce((sum, r) => sum + r.amountCents, 0);
 
   const view = (p: StoredPayment): GatewayPayment => ({
     id: p.id,
@@ -96,6 +113,8 @@ export function createGateway(options: GatewayOptions): Gateway {
     hostedUrl: `${base}/gateway/pay/${p.id}`,
     createdAt: p.createdAt.toISOString(),
     completedAt: p.completedAt?.toISOString() ?? null,
+    refundedCents: refundedOf(p),
+    refunds: p.refunds.map((r) => ({ ...r })),
   });
 
   const redirectOf = (p: StoredPayment): string => {
@@ -164,9 +183,7 @@ export function createGateway(options: GatewayOptions): Gateway {
 
   return {
     createPayment(input, idempotencyKey) {
-      const requestHash = createHash("sha256")
-        .update(JSON.stringify(input))
-        .digest("hex");
+      const requestHash = hashOf(input);
       const known = byKey.get(idempotencyKey);
       if (known) {
         if (known.requestHash !== requestHash) throw new IdempotencyConflict();
@@ -178,6 +195,7 @@ export function createGateway(options: GatewayOptions): Gateway {
         input: { ...input },
         createdAt: new Date(now()),
         completedAt: null,
+        refunds: [],
       };
       payments.set(payment.id, payment);
       byKey.set(idempotencyKey, { paymentId: payment.id, requestHash });
@@ -238,6 +256,58 @@ export function createGateway(options: GatewayOptions): Gateway {
         status,
         redirectUrl: redirectOf(payment),
       };
+    },
+
+    refundPayment(paymentId, input, idempotencyKey): RefundResult {
+      const payment = payments.get(paymentId);
+      if (!payment) return { outcome: "not_found" };
+      const keyOf = `${paymentId} ${idempotencyKey}`;
+      const requestHash = hashOf(input);
+      const known = byRefundKey.get(keyOf);
+      if (known) {
+        if (known.requestHash !== requestHash) throw new IdempotencyConflict();
+        return { outcome: "refunded", refund: { ...known.refund } };
+      }
+      if (payment.status !== "succeeded")
+        return { outcome: "not_refundable", reason: "not_paid" };
+      if (input.amountCents > payment.input.amountCents - refundedOf(payment))
+        return { outcome: "not_refundable", reason: "exceeds_remaining" };
+
+      const refund: GatewayRefund = {
+        id: newId("re"),
+        paymentId,
+        status: "succeeded",
+        amountCents: input.amountCents,
+        currency: payment.input.currency,
+        createdAt: new Date(now()).toISOString(),
+      };
+      payment.refunds.push(refund);
+      byRefundKey.set(keyOf, { refund, requestHash });
+      const event: GatewayEvent = {
+        id: newId("evt"),
+        type: "refund.succeeded",
+        created: refund.createdAt,
+        data: {
+          paymentId,
+          refundId: refund.id,
+          reference: payment.input.reference,
+          status: "succeeded",
+          amountCents: refund.amountCents,
+          currency: refund.currency,
+        },
+      };
+      lastEvent = { event, callbackUrl: payment.input.callbackUrl };
+      options.log.info(
+        {
+          paymentId,
+          refundId: refund.id,
+          amountCents: refund.amountCents,
+          eventId: event.id,
+        },
+        "payment refunded",
+      );
+      void deliver(event, payment.input.callbackUrl);
+      return { outcome: "refunded", refund: { ...refund } };
     },
 
     async replayLastCallback(): Promise<ReplayResult> {
