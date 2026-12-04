@@ -11,9 +11,9 @@
  * The buyer's note is shown in full here. The solid button is the dialog's one action: green for accept,
  * red for reject — a destructive button lives only inside a confirmation (DESIGN.md → Button).
  *
- * After the decision the inbox is read again (`router.refresh()`), so the row is gone. If someone else
+ * After the decision the list is read again (`router.refresh()`), so the row shows its new status. If someone else
  * decided first (409 AGREEMENT_STATE_INVALID, or 404) the dialog closes, the reason stays in a toast and
- * the inbox is read again. Any other failure is shown inside the dialog.
+ * the list is read again. Any other failure is shown inside the dialog.
  */
 import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import type { ContractRow } from "@/lib/agreements/contract-row";
 import {
   mapAgreementActionError,
   type AgreementErrorKey,
@@ -41,10 +42,9 @@ import {
   acceptAgreementAction,
   rejectAgreementAction,
 } from "@/server/actions/agreements";
-import type { RequestRow } from "./to-view";
 
 export type Decision = "accept" | "reject";
-type Target = { request: RequestRow; decision: Decision };
+type Target = { request: ContractRow; decision: Decision };
 
 /** `acceptAgreementSchema` / `rejectAgreementSchema`: the note's limit. */
 const NOTE_MAX = 500;
