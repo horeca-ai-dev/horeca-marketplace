@@ -1,7 +1,7 @@
 # HoReCa B2B Marketplace
 
 > One place where hotels, restaurants and cafés buy equipment and supplies directly from manufacturers and distributors.
-> AI-DEV 2026 practical phase · @BogdanD3 & @MarkoBojovich · DevelopersLab · Coinis
+> AI-DEV 2026 practical phase · @BogdanD3 & @MarkoBojich · DevelopersLab · Coinis
 
 **Status:** 🚧 in development · **Production:** https://horeca.bogdandelic.online · **Staging:** https://staging.horeca.bogdandelic.online (basic auth) · **Repo:** github.com/horeca-ai-dev/horeca-marketplace · **Spec:** [`docs/specification/`](docs/specification/)
 
@@ -543,7 +543,7 @@ Rules are in [`CLAUDE.md`](CLAUDE.md): spec first, every change through a PR wit
 | Member | Focus |
 |---|---|
 | @BogdanD3 | Infrastructure, CI/CD, database operations, frontend |
-| @MarkoBojovich | Domain layer, database schema & migrations, background jobs, seed data, E2E test suites |
+| @MarkoBojich | Domain layer, database schema & migrations, background jobs, seed data, E2E test suites |
 
 ## License
 Educational project — add a licence if you publish the repository.
