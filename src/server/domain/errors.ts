@@ -91,6 +91,8 @@ export const CONFLICT_REASONS = [
   "SUB_ORDER_STATUS_INVALID",
   /** M2 (012 §4): a platform sub-order ships only after its order is paid. */
   "SUB_ORDER_NOT_PAID",
+  /** The buyer cancels a card sub-order while a card payment of the order is still open (created / pending). */
+  "PAYMENT_PENDING",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

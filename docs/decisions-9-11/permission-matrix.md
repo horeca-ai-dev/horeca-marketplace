@@ -133,7 +133,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `subOrder.confirm` | S\* | supplier_org_id | `pending` | — |
 | `subOrder.ship` | S\* | supplier_org_id | `confirmed`; a `platform` sub-order only when its order is `paid` (M2), else 409 SUB_ORDER_NOT_PAID | — |
 | `subOrder.deliver` | S\* | supplier_org_id | `shipped` | — |
-| `subOrder.cancel` | B\*, S\*, P | buyer: own order; supplier: own sub-order | B: `pending`; S and P: `pending` or `confirmed`; reason required | ✓ (P only) |
+| `subOrder.cancel` | B\*, S\*, P | buyer: own order; supplier: own sub-order | B: `pending`; S and P: `pending` or `confirmed`; reason required; B: not a `platform` sub-order while a card payment of the order is open (`created` / `pending`) → 409 PAYMENT_PENDING (D12-B1, decided 04.12.2026) | ✓ (P only) |
 | `invoice.download` | B\*, P | buyer_org_id; P all | PDF rendered | — |
 | `payment.recordReceipt` / `.recordRefund` | P | — | order exists | ✓ |
 | `agreement.request` | B\* | own (`buyer_org_id`) | supplier `approved`; no open (`requested` / `active`) agreement with it yet | — |

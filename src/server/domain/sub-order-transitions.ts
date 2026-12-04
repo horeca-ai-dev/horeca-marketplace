@@ -12,14 +12,29 @@
  *      `SUB_ORDER_STATUS_INVALID`. No `SELECT … FOR UPDATE`: under RLS it would also apply the UPDATE policy and
  *      silently skip a row the actor may read but not update (a buyer and a confirmed sub-order) — a 404 instead of
  *      the 409 the matrix wants;
- *   5. the `sub_order_events` row (RLS checks that it matches the new status and the actor);
- *   6. `app.recompute_order()` — the order becomes `completed` when its last sub-order is delivered.
+ *   5. cancel only: the reversal ledger entries (below), and an audit entry when the platform cancelled;
+ *   6. the `sub_order_events` row (RLS checks that it matches the new status and the actor; a cancel carries the
+ *      reason as its note);
+ *   7. `app.recompute_order()` — the order becomes `completed` when its last sub-order is delivered, `cancelled` when
+ *      all are cancelled; the card part's payment status follows (all of it cancelled → `not_applicable`).
+ *
+ * Cancelling (D12-B1 part 2, decided 04.12.2026):
+ *   - the reversals mirror the checkout entries for the mode (012 §4): platform → `sale_reversal` −gross and
+ *     `commission_reversal` +commission; direct → `commission_reversal` only. The sub-order's entries then sum to 0,
+ *     and an unpaid card sub-order no longer counts as awaiting card payment (#200). RLS (`ledger_insert_reversal`)
+ *     accepts exactly these amounts and only once the row is `cancelled`, so the status update runs first. No
+ *     RETURNING: the buyer cannot read the ledger;
+ *   - the BUYER cannot cancel a platform sub-order while a card payment of the order is open (`created` or `pending`:
+ *     the buyer may be on the gateway's page) → 409 `PAYMENT_PENDING`. Only the buyer (012 §4): the supplier cannot
+ *     read payments, and an abandoned attempt would block it until expiry (D15-B0). A direct sub-order never waits
+ *     for the card part;
+ *   - a platform sub-order whose order has received the card money (`paid`, `refund_due`) is refused until the refund
+ *     exists (D12-B1 part 3).
  *
  * RLS is the second line: the supplier updates only its own sub-orders and ships a platform one only when paid; the
- * buyer updates only a pending one. Cancelling (reversal ledger entries per mode, the refund of a paid card part, the
- * block while a card payment is pending) comes with D12-B1's second part; until then `cancel` is refused.
+ * buyer updates only a pending one.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { nextSubOrderStatus } from "@/lib/orders/sub-order-machine";
 import {
   transitionSubOrderSchema,
@@ -27,9 +42,15 @@ import {
   type TransitionSubOrderInput,
   type TransitionSubOrderResult,
 } from "@/lib/schemas/order";
-import { subOrderEvents, subOrders } from "@/server/db/schema";
+import {
+  ledgerEntries,
+  payments,
+  subOrderEvents,
+  subOrders,
+} from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import type { Actor } from "./actor";
+import { recordAudit } from "./audit";
 import { Conflict, NotFound } from "./errors";
 import { ownSubOrders } from "./orders";
 import { assertCan, type Action } from "./policy";
@@ -47,6 +68,14 @@ const REFUSED = {
     "This sub-order's status does not allow that change (it may have changed meanwhile).",
   SUB_ORDER_NOT_PAID:
     "This sub-order is paid by card and its order is not paid yet, so it cannot be shipped.",
+  PAYMENT_PENDING:
+    "A card payment for this order is in progress; this part can be cancelled once it has finished.",
+} as const;
+
+/** The ledger texts of a cancellation, next to checkout's "Prodaja" / "Provizija" (create-order.ts). */
+const REVERSAL_TEXT = {
+  sale_reversal: "Storno prodaje",
+  commission_reversal: "Storno provizije",
 } as const;
 
 export async function transitionSubOrder(
@@ -61,11 +90,14 @@ export async function transitionSubOrder(
     .select({
       id: subOrders.id,
       orderId: subOrders.orderId,
+      number: subOrders.number,
       buyerOrgId: subOrders.buyerOrgId,
       supplierOrgId: subOrders.supplierOrgId,
       status: subOrders.status,
       mode: subOrders.mode,
       orderPaymentStatus: subOrders.orderPaymentStatus,
+      grossCents: subOrders.grossCents,
+      commissionCents: subOrders.commissionCents,
     })
     .from(subOrders)
     .where(and(eq(subOrders.id, input.subOrderId), ownSubOrders(actor)));
@@ -78,20 +110,53 @@ export async function transitionSubOrder(
   if (!step.ok) {
     throw new Conflict(REFUSED[step.reason], { reason: step.reason });
   }
-  if (input.event === "cancel") {
-    // D12-B1 part 2: reversal entries per mode, the refund of a paid card part, the block while a payment is pending.
-    throw new Conflict("Cancelling a sub-order is not available yet.");
+  const reason = input.event === "cancel" ? input.reason : null;
+  if (reason !== null && sub.mode === "platform") {
+    if (actor.orgType === "buyer" && (await hasOpenPayment(tx, sub.orderId))) {
+      throw new Conflict(REFUSED.PAYMENT_PENDING, {
+        reason: "PAYMENT_PENDING",
+      });
+    }
+    if (
+      sub.orderPaymentStatus === "paid" ||
+      sub.orderPaymentStatus === "refund_due"
+    ) {
+      // D12-B1 part 3: cancelling a paid card sub-order before shipping refunds its gross.
+      throw new Conflict(
+        "This part is already paid by card; cancelling it with a refund is not available yet.",
+      );
+    }
   }
 
   const updated = await tx
     .update(subOrders)
-    .set({ status: step.to, statusChangedAt: sql`now()` })
+    .set({
+      status: step.to,
+      statusChangedAt: sql`now()`,
+      ...(reason !== null && {
+        cancelReason: reason,
+        cancelledByUserId: actor.userId,
+      }),
+    })
     .where(and(eq(subOrders.id, sub.id), eq(subOrders.status, sub.status)))
     .returning({ id: subOrders.id });
   if (updated.length === 0) {
     throw new Conflict(REFUSED.SUB_ORDER_STATUS_INVALID, {
       reason: "SUB_ORDER_STATUS_INVALID",
     });
+  }
+
+  if (reason !== null) {
+    await bookReversals(tx, actor, sub);
+    if (actor.orgType === "platform") {
+      await recordAudit(tx, actor, {
+        action: "subOrder.cancel",
+        entityType: "sub_order",
+        entityId: sub.id,
+        before: { status: sub.status },
+        after: { status: step.to, reason },
+      });
+    }
   }
 
   await tx.insert(subOrderEvents).values({
@@ -102,8 +167,56 @@ export async function transitionSubOrder(
     toStatus: step.to,
     actorUserId: actor.userId,
     actorOrgId: actor.orgId,
+    note: reason,
   });
   await tx.execute(sql`select app.recompute_order(${sub.orderId})`);
 
   return { subOrderId: sub.id, status: step.to };
+}
+
+/** A card payment of the order that may still succeed: started (`created`) or at the gateway (`pending`). */
+async function hasOpenPayment(tx: Tx, orderId: string): Promise<boolean> {
+  const [open] = await tx
+    .select({ id: payments.id })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.orderId, orderId),
+        inArray(payments.status, ["created", "pending"]),
+      ),
+    )
+    .limit(1);
+  return open !== undefined;
+}
+
+/** The reversals of a cancelled sub-order, mirroring its checkout entries: platform both, direct commission only. */
+async function bookReversals(
+  tx: Tx,
+  actor: Actor,
+  sub: {
+    id: string;
+    number: string;
+    supplierOrgId: string;
+    mode: "direct" | "platform";
+    grossCents: number;
+    commissionCents: number;
+  },
+): Promise<void> {
+  const entry = (
+    type: keyof typeof REVERSAL_TEXT,
+    amountCents: number,
+  ): typeof ledgerEntries.$inferInsert => ({
+    supplierOrgId: sub.supplierOrgId,
+    subOrderId: sub.id,
+    type,
+    amountCents,
+    description: `${REVERSAL_TEXT[type]} ${sub.number}`,
+    createdByUserId: actor.userId,
+  });
+  const reversals = [entry("commission_reversal", sub.commissionCents)];
+  if (sub.mode === "platform") {
+    reversals.unshift(entry("sale_reversal", -sub.grossCents));
+  }
+  // No RETURNING: the buyer has no read on ledger_entries (RLS).
+  await tx.insert(ledgerEntries).values(reversals);
 }
