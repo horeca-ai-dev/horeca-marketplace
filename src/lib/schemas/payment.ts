@@ -35,3 +35,42 @@ export type PayOrderInput = z.input<typeof payOrderSchema>;
  */
 export type PayOrderResult =
   { status: "redirect"; redirectUrl: string } | { status: "unavailable" };
+
+// ───────────────────────── an order's card payments (read-only) ─────────────────────────
+
+/** `payments.status` (012 §6): `created → pending → succeeded | failed | cancelled | expired`. */
+export const PAYMENT_STATUSES = [
+  "created",
+  "pending",
+  "succeeded",
+  "failed",
+  "cancelled",
+  "expired",
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/**
+ * The card payment attempts of one order (matrix: payment.view — the buyer its own orders, the platform all). Read by
+ * the admin's order panel (D13-A2). Another buyer's, an unknown or a malformed order → 404; an order without any
+ * attempt (direct only, or not paid yet) → an empty list.
+ */
+export const getOrderPaymentsSchema = z.strictObject({
+  orderId: z.uuid(),
+});
+export type GetOrderPaymentsInput = z.input<typeof getOrderPaymentsSchema>;
+
+/** One attempt as `payments` holds it — never the gateway's reference or the idempotency key. */
+export type OrderPaymentAttempt = {
+  id: string;
+  status: PaymentStatus;
+  amountCents: number;
+  /** Σ refunds of this attempt so far (only a `succeeded` attempt can have any). */
+  refundedCents: number;
+  /** When the attempt was started. */
+  createdAt: string;
+};
+
+export type OrderPayments = {
+  /** Oldest first. */
+  attempts: OrderPaymentAttempt[];
+};
