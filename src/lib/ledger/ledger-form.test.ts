@@ -45,6 +45,54 @@ describe("parseLedgerAmount", () => {
   });
 });
 
+describe("parseLedgerAmount with the payout's limit (#200)", () => {
+  const AVAILABLE = 6_300;
+
+  it("below the limit and exactly the limit are allowed", () => {
+    expect(parseLedgerAmount("62,99", AVAILABLE)).toEqual({
+      ok: true,
+      cents: 6_299,
+    });
+    expect(parseLedgerAmount("63,00", AVAILABLE)).toEqual({
+      ok: true,
+      cents: 6_300,
+    });
+  });
+
+  it("one cent above the limit is refused", () => {
+    expect(parseLedgerAmount("63,01", AVAILABLE)).toEqual({
+      ok: false,
+      error: "aboveAvailable",
+    });
+  });
+
+  it("the limit is named before the general maximum", () => {
+    expect(parseLedgerAmount("2.000.000,00", AVAILABLE)).toEqual({
+      ok: false,
+      error: "aboveAvailable",
+    });
+  });
+
+  it("the other rules come first: empty, not an amount, zero", () => {
+    expect(parseLedgerAmount("", AVAILABLE)).toEqual({
+      ok: false,
+      error: "required",
+    });
+    expect(parseLedgerAmount("63.00", AVAILABLE)).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(parseLedgerAmount("0", AVAILABLE)).toEqual({
+      ok: false,
+      error: "zero",
+    });
+  });
+
+  it("without a limit nothing changes (commission payment, adjustment)", () => {
+    expect(parseLedgerAmount("63,01")).toEqual({ ok: true, cents: 6_301 });
+  });
+});
+
 // Sign (src/lib/schemas/ledger.ts): + = the platform owes the supplier more.
 describe("signedAdjustmentCents", () => {
   it("in the supplier's favour is positive", () => {
