@@ -1,7 +1,7 @@
 /**
  * /supplier/orders (D10-A1): the supplier's sub-orders — a compact table with the status and mode filters and paging
  * in the URL (sub-order-list-query.ts, table-url.ts), and the open row's detail in the side panel (`?open=<id>`).
- * Read-only: the status transitions come with D12-A1.
+ * The panel holds the status buttons and the history (D12-A1); after a change the page is read again.
  *
  * Reads in one transaction through Member B's queries only (rule 4, D10-B1): `listSubOrders` and, with a panel open,
  * `getSubOrder`. Both limit a supplier to its own sub-orders (and RLS does again); this page adds no checks of its
