@@ -3,6 +3,7 @@
  *
  *   POST {PAYMENT_GATEWAY_URL}/payments        Bearer PAYMENT_GATEWAY_API_KEY, Idempotency-Key → the payment
  *   GET  {PAYMENT_GATEWAY_URL}/payments/{id}   Bearer PAYMENT_GATEWAY_API_KEY → the payment (404 → null)
+ *   POST {PAYMENT_GATEWAY_URL}/payments/{id}/refunds   Bearer key, Idempotency-Key → the refund (D12-B1)
  *
  * The same Idempotency-Key with the same body answers the SAME payment again — that is how "Platite" picks up an
  * attempt that is still open without creating a second one. The answer is EXTERNAL input: it is validated, and
@@ -23,6 +24,22 @@ export class GatewayError extends Error {
   override name = "GatewayError";
 }
 
+/** A gateway id (`pay_…`, `re_…`): letters, digits, `_` and `-` only — it ends up in our rows. */
+const gatewayId = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
+/** One refund of a payment, as the gateway reports it (D12-B1). */
+const providerRefundSchema = z.object({
+  id: gatewayId,
+  status: z.literal("succeeded"),
+  amountCents: z.number().int().positive(),
+  currency: z.literal("EUR"),
+});
+export type ProviderRefund = z.infer<typeof providerRefundSchema>;
+
 /** The fields of the gateway's payment we use. Unknown fields are ignored. */
 const providerPaymentSchema = z.object({
   id: z.string().min(1).max(64),
@@ -31,6 +48,9 @@ const providerPaymentSchema = z.object({
   currency: z.literal("EUR"),
   reference: z.string().min(1).max(64),
   hostedUrl: z.url({ protocol: /^https?$/ }).max(2048),
+  /** What the gateway has paid back so far, and the refunds (D12-B1); a payment without refunds may omit them. */
+  refundedCents: z.number().int().nonnegative().default(0),
+  refunds: z.array(providerRefundSchema).max(100).default([]),
 });
 export type ProviderPayment = z.infer<typeof providerPaymentSchema>;
 
@@ -53,6 +73,16 @@ export interface PaymentProvider {
   ): Promise<ProviderPayment>;
   /** The gateway's payment as it is NOW; `null` when the gateway does not know the id. */
   getPayment(id: string): Promise<ProviderPayment | null>;
+  /**
+   * Pays `amountCents` of a succeeded payment back (D12-B1; the worker's `payment.refund`). The same
+   * `idempotencyKey` with the same amount answers the same refund; anything but 2xx (409: not refundable or the key
+   * reused with another amount) is a `GatewayError` — the job is tried again.
+   */
+  refundPayment(
+    id: string,
+    amountCents: number,
+    idempotencyKey: string,
+  ): Promise<ProviderRefund>;
 }
 
 /** `{PAYMENT_GATEWAY_URL}/{path}`. */
@@ -62,12 +92,13 @@ function gatewayUrl(path: string): URL {
 }
 
 /** One call to the gateway; `null` only for a 404 when `notFoundIsNull`. Every other unusable answer throws. */
-async function callGateway(
+async function callGateway<T>(
+  schema: z.ZodType<T>,
   url: URL,
   init: RequestInit,
   timeoutMs: number,
   notFoundIsNull = false,
-): Promise<ProviderPayment | null> {
+): Promise<T | null> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -89,7 +120,7 @@ async function callGateway(
   } catch {
     throw new GatewayError("the gateway's answer is not JSON");
   }
-  const parsed = providerPaymentSchema.safeParse(body);
+  const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new GatewayError("the gateway's answer has an unexpected shape");
   }
@@ -99,6 +130,7 @@ async function callGateway(
 export const httpPaymentProvider: PaymentProvider = {
   async createPayment(request, idempotencyKey) {
     const payment = await callGateway(
+      providerPaymentSchema,
       gatewayUrl("payments"),
       {
         method: "POST",
@@ -116,10 +148,29 @@ export const httpPaymentProvider: PaymentProvider = {
 
   getPayment(id) {
     return callGateway(
+      providerPaymentSchema,
       gatewayUrl(`payments/${encodeURIComponent(id)}`),
       { headers: { Authorization: `Bearer ${env.PAYMENT_GATEWAY_API_KEY}` } },
       GATEWAY_JOB_TIMEOUT_MS,
       true,
     );
+  },
+
+  async refundPayment(id, amountCents, idempotencyKey) {
+    const refund = await callGateway(
+      providerRefundSchema,
+      gatewayUrl(`payments/${encodeURIComponent(id)}/refunds`),
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.PAYMENT_GATEWAY_API_KEY}`,
+          "Idempotency-Key": idempotencyKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ amountCents }),
+      },
+      GATEWAY_JOB_TIMEOUT_MS,
+    );
+    return refund!;
   },
 };

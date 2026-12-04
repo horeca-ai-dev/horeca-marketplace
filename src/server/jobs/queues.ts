@@ -66,6 +66,13 @@ export const queues = {
     eventId: gatewayId,
     paymentId: gatewayId,
   }),
+  /**
+   * Pays back what the gateway kept beyond what an order still owes (D12-B1 part 3). Enqueued in the same
+   * transaction as the cancellation that left the order `refund_due`, and by the payment processing when a payment
+   * succeeds for an order that is already `refund_due`. The processor recomputes the amount from the order and the
+   * gateway, so a repeated or stale job refunds nothing twice.
+   */
+  "payment.refund": z.strictObject({ orderId: z.uuid() }),
   "csv.import": z.object({
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),
@@ -97,6 +104,9 @@ export const QUEUE_NAMES = Object.keys(queues) as QueueName[];
  * tried 5 more times, 30 seconds apart. Set by the callback route when it enqueues.
  */
 export const PAYMENT_EVENT_RETRY = { retryLimit: 5, retryDelay: 30 } as const;
+
+/** pg-boss retries of one refund (D12-B1): the processor throws when the gateway does not answer or refuses. */
+export const PAYMENT_REFUND_RETRY = { retryLimit: 5, retryDelay: 60 } as const;
 
 /** pg-boss retries of one supplier submission: 5 more tries, a minute apart; the last one marks it `failed`. */
 export const SUPPLIER_SUBMIT_RETRY = { retryLimit: 5, retryDelay: 60 } as const;

@@ -16,7 +16,9 @@
  *   6. the `sub_order_events` row (RLS checks that it matches the new status and the actor; a cancel carries the
  *      reason as its note);
  *   7. `app.recompute_order()` — the order becomes `completed` when its last sub-order is delivered, `cancelled` when
- *      all are cancelled; the card part's payment status follows (all of it cancelled → `not_applicable`).
+ *      all are cancelled; the card part's payment status follows (all of it cancelled → `not_applicable`);
+ *   8. cancel only: an order that now holds more card money than it owes (`refund_due`) gets a `payment.refund` job
+ *      in this same transaction (D12-B1 part 3).
  *
  * Cancelling (D12-B1 part 2, decided 04.12.2026):
  *   - the reversals mirror the checkout entries for the mode (012 §4): platform → `sale_reversal` −gross and
@@ -28,8 +30,10 @@
  *     the buyer may be on the gateway's page) → 409 `PAYMENT_PENDING`. Only the buyer (012 §4): the supplier cannot
  *     read payments, and an abandoned attempt would block it until expiry (D15-B0). A direct sub-order never waits
  *     for the card part;
- *   - a platform sub-order whose order has received the card money (`paid`, `refund_due`) is refused until the refund
- *     exists (D12-B1 part 3).
+ *   - a platform sub-order whose order has received the card money (`paid`, `refund_due`) can be cancelled like any
+ *     other — before shipping, the machine allows nothing later (012 §6: refunds only by cancelling a paid platform
+ *     sub-order before shipping). Its gross is no longer due, so the order becomes `refund_due` and the worker pays the
+ *     difference back (`payment-refund.ts`); the refund is recorded from the gateway's event (D12-B1 part 3).
  *
  * RLS is the second line: the supplier updates only its own sub-orders and ships a platform one only when paid; the
  * buyer updates only a pending one.
@@ -49,6 +53,8 @@ import {
   subOrders,
 } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
+import { enqueue } from "@/server/jobs/enqueue";
+import { PAYMENT_REFUND_RETRY } from "@/server/jobs/queues";
 import type { Actor } from "./actor";
 import { recordAudit } from "./audit";
 import { Conflict, NotFound } from "./errors";
@@ -111,21 +117,15 @@ export async function transitionSubOrder(
     throw new Conflict(REFUSED[step.reason], { reason: step.reason });
   }
   const reason = input.event === "cancel" ? input.reason : null;
-  if (reason !== null && sub.mode === "platform") {
-    if (actor.orgType === "buyer" && (await hasOpenPayment(tx, sub.orderId))) {
-      throw new Conflict(REFUSED.PAYMENT_PENDING, {
-        reason: "PAYMENT_PENDING",
-      });
-    }
-    if (
-      sub.orderPaymentStatus === "paid" ||
-      sub.orderPaymentStatus === "refund_due"
-    ) {
-      // D12-B1 part 3: cancelling a paid card sub-order before shipping refunds its gross.
-      throw new Conflict(
-        "This part is already paid by card; cancelling it with a refund is not available yet.",
-      );
-    }
+  if (
+    reason !== null &&
+    sub.mode === "platform" &&
+    actor.orgType === "buyer" &&
+    (await hasOpenPayment(tx, sub.orderId))
+  ) {
+    throw new Conflict(REFUSED.PAYMENT_PENDING, {
+      reason: "PAYMENT_PENDING",
+    });
   }
 
   const updated = await tx
@@ -170,6 +170,22 @@ export async function transitionSubOrder(
     note: reason,
   });
   await tx.execute(sql`select app.recompute_order(${sub.orderId})`);
+
+  if (reason !== null && sub.mode === "platform") {
+    // The order's payment status as recompute_order left it (copied onto every sub-order, which every side reads).
+    const [after] = await tx
+      .select({ orderPaymentStatus: subOrders.orderPaymentStatus })
+      .from(subOrders)
+      .where(eq(subOrders.id, sub.id));
+    if (after?.orderPaymentStatus === "refund_due") {
+      await enqueue(
+        tx,
+        "payment.refund",
+        { orderId: sub.orderId },
+        PAYMENT_REFUND_RETRY,
+      );
+    }
+  }
 
   return { subOrderId: sub.id, status: step.to };
 }

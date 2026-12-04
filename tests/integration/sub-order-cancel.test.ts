@@ -2,7 +2,8 @@
  * Cancelling a sub-order through `transitionSubOrder` (D12-B1 part 2, with its D12-B2 tests) against a real Postgres
  * with RLS on: the reversal entries per mode (a cancelled sub-order sums to 0), the reason and who cancelled, the
  * event, the platform's audit entry, the order's status and payment status after `app.recompute_order`, the buyer's
- * block while a card payment is open, and the refusal of a paid card part until the refund exists (part 3).
+ * block while a card payment is open, and a paid card part: cancelled like any other, the order `refund_due` and a
+ * `payment.refund` job in the same transaction (part 3; the refund itself: place-order.test.ts).
  *
  * Orders, sub-orders, checkout ledger entries and payments are inserted directly as the owner (checkout is tested in
  * place-order.test.ts), with the columns checkout and `recompute_order` write. One sub-order per supplier and order:
@@ -13,7 +14,7 @@
  *   OPEN  S card, pending + T direct, pending; a PENDING card payment
  *                                                           → buyer on S: 409 PAYMENT_PENDING; buyer on T: allowed;
  *                                                             a supplier member on S: allowed
- *   PAID  S card, confirmed; order paid (receipt)            → 409 until part 3, nothing written
+ *   PAID  S card, confirmed; order paid (receipt)            → the supplier cancels: reversed, `refund_due`, a refund job
  *   PLAT  S direct, confirmed                                → the platform cancels: audited
  *   OPENP S card, pending; a PENDING card payment             → the platform may cancel it (only the buyer waits)
  */
@@ -31,6 +32,7 @@ import { withTx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
 import { Conflict } from "@/server/domain/errors";
 import { getSupplierLedger } from "@/server/domain/ledger";
+import { stopWebBoss } from "@/server/jobs/boss";
 import { transitionSubOrder } from "@/server/domain/sub-order-transitions";
 import { payOrder } from "@/server/payments/pay-order";
 
@@ -137,6 +139,13 @@ for (const o of ORDERS) {
   for (const sub of o.subs) subOf[sub.key] = randomUUID();
 }
 const orderIds = Object.values(orderOf);
+/** The `payment.refund` jobs of an order (D12-B1 part 3). */
+const refundJobs = async (key: string) =>
+  (
+    await owner.execute<{ data: unknown }>(
+      sql`select data from pgboss.job where name = 'payment.refund' and data->>'orderId' = ${orderOf[key]!}`,
+    )
+  ).rows.map((r) => r.data);
 const subIds = Object.values(subOf);
 const paymentIds = {
   open: randomUUID(),
@@ -320,6 +329,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
+    await owner.execute(
+      sql`delete from pgboss.job where name = 'payment.refund' and data->>'orderId' in (${sql.join(
+        orderIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+    );
     await owner
       .delete(auditLog)
       .where(eq(auditLog.actorUserId, platform.userId));
@@ -348,6 +363,7 @@ afterAll(async () => {
       ),
     );
   } finally {
+    await stopWebBoss();
     await ownerPool.end();
     await closeDb();
   }
@@ -411,6 +427,8 @@ describe("cancelling a sub-order", () => {
     const err = await refusal(payOrder(buyerOwner, { orderId: orderOf.CARD! }));
     expect(err).toBeInstanceOf(Conflict);
     expect((err as Conflict).reason).toBe("NOTHING_TO_PAY");
+    // Nothing was paid, so nothing goes back.
+    expect(await refundJobs("CARD")).toEqual([]);
   });
 
   it("while a card payment is open (created or pending) the buyer cannot cancel the card part (409 PAYMENT_PENDING, nothing written) — but may cancel the direct part", async () => {
@@ -447,15 +465,28 @@ describe("cancelling a sub-order", () => {
     );
     expect(Number(res.rows[0]!.s)).toBe(0);
     expect((await orderRow("OPEN")).status).toBe("cancelled");
+    expect(await refundJobs("OPEN")).toEqual([]);
   });
 
-  it("a paid card sub-order is refused until the refund exists (part 3), and nothing is written", async () => {
-    const err = await refusal(cancel(sMember, "paid", "Nema na stanju"));
-    expect(err).toBeInstanceOf(Conflict);
-    expect((await subRow("paid")).status).toBe("confirmed");
-    expect(await entriesOf("paid")).toHaveLength(2);
-    expect(await eventsOf("paid")).toHaveLength(0);
-    expect((await orderRow("PAID")).paymentStatus).toBe("paid");
+  it("a paid card sub-order is cancelled like any other: reversed, the order `refund_due`, ONE refund job for the order in the same transaction", async () => {
+    expect(await refundJobs("PAID")).toEqual([]);
+    await cancel(sMember, "paid", "Nema na stanju");
+
+    expect((await subRow("paid")).status).toBe("cancelled");
+    expect(await entriesOf("paid")).toEqual([
+      { type: "sale", amount: GROSS },
+      { type: "commission", amount: -COMMISSION },
+      { type: "sale_reversal", amount: -GROSS },
+      { type: "commission_reversal", amount: COMMISSION },
+    ]);
+    expect(await eventsOf("paid")).toHaveLength(1);
+    const order = await orderRow("PAID");
+    // The receipt is still there and nothing is due any more: the money goes back.
+    expect([order.status, order.paymentStatus]).toEqual([
+      "cancelled",
+      "refund_due",
+    ]);
+    expect(await refundJobs("PAID")).toEqual([{ orderId: orderOf.PAID! }]);
   });
 
   it("the platform cancels a confirmed sub-order, and a card one while the buyer's payment is open; only the platform's cancellations are audited", async () => {
@@ -493,7 +524,7 @@ describe("cancelling a sub-order", () => {
         from sub_orders s left join ledger_entries e on e.sub_order_id = s.id
        where s.id in ${subIds} and s.status = 'cancelled'
        group by s.id`);
-    expect(res.rows.length).toBe(6); // dir, cardS, openS, openT, plat, openP
+    expect(res.rows.length).toBe(7); // dir, cardS, openS, openT, paid, plat, openP
     expect(res.rows.every((r) => Number(r.s) === 0)).toBe(true);
   });
 });

@@ -41,7 +41,7 @@ export async function recordAudit(
 }
 
 /** What the worker records for nobody (CLAUDE.md "Security rules": payment receipts / refunds written by the worker). */
-export type SystemAuditAction = "payment.receipt";
+export type SystemAuditAction = "payment.receipt" | "payment.refund";
 
 /**
  * An entry the WORKER writes, acting for no user (D11-B2d): the actor columns stay NULL, which is exactly what the

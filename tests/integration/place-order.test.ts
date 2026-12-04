@@ -53,6 +53,8 @@ import { stopWebBoss } from "@/server/jobs/boss";
 import { processEmailSend } from "@/server/jobs/email-send";
 import { createLogger } from "@/server/logger";
 import { processPaymentEvent } from "@/server/jobs/payment-event";
+import { processPaymentRefund } from "@/server/jobs/payment-refund";
+import { transitionSubOrder } from "@/server/domain/sub-order-transitions";
 import {
   GatewayError,
   httpPaymentProvider,
@@ -325,6 +327,9 @@ afterAll(async () => {
   );
   const mine = sql`select id from orders where buyer_org_id in (${ids})`;
   const subs = sql`select id from sub_orders where order_id in (${mine})`;
+  await owner.execute(
+    sql`delete from pgboss.job where name = 'payment.refund' and data->>'orderId' in (select id::text from orders where buyer_org_id in (${ids}))`,
+  );
   await owner.execute(
     sql`delete from pgboss.job where name in ('email.send', 'invoice.render', 'supplier.submit')
         and (data->>'id' in (select id::text from orders where buyer_org_id in (${ids}))
@@ -1554,7 +1559,7 @@ describe("payment events: the worker asks the gateway and books what it says", (
     expect((await paymentsOf(order.id))[0]!.status).toBe("pending");
   });
 
-  it("a card part cancelled before payment: paying the rest submits only the live part; paying the old full attempt leaves the order `refund_due` and submits nothing", async () => {
+  it("a card part cancelled before payment: paying the rest submits only the live part; paying the old full attempt leaves the order `refund_due`, submits the live part and enqueues the refund", async () => {
     const twoCards = async () => {
       await fill(aMember, [
         ["AL-1", 2],
@@ -1611,9 +1616,16 @@ describe("payment events: the worker asks the gateway and books what it says", (
       }),
     ).toBe("succeeded");
     expect(await statusOf(full.order.id)).toBe("refund_due");
+    // Alfa's part is covered (D12-B1 part 3): it goes to Alfa; Beta's cancelled part does not; the excess goes back.
     expect(
       await jobs("supplier.submit", "subOrderId", full.alfaSub.id),
+    ).toHaveLength(1);
+    expect(
+      await jobs("supplier.submit", "subOrderId", full.betaSub.id),
     ).toEqual([]);
+    expect(await jobs("payment.refund", "orderId", full.order.id)).toEqual([
+      { orderId: full.order.id },
+    ]);
   });
 
   it("the gateway's payment is not the one we started (other amount, or another gateway id for our reference) → `mismatch`: event kept, nothing booked", async () => {
@@ -1701,6 +1713,330 @@ describe("payment events: the worker asks the gateway and books what it says", (
       vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(mock)}/gateway`);
     }
     expect(await receiptsOf(order.id)).toEqual([]);
+  });
+
+  // ───────────── refunds (D12-B1 part 3) ─────────────
+
+  const refundsOf = (orderId: string) =>
+    owner
+      .select({
+        type: orderPayments.type,
+        amountCents: orderPayments.amountCents,
+        bankReference: orderPayments.bankReference,
+        paymentId: orderPayments.paymentId,
+        recordedByUserId: orderPayments.recordedByUserId,
+      })
+      .from(orderPayments)
+      .where(
+        and(
+          eq(orderPayments.orderId, orderId),
+          eq(orderPayments.type, "refund"),
+        ),
+      );
+  /** Alfa (24.20) and Beta (30.25), both by card: 54.45. */
+  const twoCardOrder = async () => {
+    await fill(aMember, [
+      ["AL-1", 2],
+      ["BE-1", 1],
+    ]);
+    const order = placed(
+      await placeOrder(
+        aMember,
+        confirm(await getCheckout(aMember), {
+          [alfa]: "platform",
+          [beta]: "platform",
+        }),
+      ),
+    );
+    return {
+      order,
+      alfaSub: order.subOrders.find((s) => s.supplierOrgId === alfa)!,
+      betaSub: order.subOrders.find((s) => s.supplierOrgId === beta)!,
+    };
+  };
+  /** Paid by card and recorded; answers the gateway's payment id. */
+  const paidAndRecorded = async (orderId: string) => {
+    const gatewayId = await payWith(orderId, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("succeeded");
+    return gatewayId;
+  };
+  const cancelSub = (who: Actor, subOrderId: string) =>
+    withTx(who, (tx) =>
+      transitionSubOrder(tx, who, {
+        subOrderId,
+        event: "cancel",
+        reason: "Ne treba nam više",
+      }),
+    );
+  const betaOwner: Actor = {
+    userId: `u_${beta}`,
+    orgId: beta,
+    orgType: "supplier",
+    role: "owner",
+  };
+
+  it("refund: the buyer cancels a paid card part → the job asks the gateway for exactly that part → its event records it once; the order is paid again", async () => {
+    const { order, betaSub } = await twoCardOrder();
+    const gatewayId = await paidAndRecorded(order.id);
+    const [attempt] = await paymentsOf(order.id);
+
+    await cancelSub(aMember, betaSub.id);
+    expect(await statusOf(order.id)).toBe("refund_due");
+    expect(await jobs("payment.refund", "orderId", order.id)).toHaveLength(1);
+
+    expect(await processPaymentRefund({ orderId: order.id })).toBe("requested");
+    const atGateway = gateway.getPayment(gatewayId)!;
+    expect(atGateway.refundedCents).toBe(3025);
+    expect(atGateway.refunds).toHaveLength(1);
+    // The job runs again before the refund's event is recorded: the gateway already paid it, nothing more is asked.
+    expect(await processPaymentRefund({ orderId: order.id })).toBe(
+      "nothing_due",
+    );
+    expect(gateway.getPayment(gatewayId)!.refunds).toHaveLength(1);
+    expect(await refundsOf(order.id)).toEqual([]);
+    expect(await statusOf(order.id)).toBe("refund_due");
+
+    const eventId = newEventId();
+    expect(await processPaymentEvent({ eventId, paymentId: gatewayId })).toBe(
+      "refunded",
+    );
+    expect(await refundsOf(order.id)).toEqual([
+      {
+        type: "refund",
+        amountCents: 3025,
+        bankReference: atGateway.refunds[0]!.id,
+        paymentId: attempt!.id,
+        recordedByUserId: null,
+      },
+    ]);
+    expect((await paymentsOf(order.id))[0]).toMatchObject({
+      status: "succeeded",
+      refundedCents: 3025,
+    });
+    const audit = await owner
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.entityId, attempt!.id),
+          eq(schema.auditLog.action, "payment.refund"),
+        ),
+      );
+    expect(audit).toEqual([
+      expect.objectContaining({
+        entityType: "payment",
+        actorUserId: null,
+        after: expect.objectContaining({
+          refundId: atGateway.refunds[0]!.id,
+          amountCents: 3025,
+          currency: "EUR",
+        }),
+      }),
+    ]);
+    expect(await statusOf(order.id)).toBe("paid");
+
+    // The same event, another event, and the job once more: nothing twice.
+    expect(await processPaymentEvent({ eventId, paymentId: gatewayId })).toBe(
+      "duplicate",
+    );
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("already_recorded");
+    expect(await processPaymentRefund({ orderId: order.id })).toBe(
+      "nothing_due",
+    );
+    expect(await refundsOf(order.id)).toHaveLength(1);
+    expect(gateway.getPayment(gatewayId)!.refunds).toHaveLength(1);
+  });
+
+  it("refund: two parts cancelled one after the other → two refunds of their own (a new key once the first is made)", async () => {
+    const { order, alfaSub, betaSub } = await twoCardOrder();
+    const gatewayId = await paidAndRecorded(order.id);
+
+    await cancelSub(aMember, betaSub.id);
+    expect(await processPaymentRefund({ orderId: order.id })).toBe("requested");
+    await cancelSub(aMember, alfaSub.id);
+    // The first refund's event is not recorded yet: the job asks only for what the gateway still holds beyond it.
+    expect(await processPaymentRefund({ orderId: order.id })).toBe("requested");
+    expect(
+      gateway.getPayment(gatewayId)!.refunds.map((r) => r.amountCents),
+    ).toEqual([3025, 2420]);
+
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("refunded");
+    expect(
+      (await refundsOf(order.id)).map((r) => r.amountCents).sort(),
+    ).toEqual([2420, 3025]);
+    expect((await paymentsOf(order.id))[0]!.refundedCents).toBe(5445);
+    expect(await statusOf(order.id)).toBe("not_applicable");
+  });
+
+  it("refund: everything cancelled → the whole payment goes back; the order is `not_applicable`", async () => {
+    const order = await cardOrder();
+    const gatewayId = await paidAndRecorded(order.id);
+    await cancelSub(aMember, order.subOrders[0]!.id);
+    expect(await statusOf(order.id)).toBe("refund_due");
+
+    expect(await processPaymentRefund({ orderId: order.id })).toBe("requested");
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("refunded");
+    expect((await refundsOf(order.id)).map((r) => r.amountCents)).toEqual([
+      2420,
+    ]);
+    expect((await paymentsOf(order.id))[0]!.refundedCents).toBe(2420);
+    expect(await statusOf(order.id)).toBe("not_applicable");
+  });
+
+  it("refund: two jobs at once make ONE refund at the gateway; two events at once record it ONCE", async () => {
+    const { order, betaSub } = await twoCardOrder();
+    const gatewayId = await paidAndRecorded(order.id);
+    await cancelSub(aMember, betaSub.id);
+
+    const outcomes = await Promise.all([
+      processPaymentRefund({ orderId: order.id }),
+      processPaymentRefund({ orderId: order.id }),
+    ]);
+    // Either both sent the same key (same refund) or the second saw it done.
+    for (const outcome of outcomes) {
+      expect(["requested", "nothing_due"]).toContain(outcome);
+    }
+    expect(gateway.getPayment(gatewayId)!.refunds).toHaveLength(1);
+    expect(gateway.getPayment(gatewayId)!.refundedCents).toBe(3025);
+
+    const recorded = await Promise.all([
+      processPaymentEvent({ eventId: newEventId(), paymentId: gatewayId }),
+      processPaymentEvent({ eventId: newEventId(), paymentId: gatewayId }),
+    ]);
+    expect(recorded.sort()).toEqual(["already_recorded", "refunded"]);
+    expect(await refundsOf(order.id)).toHaveLength(1);
+    expect(await statusOf(order.id)).toBe("paid");
+  });
+
+  it("refund: the supplier cancels while the buyer is paying the full amount → the payment books, the live part goes out, the excess goes back", async () => {
+    const { order, alfaSub, betaSub } = await twoCardOrder();
+    // The buyer is on the card page (payment `pending`); the supplier may still cancel its part.
+    await cancelSub(betaOwner, betaSub.id);
+    expect(await statusOf(order.id)).toBe("unpaid");
+    expect(await jobs("payment.refund", "orderId", order.id)).toEqual([]);
+
+    const gatewayId = await payWith(order.id, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("succeeded");
+    expect(await statusOf(order.id)).toBe("refund_due");
+    expect(
+      await jobs("supplier.submit", "subOrderId", alfaSub.id),
+    ).toHaveLength(1);
+    expect(await jobs("supplier.submit", "subOrderId", betaSub.id)).toEqual([]);
+    expect(await jobs("payment.refund", "orderId", order.id)).toHaveLength(1);
+
+    expect(await processPaymentRefund({ orderId: order.id })).toBe("requested");
+    expect(gateway.getPayment(gatewayId)!.refundedCents).toBe(3025);
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("refunded");
+    expect(await statusOf(order.id)).toBe("paid");
+  });
+
+  it("refund job: not `refund_due`, an unknown order, a gateway payment that is not ours → nothing asked of the gateway", async () => {
+    const asked: number[] = [];
+    const spy = {
+      ...httpPaymentProvider,
+      refundPayment: async (id: string, cents: number, key: string) => {
+        asked.push(cents);
+        return httpPaymentProvider.refundPayment(id, cents, key);
+      },
+    };
+    const paidOrder = await cardOrder();
+    const gatewayId = await paidAndRecorded(paidOrder.id);
+    expect(
+      await processPaymentRefund({ orderId: paidOrder.id }, { provider: spy }),
+    ).toBe("nothing_due");
+    expect(
+      await processPaymentRefund({ orderId: randomUUID() }, { provider: spy }),
+    ).toBe("unknown_order");
+
+    await cancelSub(aMember, paidOrder.subOrders[0]!.id);
+    const real = (await httpPaymentProvider.getPayment(gatewayId))!;
+    for (const lie of [
+      { ...real, amountCents: real.amountCents + 1 },
+      { ...real, reference: randomUUID() },
+      { ...real, status: "declined" as const },
+    ]) {
+      expect(
+        await processPaymentRefund(
+          { orderId: paidOrder.id },
+          { provider: { ...spy, getPayment: async () => lie } },
+        ),
+      ).toBe("mismatch");
+    }
+    expect(asked).toEqual([]);
+    expect(gateway.getPayment(gatewayId)!.refunds).toEqual([]);
+  });
+
+  it("refund event: refunds that do not add up to the gateway's total → `refund_mismatch`, nothing recorded", async () => {
+    const order = await cardOrder();
+    const gatewayId = await paidAndRecorded(order.id);
+    const real = (await httpPaymentProvider.getPayment(gatewayId))!;
+    const odd = {
+      getPayment: async () => ({
+        ...real,
+        refundedCents: 0,
+        refunds: [
+          {
+            id: "re_notadded",
+            status: "succeeded" as const,
+            amountCents: 100,
+            currency: "EUR" as const,
+          },
+        ],
+      }),
+    };
+    expect(
+      await processPaymentEvent(
+        { eventId: newEventId(), paymentId: gatewayId },
+        { provider: odd },
+      ),
+    ).toBe("refund_mismatch");
+    expect(await refundsOf(order.id)).toEqual([]);
+    expect((await paymentsOf(order.id))[0]!.refundedCents).toBe(0);
+  });
+
+  it("refund job: the gateway does not answer → it throws (pg-boss retries); nothing asked", async () => {
+    const order = await cardOrder();
+    const gatewayId = await paidAndRecorded(order.id);
+    await cancelSub(aMember, order.subOrders[0]!.id);
+    vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(hanging)}/gateway`);
+    try {
+      await expect(
+        processPaymentRefund({ orderId: order.id }),
+      ).rejects.toBeInstanceOf(GatewayError);
+    } finally {
+      vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(mock)}/gateway`);
+    }
+    expect(gateway.getPayment(gatewayId)!.refunds).toEqual([]);
   });
 });
 
