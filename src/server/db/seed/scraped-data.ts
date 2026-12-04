@@ -6,7 +6,7 @@
  * Rules:
  *   - Supplier by the product's top-level category: our FICTIONAL demo suppliers carry the products — no supplier is
  *     created and no shop name appears anywhere (bar / refrigeration → Gastro Oprema, tableware → Stolni Servis).
- *   - SKU = supplier prefix + source letter + the shop's id (`GO-T45015`): stable across re-scrapes, never one of the
+ *   - SKU = supplier prefix + source letter + the shop's id (`GO-T12345`): stable across re-scrapes, never one of the
  *     generated SKUs (`GO-1001`), and the letter does not name the shop.
  *   - Price: the shop's price INCLUDES VAT; the net price is derived in money.ts. VAT 21 % (verify). The price is for
  *     the item the listing sells — a set when the name says so: unit `pack`, `pack_qty` from "N/1" (verify).
