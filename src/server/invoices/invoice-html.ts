@@ -137,6 +137,17 @@ const percent = (t: T, bps: number) =>
 const dateOnly = (value: string) => formatDate(new Date(`${value}T12:00:00Z`));
 
 /** A known unit gets the catalogue's short label ("kom"), anything else is printed as stored. */
+/**
+ * A stored country code ("ME") → its Montenegrin name from the catalogue (`invoice.countries`); a code that is not
+ * listed there is printed as stored. Not Intl.DisplayNames: for sr-Latn-ME it gives "Crna Gora" but also the
+ * ekavian "Severna Makedonija", so the names are ours.
+ */
+function countryName(t: T, country: string): string {
+  if (!/^[A-Z]{2}$/.test(country)) return country;
+  const key = `countries.${country}` as Parameters<T>[0];
+  return t.has(key) ? t(key) : country;
+}
+
 function unitLabel(unit: string): string {
   const known = PRODUCT_UNITS.find((u) => u === unit);
   return known ? sharedTranslator()(`catalogue.units.${known}`) : unit;
@@ -175,7 +186,7 @@ function stylesheet(fonts: InvoiceFonts, footerLeft: string, t: T): string {
 ${fontFace(fonts.latinExt, LATIN_EXT_RANGE)}
 @page {
   size: A4;
-  margin: 16mm 14mm 20mm;
+  margin: 16mm 12mm 20mm;
   @bottom-left { content: ${cssString(footerLeft)}; ${marginBox} }
   @bottom-right { content: ${pageCounterContent(t)}; ${marginBox} }
 }
@@ -212,8 +223,8 @@ p { margin: 0; }
 .lines { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .lines .c-position { width: 4%; }
 .lines .c-quantity { width: 9%; }
-.lines .c-rate { width: 6%; }
-.lines .c-money { width: 12.5%; }
+.lines .c-rate { width: 5.5%; }
+.lines .c-money { width: 12.75%; }
 .lines thead { display: table-header-group; }
 .lines tr { break-inside: avoid; }
 .lines th {
@@ -223,6 +234,7 @@ p { margin: 0; }
 .lines th.num { text-align: right; white-space: normal; text-wrap: balance; }
 .lines td { font-size: 9pt; padding: 4.5pt 4pt; vertical-align: top; border-bottom: 1px solid ${COLOR.border}; }
 .lines td.num { font-size: 8pt; line-height: 1.6; }
+.lines .num { padding-left: 3pt; padding-right: 3pt; }
 .lines .product { overflow-wrap: anywhere; }
 .lines .subtotal td { font-weight: 600; border-bottom: 0; border-top: 1px solid ${COLOR.foreground}; }
 
@@ -320,6 +332,7 @@ export function renderInvoiceHtml(
   const vatRows = vatBreakdownSchema.parse(invoice.vatBreakdown);
 
   const title = t("documentTitle", { number: invoice.number });
+  const buyerPlace = `${buyer.postal_code} ${buyer.city}, ${countryName(t, buyer.country)}`;
   const vatNumber = (value: string | null) =>
     value ? html`<p>${t("party.vatNumber", { vatNumber: value })}</p>` : "";
 
@@ -376,7 +389,7 @@ export function renderInvoiceHtml(
             <p class="muted">${t("party.buyer")}</p>
             <p class="name">${buyer.legal_name}</p>
             <p>${buyer.address_line}</p>
-            <p>${buyer.postal_code} ${buyer.city}, ${buyer.country}</p>
+            <p>${buyerPlace}</p>
             <p>${t("party.taxId", { taxId: buyer.tax_id })}</p>
             ${vatNumber(buyer.vat_number)}
           </div>

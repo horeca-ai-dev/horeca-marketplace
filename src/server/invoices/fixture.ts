@@ -1,5 +1,5 @@
 /**
- * A made-up pro-forma for tests and `pnpm invoice:preview` (D13-A1): three suppliers, 46 lines (four A4 pages),
+ * A made-up pro-forma for tests and `pnpm invoice:preview` (D13-A1): three suppliers, 47 lines (four A4 pages),
  * long names, every VAT rate, č ć š ž đ. The amounts are consistent because they come from money.ts — the
  * template itself calculates nothing.
  */
@@ -33,6 +33,13 @@ const SUPPLIERS: { name: string; prefix: string; products: Product[] }[] = [
       ["Krpa od mikrovlakana 40 × 40 cm", "pack", 890, 2100],
       ["Stolnjak pamučni 140 × 140 cm, bijeli", "piece", 1650, 2100],
       ["Platno za poliranje čaša, laneno", "m", 780, 2100],
+      // 17 pieces: a line and a section total above 100.000 € (the money columns must hold 999.999,99 €).
+      [
+        "Linija za pranje posuđa, tunelska, 200 korpi/h",
+        "piece",
+        2489000,
+        2100,
+      ],
     ],
   },
   {
