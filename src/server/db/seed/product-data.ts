@@ -24,7 +24,8 @@ export type ProductSeed = {
   /** ltree path of a leaf category, e.g. `tableware.plates`. */
   category: string;
   name: string;
-  brand: string;
+  /** null: the source names none (some scraped products, D13-A3). */
+  brand: string | null;
   description?: string;
   unit: CreateProductInput["unit"];
   minOrderQty: number;

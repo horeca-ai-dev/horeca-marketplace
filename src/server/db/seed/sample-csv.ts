@@ -91,7 +91,7 @@ function productRow(
     sku: product.sku,
     name: product.name,
     description: product.description ?? "",
-    brand: product.brand,
+    brand: product.brand ?? "",
     gtin: "",
     mpn: "",
     unit: product.unit,
