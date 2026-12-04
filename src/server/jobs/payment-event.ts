@@ -166,32 +166,7 @@ async function applyGatewayState(
       );
     if (other) return "second_success";
 
-    await tx
-      .update(payments)
-      .set({
-        status: "succeeded",
-        providerRef: gateway.id,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(payments.id, payment.id));
-    await tx.insert(orderPayments).values({
-      orderId: payment.orderId,
-      buyerOrgId: payment.buyerOrgId,
-      type: "receipt",
-      amountCents: payment.amountCents,
-      paymentId: payment.id,
-    });
-    await recordSystemAudit(tx, {
-      action: "payment.receipt",
-      entityType: "payment",
-      entityId: payment.id,
-      after: {
-        orderId: payment.orderId,
-        amountCents: payment.amountCents,
-        currency: payment.currency,
-        providerRef: gateway.id,
-      },
-    });
+    await bookReceipt(tx, payment, gateway.id);
     booked = "succeeded";
   }
 
@@ -220,6 +195,47 @@ async function applyGatewayState(
   }
   if (booked === "succeeded") return "succeeded";
   return refunds > 0 ? "refunded" : "already_recorded";
+}
+
+/**
+ * Books a payment the gateway took: the attempt `succeeded`, the `order_payments` receipt of exactly its amount and its
+ * audit entry (worker, no actor). The caller runs `recompute_order` afterwards. Also used by the demo seed (D12-B3),
+ * which books its "paid" demo orders the way this processor does.
+ */
+export async function bookReceipt(
+  tx: Tx,
+  payment: Pick<
+    typeof payments.$inferSelect,
+    "id" | "orderId" | "buyerOrgId" | "amountCents" | "currency"
+  >,
+  providerRef: string,
+): Promise<void> {
+  await tx
+    .update(payments)
+    .set({
+      status: "succeeded",
+      providerRef,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(payments.id, payment.id));
+  await tx.insert(orderPayments).values({
+    orderId: payment.orderId,
+    buyerOrgId: payment.buyerOrgId,
+    type: "receipt",
+    amountCents: payment.amountCents,
+    paymentId: payment.id,
+  });
+  await recordSystemAudit(tx, {
+    action: "payment.receipt",
+    entityType: "payment",
+    entityId: payment.id,
+    after: {
+      orderId: payment.orderId,
+      amountCents: payment.amountCents,
+      currency: payment.currency,
+      providerRef,
+    },
+  });
 }
 
 /**
@@ -285,7 +301,10 @@ async function recordRefunds(
 }
 
 /** Platform sub-orders go to their suppliers only once paid (decision 012 §7); their e-mail goes with them. */
-async function submitPaidSubOrders(tx: Tx, orderId: string): Promise<void> {
+export async function submitPaidSubOrders(
+  tx: Tx,
+  orderId: string,
+): Promise<void> {
   const subs = await tx
     .select({ id: subOrders.id })
     .from(subOrders)

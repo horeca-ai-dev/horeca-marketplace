@@ -85,9 +85,15 @@ describe("enqueue(tx, …)", () => {
     await withTx(actor, (tx) =>
       enqueue(tx, "email.send", { template: "password-reset", id }),
     );
-    const fetched = await worker.fetch<{ id: string }>("email.send", {
-      batchSize: 50,
-    });
+    // The queue is shared with the other test files (the seed alone leaves ~40 e-mails): fetch until ours appears.
+    const fetched: { id: string; data: { id: string } }[] = [];
+    for (let round = 0; round < 20; round += 1) {
+      const batch = await worker.fetch<{ id: string }>("email.send", {
+        batchSize: 100,
+      });
+      fetched.push(...batch);
+      if (batch.length === 0 || batch.some((j) => j.data.id === id)) break;
+    }
     const ours = fetched.filter((j) => j.data.id === id);
     expect(ours).toHaveLength(1);
     await worker.complete(

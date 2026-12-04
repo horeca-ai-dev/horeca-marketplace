@@ -1,8 +1,8 @@
 /**
  * The seed against a real, migrated database (D3-B1): what it creates, that every demo user can really
  * sign in with the seed password, that the demo products exist (D8-A3) and the demo contract is active
- * (D8-A1), that the demo products get their dummy images in the bucket with a queued resize job (D10-A4), that a
- * second run changes nothing,
+ * (D8-A1), that the demo products get their dummy images in the bucket with a queued resize job (D10-A4), the demo
+ * orders in their states (D12-B3), that a second run changes nothing,
  * that it works with registration closed, and that production refuses a missing password before touching
  * anything.
  */
@@ -26,6 +26,7 @@ import {
   DEMO_PRODUCTS,
   demoProductStatus,
 } from "@/server/db/seed/product-data";
+import { DEMO_ORDERS } from "@/server/db/seed/orders";
 import { runSeed } from "@/server/db/seed/run";
 
 const {
@@ -362,6 +363,108 @@ describe("the demo contract (through the contract services)", () => {
   });
 });
 
+/** The demo orders (by idempotency key) with their sub-orders' statuses in number order, read as the owner. */
+const demoOrders = async () => {
+  const rows = await owner.execute<{
+    key: string;
+    status: string;
+    payment: string;
+    subs: string[];
+    modes: string[];
+    receipts: string;
+    platform_gross: string;
+    proformas: string;
+  }>(sql`
+    select o.idempotency_key as key, o.status, o.payment_status as payment,
+           array_agg(s.status::text order by length(s.number), s.number) as subs,
+           array_agg(s.mode::text order by length(s.number), s.number) as modes,
+           (select coalesce(sum(amount_cents), 0) from order_payments p where p.order_id = o.id and p.type = 'receipt') as receipts,
+           sum(s.gross_cents) filter (where s.mode = 'platform') as platform_gross,
+           (select count(*) from proforma_invoices f where f.order_id = o.id) as proformas
+      from orders o join sub_orders s on s.order_id = o.id
+     where o.idempotency_key like 'seed-demo-order-%'
+     group by o.id order by o.idempotency_key`);
+  return rows.rows;
+};
+
+describe("demo orders (D12-B3, through createOrder and transitionSubOrder)", () => {
+  it("creates the ten orders, each in its state and mode", async () => {
+    expect(first.ordersCreated).toBe(DEMO_ORDERS.length);
+    const rows = await demoOrders();
+    expect(
+      rows.map((r) => [r.key.slice(-2), r.status, r.payment, r.subs]),
+    ).toEqual([
+      ["01", "in_progress", "not_applicable", ["pending"]],
+      ["02", "in_progress", "not_applicable", ["confirmed"]],
+      ["03", "completed", "not_applicable", ["delivered"]],
+      ["04", "cancelled", "not_applicable", ["cancelled"]],
+      ["05", "in_progress", "unpaid", ["pending"]],
+      ["06", "in_progress", "paid", ["shipped", "confirmed"]],
+      ["07", "completed", "paid", ["delivered", "delivered"]],
+      ["08", "completed", "paid", ["delivered"]],
+      ["09", "cancelled", "not_applicable", ["cancelled"]],
+      ["10", "in_progress", "paid", ["confirmed"]],
+    ]);
+  });
+
+  it("a paid order has one receipt of exactly its card part; an order with a card part has its pro-forma", async () => {
+    for (const r of await demoOrders()) {
+      const card = r.modes.includes("platform");
+      expect(Number(r.proformas), r.key).toBe(card ? 1 : 0);
+      expect(Number(r.receipts), r.key).toBe(
+        r.payment === "paid" ? Number(r.platform_gross) : 0,
+      );
+    }
+  });
+
+  it("the ledger agrees: every cancelled demo sub-order sums to 0", async () => {
+    const res = await owner.execute<{ s: string }>(sql`
+      select coalesce(sum(e.amount_cents), 0)::bigint as s
+        from sub_orders s join orders o on o.id = s.order_id
+        left join ledger_entries e on e.sub_order_id = s.id
+       where o.idempotency_key like 'seed-demo-order-%' and s.status = 'cancelled'
+       group by s.id`);
+    expect(res.rows).toHaveLength(2);
+    expect(res.rows.every((r) => Number(r.s) === 0)).toBe(true);
+  });
+
+  it("every status change is an event by the real actor (a supplier's or the buyer's owner), never the system", async () => {
+    const res = await owner.execute<{ n: string; system: string }>(sql`
+      select count(*) as n, count(*) filter (where e.actor_user_id is null) as system
+        from sub_order_events e join sub_orders s on s.id = e.sub_order_id join orders o on o.id = s.order_id
+       where o.idempotency_key like 'seed-demo-order-%' and e.from_status is not null`);
+    // 1 + 3 + 1 + (2 + 1) + (3 + 3) + 3 + 1 + 1 status changes.
+    expect(Number(res.rows[0]!.n)).toBe(19);
+    expect(Number(res.rows[0]!.system)).toBe(0);
+
+    // Order 09 is cancelled by its BUYER (Kafe Bar Lipa), order 04 by its supplier.
+    const cancels = await owner.execute<{ key: string; actor: string }>(sql`
+      select o.idempotency_key as key, e.actor_org_id as actor
+        from sub_order_events e join sub_orders s on s.id = e.sub_order_id join orders o on o.id = s.order_id
+       where o.idempotency_key like 'seed-demo-order-%' and e.to_status = 'cancelled'
+       order by o.idempotency_key`);
+    expect(cancels.rows).toEqual([
+      { key: "seed-demo-order-04", actor: (await orgBySlug("supplier-a")).id },
+      { key: "seed-demo-order-09", actor: (await orgBySlug("buyer-cafe")).id },
+    ]);
+  });
+
+  it("a paid card part goes to its supplier (submission job), as after a real payment; an unpaid one does not", async () => {
+    const res = await owner.execute<{
+      key: string;
+      payment: string;
+      jobs: string;
+    }>(sql`
+      select o.idempotency_key as key, o.payment_status as payment,
+             (select count(*) from pgboss.job j where j.name = 'supplier.submit' and j.data->>'subOrderId' = s.id::text) as jobs
+        from sub_orders s join orders o on o.id = s.order_id
+       where o.idempotency_key like 'seed-demo-order-%' and s.mode = 'platform'`);
+    for (const r of res.rows) {
+      expect(Number(r.jobs), r.key).toBe(r.payment === "paid" ? 1 : 0);
+    }
+  });
+});
+
 describe("running the seed again", () => {
   it("adds nothing, and never resets a password", async () => {
     const before = [
@@ -381,6 +484,7 @@ describe("running the seed again", () => {
       productsCreated: 0,
       imagesAttached: 0,
       agreementsCreated: 0,
+      ordersCreated: 0,
     });
     const after = [
       await demoUserCount(),
@@ -395,6 +499,8 @@ describe("running the seed again", () => {
     }
     // Still one image per product: nothing new in the bucket or the queue.
     expect(await demoImages()).toHaveLength(demoImageTotal);
+    // Still the same ten demo orders, in the same states.
+    expect(await demoOrders()).toHaveLength(DEMO_ORDERS.length);
     // Still exactly one contract, still active.
     expect(await demoAgreements()).toEqual([
       { status: "active", paymentTermDays: 30 },

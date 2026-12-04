@@ -1,8 +1,8 @@
 /**
  * The whole seed (D3-B1): catalogue reference data, the demo users and organizations, then the demo
  * products (D8-A3 — through the product services, as each supplier), their dummy images (D10-A4 — originals into
- * the bucket, sizes by the worker's image job) and the demo contract (D8-A1 — through the contract services, as the
- * buyer and the supplier).
+ * the bucket, sizes by the worker's image job), the demo contract (D8-A1 — through the contract services, as the
+ * buyer and the supplier) and the demo orders (D12-B3 — through createOrder and transitionSubOrder, as the owners).
  * Called by the seed entry point (src/seed.ts) and by tests.
  *
  * The password rule is checked FIRST, before any connection is opened — so a refused production
@@ -19,6 +19,7 @@ import * as schema from "../schema";
 import { seedAgreements, type AgreementSeedResult } from "./agreements";
 import { seedCatalogue, type CatalogueSeedResult } from "./catalogue";
 import { seedDemo, type DemoSeedResult } from "./demo";
+import { seedOrders, type OrderSeedResult } from "./orders";
 import {
   seedProductImages,
   type ProductImageSeedResult,
@@ -53,6 +54,7 @@ export type SeedResult = CatalogueSeedResult &
   ProductSeedResult &
   ProductImageSeedResult &
   AgreementSeedResult &
+  OrderSeedResult &
   ScrapedSeedResult;
 
 const log = getLogger("seed");
@@ -93,6 +95,8 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     // Originals into the bucket + `image.resize` jobs; the running worker writes the sizes (D10-A4).
     const images = await seedProductImages(db, data);
     const agreements = await seedAgreements(db);
+    // After the contract: the hotel's direct orders need it.
+    const demoOrders = await seedOrders(db);
     return {
       ...catalogue,
       ...settings,
@@ -100,6 +104,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       ...products,
       ...images,
       ...agreements,
+      ...demoOrders,
       ...(scraped && { scraped }),
     };
   } finally {
