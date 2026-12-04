@@ -13,7 +13,8 @@ import { getLogger } from "@/server/logger";
 
 const log = getLogger("http");
 
-export type ProblemStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 500;
+export type ProblemStatus =
+  400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 500 | 503;
 
 const TITLES: Record<ProblemStatus, string> = {
   400: "Bad Request",
@@ -25,6 +26,7 @@ const TITLES: Record<ProblemStatus, string> = {
   415: "Unsupported Media Type",
   422: "Unprocessable Content",
   500: "Internal Server Error",
+  503: "Service Unavailable",
 };
 
 type Extra = { reason?: string; fieldErrors?: Record<string, string[]> };

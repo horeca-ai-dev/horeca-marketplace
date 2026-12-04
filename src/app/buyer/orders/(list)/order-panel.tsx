@@ -5,8 +5,8 @@
  * supplier (mode, status, payment on platform sub-orders, lines, amounts, the next step — shared with the
  * confirmation page), the delivery location as copied at checkout (rule 8) and the order's amounts as placed.
  *
- * No pro-forma yet: its PDF, the download route and "the invoice link in the order detail" are D13-B1 (and a card
- * order cannot be placed before D11-B2). The buyer's order timeline is D12-A1.
+ * The pro-forma (D13-B1): an order with a card part has one; its PDF opens from the download route once the worker
+ * has rendered it (`pdfReady`), until then the panel says it is being prepared. The buyer's order timeline is D12-A1.
  *
  * While the order is `unpaid` (`canPayOrder`) it also holds „Platite" (D11-A5) under the facts — the panel's one
  * primary button; the list page has no other.
@@ -24,6 +24,7 @@ import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatDate, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
+import { invoicePath } from "@/lib/orders/invoice-path";
 import { canPayOrder } from "@/lib/orders/pay";
 import type { OrderDetail } from "@/lib/schemas/order";
 
@@ -63,6 +64,24 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
         {payment ? (
           <Fact label={p("payment")}>
             <StatusBadge entity="orderPayment" status={payment} />
+          </Fact>
+        ) : null}
+        {order.proforma ? (
+          <Fact label={p("proforma")}>
+            {order.proforma.pdfReady ? (
+              <a
+                href={invoicePath(order.id)}
+                target="_blank"
+                rel="noopener"
+                className="text-primary underline underline-offset-4"
+              >
+                {p("proformaDownload", { number: order.proforma.number })}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">
+                {p("proformaPending", { number: order.proforma.number })}
+              </span>
+            )}
           </Fact>
         ) : null}
       </dl>
