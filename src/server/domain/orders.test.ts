@@ -30,6 +30,9 @@ describe("order queries: refused before the database", () => {
     await expect(
       listSubOrders(tx, supplierMember, { status: "lost" as never }),
     ).rejects.toBeInstanceOf(Validation);
+    await expect(
+      listOrders(tx, buyerMember, { paymentStatus: "lost" as never }),
+    ).rejects.toBeInstanceOf(Validation);
   });
 
   it("details: a malformed id (or extra keys) is NotFound, not a Validation error — the page shows a 404", async () => {

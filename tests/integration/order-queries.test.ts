@@ -430,6 +430,29 @@ describe("listOrders: own orders only, newest first, paged and filtered", () => 
     expect(done.total).toBe(1);
   });
 
+  it("the payment-status filter (the platform's list), alone and with the status", async () => {
+    const ours = async (input: Parameters<typeof listOrders>[2]) =>
+      (
+        await as(platform, (tx) =>
+          listOrders(tx, platform, { pageSize: 100, ...input }),
+        )
+      ).items
+        .map((o) => o.number)
+        .filter((n) => n.includes(`T${run}`));
+    expect(await ours({ paymentStatus: "unpaid" })).toEqual([num("A1")]);
+    expect(await ours({ paymentStatus: "paid" })).toEqual([num("B1")]);
+    expect(await ours({ paymentStatus: "not_applicable" })).toEqual([
+      num("A2"),
+    ]);
+    expect(
+      await ours({ status: "completed", paymentStatus: "unpaid" }),
+    ).toEqual([]);
+    const own = await as(aOwner, (tx) =>
+      listOrders(tx, aOwner, { paymentStatus: "paid" }),
+    );
+    expect(own.total).toBe(0);
+  });
+
   it("buyer B sees only B1; the platform sees all three", async () => {
     const b = await as(bOwner, (tx) => listOrders(tx, bOwner));
     expect(b.items.map((o) => o.number)).toEqual([num("B1")]);

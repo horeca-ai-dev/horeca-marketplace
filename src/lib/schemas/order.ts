@@ -61,9 +61,10 @@ export type SupplierSubmission = (typeof SUPPLIER_SUBMISSIONS)[number];
 const page = z.number().int().min(1).default(1);
 const pageSize = z.number().int().min(1).max(100).default(25);
 
-/** The actor's orders (the platform: all), newest first. */
+/** The actor's orders (the platform: all), newest first; optionally by status and by payment status. */
 export const listOrdersSchema = z.strictObject({
   status: z.enum(ORDER_STATUSES).optional(),
+  paymentStatus: z.enum(ORDER_PAYMENT_STATUSES).optional(),
   page,
   pageSize,
 });
