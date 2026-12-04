@@ -9,7 +9,11 @@ import {
   type GatewayRouteDeps,
 } from "./gateway";
 import { createGateway } from "./gateway-service";
-import { createPaymentSchema, TEST_CARDS } from "./gateway-types";
+import {
+  createPaymentSchema,
+  createRefundSchema,
+  TEST_CARDS,
+} from "./gateway-types";
 import { html } from "./response";
 
 const log = createLogger({
@@ -72,6 +76,21 @@ describe("createPaymentSchema", () => {
     }
   });
 
+  it("a refund takes only a positive integer amount (D12-B1)", () => {
+    expect(createRefundSchema.parse({ amountCents: 1 })).toEqual({
+      amountCents: 1,
+    });
+    for (const bad of [
+      {},
+      { amountCents: 0 },
+      { amountCents: 1.5 },
+      { amountCents: "1" },
+      { amountCents: 1, currency: "EUR" },
+    ]) {
+      expect(createRefundSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
   it("the two documented test cards", () => {
     expect(TEST_CARDS).toEqual({
       success: "4242424242424242",
@@ -94,6 +113,7 @@ describe("gateway routes", () => {
       [
         ["D10-B3b", true],
         ["D10-B3b", true],
+        ["D12-B1", true],
         ["D10-A3", true],
         ["D10-B3b", true],
         ["D10-B3b", true],
@@ -117,7 +137,7 @@ describe("gateway routes", () => {
     ).toBe(405);
     for (const path of [
       "/gateway/unknown",
-      "/gateway/payments/pay_1/refunds",
+      "/gateway/payments/pay_1/refunds/re_1",
       "/gateway/pay/pay%20x",
       "/gateway/pay/" + "a".repeat(65),
       "/gateway/admin/",

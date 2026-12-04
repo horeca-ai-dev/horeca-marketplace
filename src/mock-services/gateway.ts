@@ -3,6 +3,7 @@
  *
  *   POST /gateway/payments                     API key        gateway-api.ts (D10-B3b)
  *   GET  /gateway/payments/{id}                API key        gateway-api.ts (D10-B3b)
+ *   POST /gateway/payments/{id}/refunds        API key        gateway-api.ts (D12-B1)
  *   GET  /gateway/pay/{id}                     hosted page    gateway-page.ts (D10-A3)
  *   POST /gateway/pay/{id}                     card form      gateway-page.ts (D10-A3)
  *   GET  /gateway/admin                        basic auth     gateway-api.ts (D10-B3b)
@@ -13,7 +14,12 @@
  * undefined: the stock-API tests) everything under `/gateway/` is 404.
  */
 import type { IncomingHttpHeaders } from "node:http";
-import { adminRoute, createPaymentRoute, getPaymentRoute } from "./gateway-api";
+import {
+  adminRoute,
+  createPaymentRoute,
+  getPaymentRoute,
+  refundPaymentRoute,
+} from "./gateway-api";
 import { payPage } from "./gateway-page";
 import type { Gateway } from "./gateway-types";
 import { problem, type ApiResponse } from "./response";
@@ -38,7 +44,7 @@ type Route = {
   pattern: RegExp;
   methods: readonly string[];
   /** Which task answers it (the 501 says so while `handle` is missing). */
-  task: "D10-B3b" | "D10-A3";
+  task: "D10-B3b" | "D10-A3" | "D12-B1";
   /** `id` = the route's `{id}`, when it has one. */
   handle?: (
     deps: GatewayRouteDeps,
@@ -62,6 +68,12 @@ export const GATEWAY_ROUTES: readonly Route[] = [
     methods: ["GET"],
     task: "D10-B3b",
     handle: getPaymentRoute,
+  },
+  {
+    pattern: new RegExp(`^/gateway/payments/${ID}/refunds$`),
+    methods: ["POST"],
+    task: "D12-B1",
+    handle: refundPaymentRoute,
   },
   {
     pattern: new RegExp(`^/gateway/pay/${ID}$`),

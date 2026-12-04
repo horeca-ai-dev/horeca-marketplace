@@ -3,6 +3,7 @@
  *
  *   POST /gateway/payments                     Bearer PAYMENT_GATEWAY_API_KEY + Idempotency-Key → 200 GatewayPayment
  *   GET  /gateway/payments/{id}                Bearer key → 200 GatewayPayment | 404
+ *   POST /gateway/payments/{id}/refunds        Bearer key + Idempotency-Key → 200 GatewayRefund | 404 | 409 (D12-B1)
  *   GET  /gateway/admin                        basic auth → a page: the last event + "replay last callback"
  *   POST /gateway/admin/replay-last-callback   basic auth → the same event again (same id, new signature)
  *
@@ -14,7 +15,11 @@ import { z } from "zod";
 import { isAuthorized } from "./auth";
 import type { GatewayRequest, GatewayRouteDeps } from "./gateway";
 import { IdempotencyConflict } from "./gateway-service";
-import { createPaymentSchema, type ReplayResult } from "./gateway-types";
+import {
+  createPaymentSchema,
+  createRefundSchema,
+  type ReplayResult,
+} from "./gateway-types";
 import { html, json, problem, type ApiResponse } from "./response";
 
 const unauthorized = () =>
@@ -27,40 +32,65 @@ const idempotencyKeySchema = z
   .string()
   .regex(/^[\x21-\x7e]{1,255}$/, "must be 1–255 printable characters");
 
-export async function createPaymentRoute(
+/**
+ * The key, the Idempotency-Key and the JSON body of a POST, validated with `schema` — or the error response
+ * (401 / 400 / 422). The key is checked before anything about the request is revealed.
+ */
+async function keyedBody<T>(
   deps: GatewayRouteDeps,
   request: GatewayRequest,
-): Promise<ApiResponse> {
+  schema: z.ZodType<T>,
+): Promise<
+  { ok: true; key: string; data: T } | { ok: false; response: ApiResponse }
+> {
   if (!isAuthorized(header(request, "authorization"), deps.apiKey))
-    return unauthorized();
+    return { ok: false, response: unauthorized() };
   const key = idempotencyKeySchema.safeParse(
     header(request, "idempotency-key"),
   );
   if (!key.success)
-    return problem(
-      400,
-      "Bad request",
-      "The Idempotency-Key header is missing or invalid.",
-    );
+    return {
+      ok: false,
+      response: problem(
+        400,
+        "Bad request",
+        "The Idempotency-Key header is missing or invalid.",
+      ),
+    };
   let body: unknown;
   try {
     body = JSON.parse(await request.readBody());
   } catch (err) {
     if (err instanceof SyntaxError)
-      return problem(400, "Bad request", "The body is not valid JSON.");
+      return {
+        ok: false,
+        response: problem(400, "Bad request", "The body is not valid JSON."),
+      };
     throw err; // e.g. the body is too large: http.ts answers 413
   }
-  const input = createPaymentSchema.safeParse(body);
+  const input = schema.safeParse(body);
   if (!input.success)
     // The same shape as the stock API's 422 (supplier-api.ts).
-    return problem(422, "Invalid input", undefined, {
-      errors: input.error.issues.map((issue) => ({
-        path: issue.path.join("."),
-        message: issue.message,
-      })),
-    });
+    return {
+      ok: false,
+      response: problem(422, "Invalid input", undefined, {
+        errors: input.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      }),
+    };
+  return { ok: true, key: key.data, data: input.data };
+}
+
+export async function createPaymentRoute(
+  deps: GatewayRouteDeps,
+  request: GatewayRequest,
+): Promise<ApiResponse> {
+  const parsed = await keyedBody(deps, request, createPaymentSchema);
+  if (!parsed.ok) return parsed.response;
   try {
-    return json(200, deps.gateway.createPayment(input.data, key.data));
+    return json(200, deps.gateway.createPayment(parsed.data, parsed.key));
   } catch (err) {
     if (err instanceof IdempotencyConflict)
       return problem(
@@ -81,6 +111,37 @@ export function getPaymentRoute(
     return unauthorized();
   const payment = deps.gateway.getPayment(id);
   return payment ? json(200, payment) : problem(404, "Not found");
+}
+
+/** A refund of a succeeded payment (D12-B1): 200 the refund · 404 no such payment · 409 not refundable / key reused. */
+export async function refundPaymentRoute(
+  deps: GatewayRouteDeps,
+  request: GatewayRequest,
+  id: string,
+): Promise<ApiResponse> {
+  const parsed = await keyedBody(deps, request, createRefundSchema);
+  if (!parsed.ok) return parsed.response;
+  try {
+    const result = deps.gateway.refundPayment(id, parsed.data, parsed.key);
+    if (result.outcome === "refunded") return json(200, result.refund);
+    if (result.outcome === "not_found") return problem(404, "Not found");
+    return problem(
+      409,
+      "Conflict",
+      result.reason === "not_paid"
+        ? "Only a succeeded payment can be refunded."
+        : "The amount is more than is left to refund.",
+      { reason: result.reason },
+    );
+  } catch (err) {
+    if (err instanceof IdempotencyConflict)
+      return problem(
+        409,
+        "Conflict",
+        "This Idempotency-Key was used with a different refund.",
+      );
+    throw err;
+  }
 }
 
 // ───────────────────────── admin ─────────────────────────
@@ -141,7 +202,7 @@ function adminPage(result: ReplayResult | null): string {
     result === null
       ? ""
       : result.outcome === "nothing_to_replay"
-        ? "<p><strong>Nothing to replay yet:</strong> no payment has been completed since the last restart.</p>"
+        ? "<p><strong>Nothing to replay yet:</strong> no payment has been completed or refunded since the last restart.</p>"
         : `<p><strong>Replayed</strong> event <code>${escapeHtml(result.eventId)}</code>: ${
             result.delivered
               ? "delivered (2xx)."
@@ -155,7 +216,7 @@ function adminPage(result: ReplayResult | null): string {
 <body><p class="banner">TEST — mock card gateway, no real money</p>
 <h1>Mock gateway admin</h1>
 ${message}
-<p>Sends the most recent payment event again: the same event id with a new signature. Our platform must process it
+<p>Sends the most recent payment or refund event again: the same event id with a new signature. Our platform must process it
 only once (dedupe by event id).</p>
 <form method="post" action="/gateway/admin/replay-last-callback"><button type="submit">Replay last callback</button></form>
 </body></html>`;

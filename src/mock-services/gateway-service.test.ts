@@ -1,6 +1,6 @@
 /**
  * The mock gateway's behaviour (D10-B3b) with an injected `fetch`: payments, test cards, idempotency, the signed
- * callback and its retries, the replay — and that no card number ever reaches a log or an event.
+ * callback and its retries, the replay, refunds (D12-B1) — and that no card number ever reaches a log or an event.
  */
 import { createHmac } from "node:crypto";
 import { Writable } from "node:stream";
@@ -93,6 +93,8 @@ describe("payments", () => {
       description: input.description,
       returnUrl: input.returnUrl,
       completedAt: null,
+      refundedCents: 0,
+      refunds: [],
     });
     expect(payment.id).toMatch(/^pay_[A-Za-z0-9_-]{24}$/);
     expect(payment.hostedUrl).toBe(
@@ -226,6 +228,133 @@ describe("the signed callback", () => {
 
   it("the default schedule is three attempts: now, after 5 s, after 30 s", () => {
     expect(DEFAULT_RETRY_DELAYS_MS).toEqual([0, 5_000, 30_000]);
+  });
+});
+
+/** A payment paid with the success card, its payment event already sent (so `sent` holds only refund events after). */
+async function paid(answers: (number | "throw")[] = [200]) {
+  const ctx = setup(answers);
+  const { id } = ctx.gateway.createPayment(input, "k");
+  ctx.gateway.payWithCard(id, TEST_CARDS.success);
+  await vi.waitFor(() => expect(ctx.sent).toHaveLength(1));
+  ctx.sent.length = 0;
+  return { ...ctx, id };
+}
+
+describe("refundPayment", () => {
+  it("refunds a succeeded payment in parts, up to its amount; the payment stays succeeded and lists its refunds", async () => {
+    const { gateway, id } = await paid();
+    const first = gateway.refundPayment(id, { amountCents: 2000 }, "r1");
+    expect(first).toEqual({
+      outcome: "refunded",
+      refund: {
+        id: expect.stringMatching(/^re_[A-Za-z0-9_-]{24}$/),
+        paymentId: id,
+        status: "succeeded",
+        amountCents: 2000,
+        currency: "EUR",
+        createdAt: expect.any(String),
+      },
+    });
+    // 5055 - 2000 = 3055 left: one cent more is refused, exactly the rest is accepted.
+    expect(gateway.refundPayment(id, { amountCents: 3056 }, "r2")).toEqual({
+      outcome: "not_refundable",
+      reason: "exceeds_remaining",
+    });
+    const second = gateway.refundPayment(id, { amountCents: 3055 }, "r3");
+    expect(second.outcome).toBe("refunded");
+    expect(gateway.refundPayment(id, { amountCents: 1 }, "r4")).toEqual({
+      outcome: "not_refundable",
+      reason: "exceeds_remaining",
+    });
+    const payment = gateway.getPayment(id)!;
+    expect(payment.status).toBe("succeeded");
+    expect(payment.refundedCents).toBe(5055);
+    expect(payment.refunds.map((r) => r.amountCents)).toEqual([2000, 3055]);
+    expect(payment.refunds[0]).toEqual((first as { refund: unknown }).refund);
+  });
+
+  it("only a succeeded payment: waiting for the card or declined is not_paid, an unknown id not_found", () => {
+    const { gateway } = setup();
+    const waiting = gateway.createPayment(input, "a");
+    const declined = gateway.createPayment({ ...input, reference: "x" }, "b");
+    gateway.payWithCard(declined.id, TEST_CARDS.declined);
+    for (const id of [waiting.id, declined.id]) {
+      expect(gateway.refundPayment(id, { amountCents: 1 }, "r")).toEqual({
+        outcome: "not_refundable",
+        reason: "not_paid",
+      });
+      expect(gateway.getPayment(id)!.refunds).toEqual([]);
+    }
+    expect(
+      gateway.refundPayment("pay_unknown", { amountCents: 1 }, "r"),
+    ).toEqual({ outcome: "not_found" });
+  });
+
+  it("the same Idempotency-Key gives the same refund and no second event; another amount is a conflict; keys are per payment", async () => {
+    const { gateway, id, sent } = await paid();
+    const first = gateway.refundPayment(id, { amountCents: 100 }, "r1");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(gateway.refundPayment(id, { amountCents: 100 }, "r1")).toEqual(
+      first,
+    );
+    expect(() => gateway.refundPayment(id, { amountCents: 200 }, "r1")).toThrow(
+      IdempotencyConflict,
+    );
+    expect(gateway.getPayment(id)!.refundedCents).toBe(100);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent).toHaveLength(1);
+
+    // The same key on ANOTHER payment is a new refund of that payment.
+    const other = gateway.createPayment({ ...input, reference: "p2" }, "k2");
+    gateway.payWithCard(other.id, TEST_CARDS.success);
+    const again = gateway.refundPayment(other.id, { amountCents: 100 }, "r1");
+    expect(again.outcome).toBe("refunded");
+    expect((again as { refund: { id: string } }).refund.id).not.toBe(
+      (first as { refund: { id: string } }).refund.id,
+    );
+  });
+
+  it("each refund sends a signed refund.succeeded with THIS refund's amount, retried like a payment event", async () => {
+    const { gateway, id, sent, logs } = await paid([200, 500, 204]);
+    const { refund } = gateway.refundPayment(id, { amountCents: 700 }, "r") as {
+      refund: { id: string };
+    };
+    await vi.waitFor(() =>
+      expect(logs.filter((l) => l.includes("callback delivered"))).toHaveLength(
+        2,
+      ),
+    );
+    expect(sent).toHaveLength(2); // 500, then 204
+    expect(sent.every((s) => s.url === input.callbackUrl)).toBe(true);
+    expect(sent.every((s) => verify(s).valid)).toBe(true);
+    expect(sent[0]!.body).toBe(sent[1]!.body);
+    expect(JSON.parse(sent[0]!.body) as GatewayEvent).toEqual({
+      id: expect.stringMatching(/^evt_[A-Za-z0-9_-]{24}$/),
+      type: "refund.succeeded",
+      created: expect.any(String),
+      data: {
+        paymentId: id,
+        refundId: refund.id,
+        reference: "our-payment-1",
+        status: "succeeded",
+        amountCents: 700,
+        currency: "EUR",
+      },
+    });
+  });
+
+  it("the admin replay sends the last refund event again", async () => {
+    const { gateway, id, sent } = await paid();
+    gateway.refundPayment(id, { amountCents: 5 }, "r");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const replay = await gateway.replayLastCallback();
+    expect(replay).toEqual({
+      outcome: "replayed",
+      eventId: JSON.parse(sent[0]!.body).id,
+      delivered: true,
+    });
+    expect(sent[1]!.body).toBe(sent[0]!.body);
   });
 });
 

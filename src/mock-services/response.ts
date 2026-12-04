@@ -41,7 +41,12 @@ export function problem(
   status: number,
   title: string,
   detail?: string,
-  extra?: { errors?: unknown; headers?: Record<string, string> },
+  extra?: {
+    errors?: unknown;
+    /** A machine-readable cause for the caller to branch on (the gateway's refund 409s). */
+    reason?: string;
+    headers?: Record<string, string>;
+  },
 ): ApiResponse {
   return {
     status,
@@ -53,6 +58,7 @@ export function problem(
       status,
       ...(detail === undefined ? {} : { detail }),
       ...(extra?.errors === undefined ? {} : { errors: extra.errors }),
+      ...(extra?.reason === undefined ? {} : { reason: extra.reason }),
     },
   };
 }
