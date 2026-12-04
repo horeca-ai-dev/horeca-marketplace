@@ -812,6 +812,44 @@
       "invalid": "Provjerite unijete podatke i pokušajte ponovo.",
       "notFound": "Ovaj zahtjev ili dobavljač više nije dostupan. Osvježite stranicu.",
       "forbidden": "Vaša firma ne može izvršiti ovu radnju."
+    },
+    "list": {
+      "buyerDescription": "Vaši ugovori sa dobavljačima i zahtjevi koje ste poslali, najnoviji prvi.",
+      "buyerCaption": "Moji ugovori",
+      "columns": {
+        "supplier": "Dobavljač",
+        "status": "Status",
+        "term": "Rok plaćanja",
+        "requested": "Zatraženo",
+        "ended": "Okončano"
+      },
+      "termDays": "{days, plural, one {# dan} few {# dana} other {# dana}}",
+      "noTerm": "Rok plaćanja nije naveden",
+      "notEnded": "Ugovor nije okončan",
+      "open": "Detalji",
+      "filters": {
+        "status": "Status",
+        "allStatuses": "Svi statusi",
+        "reset": "Poništite filter"
+      },
+      "empty": {
+        "buyerNone": "Još nemate ugovora. Ugovor sa dobavljačem možete zatražiti u korpi ili na stranici proizvoda.",
+        "buyerNoneAction": "Otvorite katalog",
+        "noResults": "Nijedan ugovor nema izabrani status."
+      },
+      "panel": {
+        "status": "Status",
+        "requested": "Zatraženo",
+        "decided": "Odlučeno",
+        "ended": "Okončano",
+        "at": "{date} u {time}",
+        "term": "Rok plaćanja",
+        "termDays": "{days, plural, one {# dan} few {# dana} other {# dana}}",
+        "termNone": "Nije naveden",
+        "buyerNote": "Napomena kupca",
+        "supplierNote": "Napomena dobavljača",
+        "noNote": "Bez napomene"
+      }
     }
   },
   "supplierOrders": {
