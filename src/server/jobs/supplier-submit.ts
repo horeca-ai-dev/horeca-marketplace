@@ -7,7 +7,7 @@
  * re-read and sent only when ALL of these hold:
  *   - it exists and is not cancelled;
  *   - it was not answered yet (`supplier_submission = 'pending'`) — a repeated job sends nothing;
- *   - it is direct, or the order is paid (an unpaid platform sub-order holds no stock).
+ *   - it is direct, or its card part is covered (`cardPartCovered`: an unpaid platform sub-order holds no stock).
  *
  * Answers:  accepted → `accepted` · rejected → `rejected` (the automatic cancellation of a rejected sub-order, with its
  * e-mails and refund, is D12-B1) · no answer → the job throws and pg-boss retries it; on the LAST attempt the
@@ -25,6 +25,14 @@ import { SupplierApiError } from "@/server/suppliers/stock-api";
 import type { Payload } from "./queues";
 
 const log = getLogger("supplier-submit");
+
+/**
+ * A live platform sub-order may go to its supplier once the order's card money covers it: `paid`, or `refund_due` —
+ * more was paid than is due (a card part cancelled while the buyer paid), so every live part is covered while the
+ * excess goes back (D12-B1 part 3). The supplier's new-sub-order e-mail uses the same rule.
+ */
+export const cardPartCovered = (orderPaymentStatus: string) =>
+  orderPaymentStatus === "paid" || orderPaymentStatus === "refund_due";
 
 /** A job has more time than a web request (rule 11's 2–3 s is for requests). */
 export const SUBMIT_TIMEOUT_MS = 5_000;
@@ -83,7 +91,7 @@ export async function processSupplierSubmit(
   if (
     sub.status === "cancelled" ||
     sub.submission !== "pending" ||
-    (sub.mode === "platform" && sub.paid !== "paid")
+    (sub.mode === "platform" && !cardPartCovered(sub.paid))
   ) {
     log.info(
       {

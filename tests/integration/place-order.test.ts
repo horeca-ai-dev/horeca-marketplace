@@ -54,6 +54,7 @@ import { processEmailSend } from "@/server/jobs/email-send";
 import { createLogger } from "@/server/logger";
 import { processPaymentEvent } from "@/server/jobs/payment-event";
 import { processPaymentRefund } from "@/server/jobs/payment-refund";
+import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
 import { transitionSubOrder } from "@/server/domain/sub-order-transitions";
 import {
   GatewayError,
@@ -1948,6 +1949,30 @@ describe("payment events: the worker asks the gateway and books what it says", (
     ).toHaveLength(1);
     expect(await jobs("supplier.submit", "subOrderId", betaSub.id)).toEqual([]);
     expect(await jobs("payment.refund", "orderId", order.id)).toHaveLength(1);
+
+    // While the excess is still due back, Alfa's covered part really goes out: submitted, and its e-mail sent.
+    await processSupplierSubmit({ subOrderId: alfaSub.id });
+    const [submitted] = await owner
+      .select({ s: subOrders.supplierSubmission })
+      .from(subOrders)
+      .where(eq(subOrders.id, alfaSub.id));
+    expect(submitted!.s).toBe("accepted");
+    await processEmailSend({
+      template: "supplier-new-sub-order",
+      id: alfaSub.id,
+    });
+    const mailpit = `http://${new URL(env.SMTP_URL).hostname}:8025/api/v1`;
+    const found = (await (
+      await fetch(
+        `${mailpit}/search?query=${encodeURIComponent(`to:"${alfa}@example.test" subject:"${alfaSub.number}"`)}`,
+      )
+    ).json()) as { messages: { ID: string }[] };
+    expect(found.messages).toHaveLength(1);
+    await fetch(`${mailpit}/messages`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ IDs: found.messages.map((m) => m.ID) }),
+    });
 
     expect(await processPaymentRefund({ orderId: order.id })).toBe("requested");
     expect(gateway.getPayment(gatewayId)!.refundedCents).toBe(3025);
