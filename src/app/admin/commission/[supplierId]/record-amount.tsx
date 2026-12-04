@@ -9,14 +9,22 @@
  *   payout             the platform paid the supplier        → `recordPayoutAction` (stored as −amount)
  *   commissionPayment  the supplier paid its commission      → `recordCommissionPaymentAction` (+amount)
  *
- * `offered` is the page's decision (the server's balance): a payout only while the platform owes the supplier, a
+ * `offered` is the page's decision (the server's figures): a payout only while the platform owes the supplier, a
  * commission payment only while the supplier owes the platform. The dialog stays mounted when the button goes, so
  * a refusal that arrives together with a changed balance is still shown.
  *
- * The amount is typed without a sign and becomes integer cents in `parseLedgerAmount` (no float). There is NO
- * maximum here: a payout above the balance is the domain's 409, shown at the amount field (use-record-result.ts).
- * The description names the current debt (`owedCents`, the domain's balance without its sign), so the admin has the
- * number in front of them. The reference is shown to the supplier in its own ledger.
+ * The payout follows what may be paid out NOW, not the balance (#200; `payoutOffer`, admin-ledger.ts): the domain's
+ * `availableForPayoutCents` leaves out card sub-orders the buyer has not paid yet.
+ *   - All of the balance awaits card payment → the button is shown DISABLED, and the page writes the reason in words
+ *     next to it (`blockedReasonId` ties the two for screen readers; DESIGN.md → States, "Disabled").
+ *   - Otherwise the description and the amount's help name the maximum (`maxCents`), and an amount above it is
+ *     refused at the field before anything is sent (`parseLedgerAmount`). The page's number can be stale, so the
+ *     domain's 409 is still handled and shown at the same field (use-record-result.ts).
+ * A commission payment has no maximum (the domain accepts more than is owed).
+ *
+ * The amount is typed without a sign and becomes integer cents in `parseLedgerAmount` (no float). The description
+ * names `statedCents` — the payout's maximum, or what the supplier owes — so the admin has the number in front of
+ * them. The reference is shown to the supplier in its own ledger.
  */
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -49,15 +57,21 @@ export function RecordAmount({
   offered,
   supplierId,
   supplierName,
-  owedCents,
+  statedCents,
+  maxCents,
+  blockedReasonId,
 }: {
   kind: keyof typeof ACTIONS;
   /** Show the button (the dialog itself is always there). */
   offered: boolean;
   supplierId: string;
   supplierName: string;
-  /** What is owed in this form's direction right now, unsigned — for the description only. */
-  owedCents: number;
+  /** The amount the description names: what may be paid out now, or what the supplier owes. Unsigned. */
+  statedCents: number;
+  /** The payout's limit (`availableForPayoutCents`); undefined = no limit in the form. */
+  maxCents?: number;
+  /** Set = the button is shown disabled; the id of the page's text that says why. */
+  blockedReasonId?: string;
 }) {
   const t = useTranslations("adminLedger");
   const amountId = useId();
@@ -81,7 +95,7 @@ export function RecordAmount({
 
   async function submit() {
     answer.reset();
-    const parsed = parseLedgerAmount(amount);
+    const parsed = parseLedgerAmount(amount, maxCents);
     if (!parsed.ok) {
       setAmountInvalid(parsed.error);
       return;
@@ -99,7 +113,12 @@ export function RecordAmount({
   return (
     <>
       {offered ? (
-        <Button type="button" onClick={() => change(true)}>
+        <Button
+          type="button"
+          onClick={() => change(true)}
+          disabled={blockedReasonId !== undefined}
+          aria-describedby={blockedReasonId}
+        >
           {t(`record.${kind}.button`)}
         </Button>
       ) : null}
@@ -108,7 +127,7 @@ export function RecordAmount({
         onOpenChange={change}
         title={t(`record.${kind}.title`, { name: supplierName })}
         description={t(`record.${kind}.description`, {
-          amount: formatMoney(BigInt(owedCents)),
+          amount: formatMoney(BigInt(statedCents)),
         })}
         error={answer.formError}
         submitLabel={t(`record.${kind}.submit`)}
@@ -120,11 +139,25 @@ export function RecordAmount({
             <TextField
               id={amountId}
               label={t("record.amount.label")}
-              help={t("record.amount.help")}
+              help={
+                maxCents === undefined
+                  ? t("record.amount.help")
+                  : `${t("record.amount.help")} ${t("record.amount.max", {
+                      amount: formatMoney(BigInt(maxCents)),
+                    })}`
+              }
               error={
                 amountInvalid
                   ? t(`fields.amount.${amountInvalid}`, {
-                      max: formatMoney(BigInt(MAX_LEDGER_AMOUNT_CENTS)),
+                      // `aboveAvailable` only arises with a limit; every other rule names the general maximum.
+                      max: formatMoney(
+                        BigInt(
+                          amountInvalid === "aboveAvailable" &&
+                            maxCents !== undefined
+                            ? maxCents
+                            : MAX_LEDGER_AMOUNT_CENTS,
+                        ),
+                      ),
                     })
                   : answer.amountError
               }
