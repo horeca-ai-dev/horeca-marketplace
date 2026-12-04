@@ -17,12 +17,20 @@
  *      - `requires_card` → nothing yet;
  *      - `declined`      → the attempt is `failed` (the buyer may press "Platite" again);
  *      - `succeeded`     → the attempt is `succeeded`, the `order_payments` receipt (exactly its amount) and its
- *                          audit entry, `app.recompute_order()`; and when the order is now `paid`, every non-cancelled
- *                          platform sub-order gets `supplier.submit` and the `supplier-new-sub-order` e-mail
- *                          (APPLIED.md D9-B1: platform sub-orders only after payment). This runs once per order —
- *                          only the first success is booked — and both processors re-check the sub-order anyway.
+ *                          audit entry, `app.recompute_order()`; and when the order is now covered (`paid`, or
+ *                          `refund_due`: part of the card order was cancelled while the buyer was paying), every
+ *                          non-cancelled platform sub-order gets `supplier.submit` and the `supplier-new-sub-order`
+ *                          e-mail (APPLIED.md D9-B1: platform sub-orders only after payment). This runs once per
+ *                          order — only the first success is booked — and both processors re-check the sub-order
+ *                          anyway;
+ *                          then the REFUNDS (D12-B1 part 3), for every event of a succeeded payment — a
+ *                          `refund.succeeded` event carries the same payment id: each refund the gateway reports that
+ *                          we have not recorded yet becomes an `order_payments` refund row (the gateway's refund id
+ *                          in `bank_reference`) with its audit entry, and `payments.refunded_cents` = the recorded
+ *                          total. Under the order's `pay:` lock, so two events of one payment cannot record a refund
+ *                          twice. `app.recompute_order()`; an order still `refund_due` gets a `payment.refund` job.
  *        A second successful payment for an order that already has one cannot be recorded (one `succeeded` per
- *        order): logged as an error — the money goes back with the refunds of D12-B1.
+ *        order): logged as an error, out of scope for the MVP.
  * A gateway that does not answer throws → pg-boss retries (PAYMENT_EVENT_RETRY).
  */
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -43,7 +51,11 @@ import {
   type ProviderPayment,
 } from "@/server/payments/gateway-client";
 import { enqueue } from "./enqueue";
-import { SUPPLIER_SUBMIT_RETRY, type Payload } from "./queues";
+import {
+  PAYMENT_REFUND_RETRY,
+  SUPPLIER_SUBMIT_RETRY,
+  type Payload,
+} from "./queues";
 
 const log = getLogger("payment-event");
 
@@ -56,6 +68,8 @@ export type PaymentEventOutcome =
   | "failed"
   | "succeeded"
   | "already_recorded"
+  | "refunded"
+  | "refund_mismatch"
   | "second_success";
 
 export type PaymentEventDeps = {
@@ -78,7 +92,11 @@ export async function processPaymentEvent(
     applyGatewayState(tx, data.eventId, reference.data, gateway),
   );
   const logged = { ...data, ourPaymentId: reference.data, outcome };
-  if (outcome === "mismatch" || outcome === "second_success") {
+  if (
+    outcome === "mismatch" ||
+    outcome === "refund_mismatch" ||
+    outcome === "second_success"
+  ) {
     log.error(logged, "payment event NOT applied — check this payment");
   } else {
     log.info(logged, "payment event processed");
@@ -135,54 +153,135 @@ async function applyGatewayState(
   }
 
   // succeeded
-  if (payment.status === "succeeded") return "already_recorded";
-  const [other] = await tx
-    .select({ id: payments.id })
-    .from(payments)
-    .where(
-      and(
-        eq(payments.orderId, payment.orderId),
-        eq(payments.status, "succeeded"),
-      ),
-    );
-  if (other) return "second_success";
+  let booked: "succeeded" | "already_recorded" = "already_recorded";
+  if (payment.status !== "succeeded") {
+    const [other] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.orderId, payment.orderId),
+          eq(payments.status, "succeeded"),
+        ),
+      );
+    if (other) return "second_success";
 
-  await tx
-    .update(payments)
-    .set({
-      status: "succeeded",
-      providerRef: gateway.id,
-      updatedAt: sql`now()`,
-    })
-    .where(eq(payments.id, payment.id));
-  await tx.insert(orderPayments).values({
-    orderId: payment.orderId,
-    buyerOrgId: payment.buyerOrgId,
-    type: "receipt",
-    amountCents: payment.amountCents,
-    paymentId: payment.id,
-  });
-  await recordSystemAudit(tx, {
-    action: "payment.receipt",
-    entityType: "payment",
-    entityId: payment.id,
-    after: {
+    await tx
+      .update(payments)
+      .set({
+        status: "succeeded",
+        providerRef: gateway.id,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(payments.id, payment.id));
+    await tx.insert(orderPayments).values({
       orderId: payment.orderId,
+      buyerOrgId: payment.buyerOrgId,
+      type: "receipt",
       amountCents: payment.amountCents,
-      currency: payment.currency,
-      providerRef: gateway.id,
-    },
-  });
+      paymentId: payment.id,
+    });
+    await recordSystemAudit(tx, {
+      action: "payment.receipt",
+      entityType: "payment",
+      entityId: payment.id,
+      after: {
+        orderId: payment.orderId,
+        amountCents: payment.amountCents,
+        currency: payment.currency,
+        providerRef: gateway.id,
+      },
+    });
+    booked = "succeeded";
+  }
+
+  const refunds = await recordRefunds(tx, payment, gateway);
+  if (refunds === "mismatch") return "refund_mismatch";
   await tx.execute(sql`select app.recompute_order(${payment.orderId})`);
 
   const [order] = await tx
     .select({ paymentStatus: orders.paymentStatus })
     .from(orders)
     .where(eq(orders.id, payment.orderId));
-  if (order?.paymentStatus === "paid") {
+  const status = order?.paymentStatus;
+  if (
+    booked === "succeeded" &&
+    (status === "paid" || status === "refund_due")
+  ) {
     await submitPaidSubOrders(tx, payment.orderId);
   }
-  return "succeeded";
+  if (status === "refund_due") {
+    await enqueue(
+      tx,
+      "payment.refund",
+      { orderId: payment.orderId },
+      PAYMENT_REFUND_RETRY,
+    );
+  }
+  if (booked === "succeeded") return "succeeded";
+  return refunds > 0 ? "refunded" : "already_recorded";
+}
+
+/**
+ * Records the gateway's refunds of this (succeeded) payment that are not recorded yet; answers how many, or
+ * "mismatch" when the gateway's refunds do not add up (then nothing is written).
+ */
+async function recordRefunds(
+  tx: Tx,
+  payment: typeof payments.$inferSelect,
+  gateway: ProviderPayment,
+): Promise<number | "mismatch"> {
+  if (gateway.refunds.length === 0) return 0;
+  const total = gateway.refunds.reduce((sum, r) => sum + r.amountCents, 0);
+  if (total !== gateway.refundedCents || total > payment.amountCents) {
+    return "mismatch";
+  }
+  // One event of this order at a time from here on: the check below and the insert must not interleave.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`pay:${payment.orderId}`}))`,
+  );
+  const known = await tx
+    .select({ ref: orderPayments.bankReference })
+    .from(orderPayments)
+    .where(
+      and(
+        eq(orderPayments.paymentId, payment.id),
+        eq(orderPayments.type, "refund"),
+      ),
+    );
+  const recorded = new Set(known.map((k) => k.ref));
+  const fresh = gateway.refunds.filter((r) => !recorded.has(r.id));
+  if (fresh.length === 0) return 0;
+
+  await tx.insert(orderPayments).values(
+    fresh.map((r) => ({
+      orderId: payment.orderId,
+      buyerOrgId: payment.buyerOrgId,
+      type: "refund" as const,
+      amountCents: r.amountCents,
+      bankReference: r.id,
+      paymentId: payment.id,
+    })),
+  );
+  for (const r of fresh) {
+    await recordSystemAudit(tx, {
+      action: "payment.refund",
+      entityType: "payment",
+      entityId: payment.id,
+      after: {
+        orderId: payment.orderId,
+        refundId: r.id,
+        amountCents: r.amountCents,
+        currency: r.currency,
+      },
+    });
+  }
+  // Every refund the gateway reports is recorded now, so ours equals the gateway's total.
+  await tx
+    .update(payments)
+    .set({ refundedCents: total, updatedAt: sql`now()` })
+    .where(eq(payments.id, payment.id));
+  return fresh.length;
 }
 
 /** Platform sub-orders go to their suppliers only once paid (decision 012 §7); their e-mail goes with them. */

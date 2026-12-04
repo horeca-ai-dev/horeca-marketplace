@@ -18,6 +18,7 @@ import { processImagePurge } from "@/server/jobs/image-purge";
 import { processImageResize } from "@/server/jobs/image-resize";
 import { processInvoiceRender } from "@/server/jobs/invoice-render";
 import { processPaymentEvent } from "@/server/jobs/payment-event";
+import { processPaymentRefund } from "@/server/jobs/payment-refund";
 import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
 import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
@@ -73,6 +74,11 @@ async function main() {
   // Card payment events (D11-B2d): the processor asks the gateway and throws when it does not answer → retried.
   await handle("payment.event", (data) =>
     processPaymentEvent(data).then(() => undefined),
+  );
+
+  // Refunds of cancelled paid card parts (D12-B1): asks the gateway, throws when it does not answer → retried.
+  await handle("payment.refund", (data) =>
+    processPaymentRefund(data).then(() => undefined),
   );
 
   await handle("supplier.submit", (data, job) =>

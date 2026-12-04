@@ -139,3 +139,85 @@ describe("httpPaymentProvider.getPayment (the worker, D11-B2d)", () => {
     expect(String(url)).toBe("http://gateway.test/gateway/payments/..%2Fadmin");
   });
 });
+
+describe("refunds (D12-B1)", () => {
+  const refund = {
+    id: "re_abc",
+    paymentId: "pay_abc",
+    status: "succeeded",
+    amountCents: 3025,
+    currency: "EUR",
+    createdAt: "2026-12-04T10:00:00.000Z",
+  };
+
+  it("getPayment carries the gateway's refunds and its refunded total; without them: none", async () => {
+    vi.stubGlobal(
+      "fetch",
+      answer(200, {
+        ...payment,
+        status: "succeeded",
+        refundedCents: 3025,
+        refunds: [refund],
+      }),
+    );
+    expect(await httpPaymentProvider.getPayment("pay_abc")).toMatchObject({
+      refundedCents: 3025,
+      refunds: [
+        {
+          id: "re_abc",
+          status: "succeeded",
+          amountCents: 3025,
+          currency: "EUR",
+        },
+      ],
+    });
+    vi.stubGlobal("fetch", answer(200, payment));
+    expect(await httpPaymentProvider.getPayment("pay_abc")).toMatchObject({
+      refundedCents: 0,
+      refunds: [],
+    });
+    for (const bad of [
+      { refundedCents: -1, refunds: [] },
+      { refundedCents: 1, refunds: [{ ...refund, amountCents: 0 }] },
+      { refundedCents: 1, refunds: [{ ...refund, id: "re abc" }] },
+      { refundedCents: 1, refunds: [{ ...refund, currency: "USD" }] },
+    ]) {
+      vi.stubGlobal("fetch", answer(200, { ...payment, ...bad }));
+      await expect(
+        httpPaymentProvider.getPayment("pay_abc"),
+      ).rejects.toBeInstanceOf(GatewayError);
+    }
+  });
+
+  it("refundPayment POSTs the amount with the API key and the idempotency key; answers the refund", async () => {
+    const fetch = answer(200, refund);
+    vi.stubGlobal("fetch", fetch);
+    expect(
+      await httpPaymentProvider.refundPayment("pay_abc", 3025, "refund:x:0"),
+    ).toMatchObject({ id: "re_abc", amountCents: 3025 });
+    const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(url)).toBe(
+      "http://gateway.test/gateway/payments/pay_abc/refunds",
+    );
+    expect(init.method).toBe("POST");
+    expect(init.headers).toMatchObject({
+      Authorization: "Bearer test-key",
+      "Idempotency-Key": "refund:x:0",
+    });
+    expect(JSON.parse(String(init.body))).toEqual({ amountCents: 3025 });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("refundPayment: a refusal (409), a 404 or a wrong shape → GatewayError (the job is tried again)", async () => {
+    for (const fetchCase of [
+      answer(409, { title: "Conflict", reason: "exceeds_remaining" }),
+      answer(404, { title: "Not found" }),
+      answer(200, { ...refund, status: "pending" }),
+    ]) {
+      vi.stubGlobal("fetch", fetchCase);
+      await expect(
+        httpPaymentProvider.refundPayment("pay_abc", 1, "k"),
+      ).rejects.toBeInstanceOf(GatewayError);
+    }
+  });
+});
