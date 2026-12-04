@@ -243,7 +243,12 @@ export function requestHashOf(input: PlaceOrderData): string {
         mode: group.mode,
         lines: [...group.lines]
           .sort((a, b) => a.productId.localeCompare(b.productId))
-          .map((l) => [l.productId, l.quantity, l.unitPriceCents]),
+          .map((l) => [
+            l.productId,
+            l.quantity,
+            l.unitPriceCents,
+            l.vatRateBps,
+          ]),
       })),
   };
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
@@ -252,7 +257,7 @@ export function requestHashOf(input: PlaceOrderData): string {
 /**
  * Does the view (built from the cart and the stock NOW) still show exactly what the buyer confirmed? Every ordered
  * group must exist, be orderable (`ok`), allow the chosen mode, and hold the same lines — no line more or less, the
- * same quantities and the same net unit prices.
+ * same quantities, the same net unit prices and the same VAT rates (A2: the gross confirmed is the gross charged).
  */
 export function confirmedMatches(
   input: PlaceOrderData,
@@ -270,7 +275,8 @@ export function confirmedMatches(
       return (
         now !== undefined &&
         now.quantity === line.quantity &&
-        now.unitPriceCents === line.unitPriceCents
+        now.unitPriceCents === line.unitPriceCents &&
+        now.vatRateBps === line.vatRateBps
       );
     });
   });

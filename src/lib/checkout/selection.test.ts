@@ -170,7 +170,15 @@ describe("orderDraftOf", () => {
         {
           supplierOrgId: "a",
           mode: "direct",
-          lines: [{ productId: "a-1", quantity: 3, unitPriceCents: 250 }],
+          // The VAT rate shown goes with the price (A2).
+          lines: [
+            {
+              productId: "a-1",
+              quantity: 3,
+              unitPriceCents: 250,
+              vatRateBps: 2100,
+            },
+          ],
         },
       ],
     });

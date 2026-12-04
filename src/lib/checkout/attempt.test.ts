@@ -9,14 +9,16 @@ const draft = (over: Partial<OrderDraft> = {}): OrderDraft => ({
       supplierOrgId: "a",
       mode: "direct",
       lines: [
-        { productId: "p1", quantity: 2, unitPriceCents: 500 },
-        { productId: "p2", quantity: 1, unitPriceCents: 900 },
+        { productId: "p1", quantity: 2, unitPriceCents: 500, vatRateBps: 2100 },
+        { productId: "p2", quantity: 1, unitPriceCents: 900, vatRateBps: 2100 },
       ],
     },
     {
       supplierOrgId: "b",
       mode: "platform",
-      lines: [{ productId: "p3", quantity: 1, unitPriceCents: 100 }],
+      lines: [
+        { productId: "p3", quantity: 1, unitPriceCents: 100, vatRateBps: 2100 },
+      ],
     },
   ],
   ...over,
