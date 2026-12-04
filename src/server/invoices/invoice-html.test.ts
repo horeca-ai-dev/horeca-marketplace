@@ -55,6 +55,31 @@ describe("renderInvoiceHtml", () => {
     expect(odd).toContain(`${money(1)}</td>`);
   });
 
+  it("prints the buyer's country by name, an unknown code as stored", () => {
+    const withCountry = (country: string) =>
+      renderInvoiceHtml(
+        {
+          ...invoice,
+          buyerSnapshot: { ...(invoice.buyerSnapshot as object), country },
+        },
+        FONTS,
+      );
+    expect(out).toMatch(/85340 Herceg Novi, Crna Gora\s*<\/p>/);
+    expect(withCountry("MK")).toMatch(/Herceg Novi, Sjeverna Makedonija\s*</);
+    expect(withCountry("ZZ")).toMatch(/Herceg Novi, ZZ\s*</);
+    // Not a country code: never looked up in the catalogue, printed (escaped) as stored.
+    expect(withCountry("ME.x")).toMatch(/Herceg Novi, ME\.x\s*</);
+  });
+
+  it("the fixture has a line and a section total above 100.000 €", () => {
+    const [first] = contentOf(invoice).sections;
+    expect(first!.gross_cents).toBeGreaterThan(100_000_00);
+    expect(first!.lines.some((line) => line.gross_cents > 100_000_00)).toBe(
+      true,
+    );
+    expect(first!.gross_cents).toBeLessThan(1_000_000_00);
+  });
+
   it("a known unit gets its short label, an unknown one is printed as stored", () => {
     const content = structuredClone(contentOf(invoice));
     content.sections[0]!.lines[0]!.unit = "paleta";

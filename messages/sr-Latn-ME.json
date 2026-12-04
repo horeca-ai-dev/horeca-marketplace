@@ -1625,6 +1625,15 @@
     },
     "footer": {
       "page": "Strana {page} od {pages}"
+    },
+    "countries": {
+      "ME": "Crna Gora",
+      "RS": "Srbija",
+      "HR": "Hrvatska",
+      "BA": "Bosna i Hercegovina",
+      "AL": "Albanija",
+      "XK": "Kosovo",
+      "MK": "Sjeverna Makedonija"
     }
   }
 }
