@@ -37,7 +37,7 @@ export const DEMO_AGREEMENTS = [
 ] as const;
 
 /** The organization's owner as an actor — what the session would resolve to if that user were logged in. */
-async function ownerActor(
+export async function ownerActor(
   owner: Db,
   key: string,
   orgType: "buyer" | "supplier",
