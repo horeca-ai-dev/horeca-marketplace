@@ -5,8 +5,8 @@
  * /buyer/orders and /supplier/orders.
  *
  * Reads in one transaction through Member B's queries only (rule 4, D10-B1): `listOrders` and, with a panel open,
- * `getOrder` — for the platform both read every order. A malformed or unknown `?open=` id is NotFound → the area's
- * 404 page (rule 6). A buyer or a supplier never gets here: requireArea answers 404. Postgres only, never Meilisearch
+ * `getOrder` + `getOrderPayments` (D13-A2) — for the platform they read every order. A malformed or unknown `?open=`
+ * id is NotFound → the area's 404 page (rule 6). A buyer or a supplier never gets here: requireArea answers 404. Postgres only, never Meilisearch
  * (rule 12).
  */
 import { redirect } from "next/navigation";
@@ -20,6 +20,7 @@ import { readAdminOrderListQuery } from "@/lib/orders/admin-order-list-query";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getOrder, listOrders } from "@/server/domain/orders";
+import { getOrderPayments } from "@/server/domain/payments";
 import { loadPage } from "@/server/http/load-page";
 import { AdminOrderPanel } from "./order-panel";
 import { OrdersTable, type AdminOrderRow } from "./orders-table";
@@ -46,7 +47,12 @@ export default async function AdminOrdersPage({
   const result = await loadPage(() =>
     withTx(actor, async (tx) => ({
       page: await listOrders(tx, actor, input),
-      open: openId ? await getOrder(tx, actor, { orderId: openId }) : null,
+      open: openId
+        ? {
+            order: await getOrder(tx, actor, { orderId: openId }),
+            payments: await getOrderPayments(tx, actor, { orderId: openId }),
+          }
+        : null,
     })),
   );
   if (!result.ok) return <ForbiddenPage area="admin" />;
@@ -82,8 +88,8 @@ export default async function AdminOrdersPage({
         }}
       />
       {open ? (
-        <SidePanel title={open.number} rowId={open.id}>
-          <AdminOrderPanel order={open} />
+        <SidePanel title={open.order.number} rowId={open.order.id}>
+          <AdminOrderPanel order={open.order} payments={open.payments} />
         </SidePanel>
       ) : null}
     </>

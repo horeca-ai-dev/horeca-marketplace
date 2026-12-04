@@ -5,6 +5,10 @@
  * next step: only a cancellation reason), the delivery location (rule 8) and the order's amounts as placed. Same
  * layout as the buyer's order panel (buyer/orders/(list)/order-panel.tsx), without „Platite".
  *
+ * Last, the card payment attempts from `getOrderPayments` (D13-A2; matrix: payment.view): one fact row per attempt,
+ * oldest first — when it was started, its status badge (plus „Vraćeno {amount}" when anything was refunded,
+ * payment-attempts.ts) and its amount. No attempt (direct only, or never paid) → one sentence.
+ *
  * No admin actions (cancel, refund, status change — D12-B1 and later), no timeline (D12-A1). Failed supplier
  * submissions are not flagged yet: `getOrder` does not carry them (a follow-up, TASKS.md D12-A2).
  *
@@ -12,15 +16,18 @@
  */
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { MoneyText } from "@/components/domain/money-text";
 import {
   DeliveryAddress,
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
+import { paymentAttemptBadgesOf } from "@/lib/orders/payment-attempts";
 import type { OrderDetail } from "@/lib/schemas/order";
+import type { OrderPaymentAttempt, OrderPayments } from "@/lib/schemas/payment";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
 const SECTION = "flex flex-col gap-3 border-t border-border pt-4";
@@ -34,7 +41,45 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function AdminOrderPanel({ order }: { order: OrderDetail }) {
+/** One attempt as a fact row: the time it started, then its badge(s) and its amount (one `dd` each, spaced by the row). */
+function PaymentAttempt({ attempt }: { attempt: OrderPaymentAttempt }) {
+  const p = useTranslations("adminOrders.panel");
+  const createdAt = new Date(attempt.createdAt);
+  return (
+    <div className={FACT_ROW}>
+      <dt className="text-muted-foreground">
+        {p("placedAt", {
+          date: formatDate(createdAt),
+          time: formatTime(createdAt),
+        })}
+      </dt>
+      {paymentAttemptBadgesOf(attempt).map((badge) => (
+        <dd key={badge.status}>
+          {badge.status === "refunded" ? (
+            <StatusBadge
+              entity="cardPayment"
+              status="refunded"
+              values={{ amount: formatMoney(BigInt(badge.amountCents)) }}
+            />
+          ) : (
+            <StatusBadge entity="cardPayment" status={badge.status} />
+          )}
+        </dd>
+      ))}
+      <dd>
+        <MoneyText cents={BigInt(attempt.amountCents)} tabular />
+      </dd>
+    </div>
+  );
+}
+
+export function AdminOrderPanel({
+  order,
+  payments,
+}: {
+  order: OrderDetail;
+  payments: OrderPayments;
+}) {
   const p = useTranslations("adminOrders.panel");
   const placedAt = new Date(order.placedAt);
   const payment = orderPaymentBadgeOf(order);
@@ -89,6 +134,21 @@ export function AdminOrderPanel({ order }: { order: OrderDetail }) {
           {p("amounts")}
         </h3>
         <OrderAmounts order={order} />
+      </section>
+
+      <section aria-labelledby="order-payments" className={SECTION}>
+        <h3 id="order-payments" className="text-base font-medium">
+          {p("payments")}
+        </h3>
+        {payments.attempts.length > 0 ? (
+          <dl className="flex flex-col gap-2">
+            {payments.attempts.map((attempt) => (
+              <PaymentAttempt key={attempt.id} attempt={attempt} />
+            ))}
+          </dl>
+        ) : (
+          <p>{p("noPayments")}</p>
+        )}
       </section>
     </div>
   );
