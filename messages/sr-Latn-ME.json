@@ -987,7 +987,8 @@
       "label": "Knjiženja platforme",
       "amount": {
         "label": "Iznos (€)",
-        "help": "Bez znaka, sa decimalnim zarezom, na primjer 1.234,56."
+        "help": "Bez znaka, sa decimalnim zarezom, na primjer 1.234,56.",
+        "max": "Najviše {amount}."
       },
       "reference": {
         "label": "Referenca (neobavezno)",
@@ -996,7 +997,8 @@
       "payout": {
         "button": "Evidentirajte isplatu",
         "title": "Isplata dobavljaču {name}",
-        "description": "Evidentirate isplatu koju je platforma izvršila dobavljaču. Platforma trenutno duguje dobavljaču {amount}.",
+        "description": "Evidentirate isplatu koju je platforma izvršila dobavljaču. Za isplatu je sada dostupno {amount}.",
+        "blocked": "Isplata trenutno nije moguća: cijeli iznos čeka plaćanje karticom.",
         "submit": "Evidentirajte isplatu",
         "done": "Isplata je evidentirana. {balance}."
       },

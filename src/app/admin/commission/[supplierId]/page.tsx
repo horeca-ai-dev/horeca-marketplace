@@ -3,11 +3,13 @@
  * platform's side ("Platforma duguje dobavljaču …" / "Dobavljač duguje platformi …"), and its entries, newest
  * first, paged in the URL (`?page=<n>`). Next to the balance: the entries the platform may record for this
  * supplier, each a secondary button that opens a short dialog (`RecordAmount`, `RecordAdjustment` →
- * src/server/actions/ledger.ts). Which are offered follows the balance the domain gave — never a flag of our own:
- *   balance > 0 (the platform owes)  → "Evidentirajte isplatu"
+ * src/server/actions/ledger.ts). Which are offered follows the figures the domain gave — never a flag of our own:
+ *   balance > 0 (the platform owes)  → "Evidentirajte isplatu", up to `availableForPayoutCents` (#200: the balance
+ *                                      less the part awaiting card payment); shown DISABLED with the reason in
+ *                                      words when all of it awaits card payment (`payoutOffer`, admin-ledger.ts)
  *   balance < 0 (the supplier owes)  → "Evidentirajte uplatu provizije"
  *   always                           → "Evidentirajte ispravku"
- * The buttons only save a useless click: the domain decides again (a payout above the balance is a 409).
+ * The buttons only save a useless click: the domain decides again (a payout above the available amount is a 409).
  *
  * A page of its own, not a side panel (DESIGN.md → Operations mode, the exception to "Row → side panel"): a paged
  * six-column table does not fit a 480 px panel.
@@ -33,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import {
   ADMIN_COMMISSION_PATH,
+  payoutOffer,
   supplierLedgerHref,
 } from "@/lib/ledger/admin-ledger";
 import { balanceStatement, readLedgerQuery } from "@/lib/ledger/ledger-view";
@@ -43,6 +46,9 @@ import { getSupplierLedger } from "@/server/domain/ledger";
 import { loadPage } from "@/server/http/load-page";
 import { RecordAdjustment } from "./record-adjustment";
 import { RecordAmount } from "./record-amount";
+
+/** Ties the disabled payout button to the sentence that says why (`aria-describedby`). */
+const PAYOUT_BLOCKED_ID = "payout-blocked-reason";
 
 export default async function AdminSupplierLedgerPage({
   params,
@@ -82,8 +88,8 @@ export default async function AdminSupplierLedgerPage({
   const supplier = {
     supplierId: ledger.supplier.id,
     supplierName: ledger.supplier.legalName,
-    owedCents: balance.amountCents,
   };
+  const payout = payoutOffer(ledger.totals);
 
   const t = await getTranslations("adminLedger");
   return (
@@ -104,25 +110,36 @@ export default async function AdminSupplierLedgerPage({
           awaitingCardPaymentCents={ledger.totals.awaitingCardPaymentCents}
           view="admin"
         />
-        <div
-          role="group"
-          aria-label={t("record.label")}
-          className="mb-8 flex flex-wrap gap-2"
-        >
-          <RecordAmount
-            kind="payout"
-            offered={balance.kind === "platformOwes"}
-            {...supplier}
-          />
-          <RecordAmount
-            kind="commissionPayment"
-            offered={balance.kind === "supplierOwes"}
-            {...supplier}
-          />
-          <RecordAdjustment
-            supplierId={supplier.supplierId}
-            supplierName={supplier.supplierName}
-          />
+        <div className="mb-8 flex flex-col items-end gap-2">
+          <div
+            role="group"
+            aria-label={t("record.label")}
+            className="flex flex-wrap justify-end gap-2"
+          >
+            <RecordAmount
+              kind="payout"
+              offered={payout.state !== "hidden"}
+              blockedReasonId={
+                payout.state === "blocked" ? PAYOUT_BLOCKED_ID : undefined
+              }
+              statedCents={ledger.totals.availableForPayoutCents}
+              maxCents={ledger.totals.availableForPayoutCents}
+              {...supplier}
+            />
+            <RecordAmount
+              kind="commissionPayment"
+              offered={balance.kind === "supplierOwes"}
+              statedCents={balance.amountCents}
+              {...supplier}
+            />
+            <RecordAdjustment {...supplier} />
+          </div>
+          {/* A disabled control always has its reason in words next to it (DESIGN.md → States). */}
+          {payout.state === "blocked" ? (
+            <p id={PAYOUT_BLOCKED_ID} className="text-sm text-muted-foreground">
+              {t("record.payout.blocked")}
+            </p>
+          ) : null}
         </div>
       </div>
       <LedgerEntriesTable
