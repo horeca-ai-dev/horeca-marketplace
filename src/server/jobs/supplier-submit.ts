@@ -9,20 +9,30 @@
  *   - it was not answered yet (`supplier_submission = 'pending'`) — a repeated job sends nothing;
  *   - it is direct, or its card part is covered (`cardPartCovered`: an unpaid platform sub-order holds no stock).
  *
- * Answers:  accepted → `accepted` · rejected → `rejected` (the automatic cancellation of a rejected sub-order, with its
- * e-mails and refund, is D12-B1) · no answer → the job throws and pg-boss retries it; on the LAST attempt the
- * sub-order is marked `failed` (nothing is cancelled automatically: the admin sees it, decision 012 §7).
+ * Answers:  accepted → `accepted` · rejected → `rejected` AND, in the same transaction, the sub-order is cancelled
+ * (D12-B1 part 4b, decision 012 §7: any rejected line cancels it) — `app.system_cancel_sub_order(id,
+ * 'supplier_rejected')`, rule 10's one system way: reversals per mode, the event, `recompute_order`; then the status
+ * e-mail of that event (to both sides, part 4a) and, when the order now holds card money it no longer owes, the
+ * refund job (part 3) · no answer → the job throws and pg-boss retries it; on the LAST attempt the sub-order is
+ * marked `failed` (nothing is cancelled automatically: the admin sees it, decision 012 §7).
  *
  * The API call runs outside any transaction (rule 11); the update afterwards only changes a row that is still
  * `pending`, so two jobs for one sub-order cannot overwrite each other's answer.
  */
-import { and, asc, eq } from "drizzle-orm";
-import { orderLines, organization, subOrders } from "@/server/db/schema";
-import { withSystemTx } from "@/server/db/tx";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { SYSTEM_CANCEL_REASONS } from "@/lib/schemas/order";
+import {
+  orderLines,
+  organization,
+  subOrderEvents,
+  subOrders,
+} from "@/server/db/schema";
+import { withSystemTx, type Tx } from "@/server/db/tx";
 import { getLogger } from "@/server/logger";
 import { submitSupplierOrder } from "@/server/suppliers/orders-api";
 import { SupplierApiError } from "@/server/suppliers/stock-api";
-import type { Payload } from "./queues";
+import { enqueue } from "./enqueue";
+import { PAYMENT_REFUND_RETRY, type Payload } from "./queues";
 
 const log = getLogger("supplier-submit");
 
@@ -38,6 +48,82 @@ export const cardPartCovered = (orderPaymentStatus: string) =>
 export const SUBMIT_TIMEOUT_MS = 5_000;
 
 type SubmissionResult = "accepted" | "rejected" | "failed";
+
+/** The stored reason of a supplier's rejection: a code, translated by the screens and the e-mail. */
+const SUPPLIER_REJECTED: (typeof SYSTEM_CANCEL_REASONS)[number] =
+  "supplier_rejected";
+
+/**
+ * The supplier said no: `rejected`, and the sub-order cancelled with everything that follows — one transaction, so a
+ * rejection is never recorded without its cancellation. Answers whether this job cancelled it (a repeated job finds
+ * the submission already answered and does nothing).
+ */
+async function rejectAndCancel(subOrderId: string): Promise<boolean> {
+  return withSystemTx(async (tx) => {
+    // The UPDATE locks the row, so the status it returns is the current one.
+    const [sub] = await tx
+      .update(subOrders)
+      .set({ supplierSubmission: "rejected" })
+      .where(
+        and(
+          eq(subOrders.id, subOrderId),
+          eq(subOrders.supplierSubmission, "pending"),
+        ),
+      )
+      .returning({ status: subOrders.status, orderId: subOrders.orderId });
+    if (!sub) return false;
+    if (sub.status !== "pending" && sub.status !== "confirmed") {
+      // Shipped or delivered meanwhile (or already cancelled): nothing left to cancel; the admin sees the rejection.
+      log.error(
+        { subOrderId, status: sub.status },
+        "the supplier rejected a sub-order that can no longer be cancelled",
+      );
+      return false;
+    }
+    await tx.execute(
+      sql`select app.system_cancel_sub_order(${subOrderId}::uuid, ${SUPPLIER_REJECTED})`,
+    );
+    await afterSystemCancel(tx, subOrderId);
+    return true;
+  });
+}
+
+/** The status e-mail of the system's cancellation and, if card money is now owed back, the refund job. */
+async function afterSystemCancel(tx: Tx, subOrderId: string): Promise<void> {
+  const [event] = await tx
+    .select({ id: subOrderEvents.id })
+    .from(subOrderEvents)
+    .where(
+      and(
+        eq(subOrderEvents.subOrderId, subOrderId),
+        eq(subOrderEvents.toStatus, "cancelled"),
+        isNull(subOrderEvents.actorUserId),
+      ),
+    )
+    .orderBy(desc(subOrderEvents.id))
+    .limit(1);
+  if (event) {
+    await enqueue(tx, "email.send", {
+      template: "sub-order-status-changed",
+      id: String(event.id),
+    });
+  }
+  const [after] = await tx
+    .select({
+      orderId: subOrders.orderId,
+      orderPaymentStatus: subOrders.orderPaymentStatus,
+    })
+    .from(subOrders)
+    .where(eq(subOrders.id, subOrderId));
+  if (after?.orderPaymentStatus === "refund_due") {
+    await enqueue(
+      tx,
+      "payment.refund",
+      { orderId: after.orderId },
+      PAYMENT_REFUND_RETRY,
+    );
+  }
+}
 
 async function markSubmission(
   subOrderId: string,
@@ -113,18 +199,20 @@ export async function processSupplierSubmit(
       { subOrderId, lines },
       { timeoutMs: SUBMIT_TIMEOUT_MS },
     );
-    await markSubmission(subOrderId, answer.status);
     if (answer.status === "rejected") {
+      const cancelled = await rejectAndCancel(subOrderId);
       log.warn(
         {
           subOrderId,
+          cancelled,
           rejected: answer.lines
             .filter((l) => l.status === "rejected")
             .map((l) => l.sku),
         },
-        "the supplier rejected the sub-order (its cancellation comes with D12-B1)",
+        "the supplier rejected the sub-order",
       );
     } else {
+      await markSubmission(subOrderId, answer.status);
       log.info({ subOrderId }, "sub-order accepted by the supplier");
     }
   } catch (error) {
