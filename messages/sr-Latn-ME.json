@@ -755,17 +755,12 @@
   },
   "agreements": {
     "inbox": {
-      "description": "Zahtjevi kupaca za ugovor koji čekaju Vaš odgovor.",
-      "caption": "Zahtjevi za ugovor",
       "columns": {
-        "buyer": "Kupac",
-        "note": "Napomena kupca",
-        "requested": "Zatraženo"
+        "note": "Napomena kupca"
       },
       "noNote": "Bez napomene",
       "accept": "Prihvatite",
       "reject": "Odbijte",
-      "empty": "Nemate zahtjeva koji čekaju odgovor. Ovdje će se pojaviti kada kupac zatraži ugovor sa Vama.",
       "emptyAction": "Otvorite proizvode"
     },
     "decide": {
@@ -816,8 +811,11 @@
     "list": {
       "buyerDescription": "Vaši ugovori sa dobavljačima i zahtjevi koje ste poslali, najnoviji prvi.",
       "buyerCaption": "Moji ugovori",
+      "supplierDescription": "Ugovori sa kupcima i zahtjevi koji čekaju Vaš odgovor, najnoviji prvi.",
+      "supplierCaption": "Ugovori sa kupcima",
       "columns": {
         "supplier": "Dobavljač",
+        "buyer": "Kupac",
         "status": "Status",
         "term": "Rok plaćanja",
         "requested": "Zatraženo",
@@ -835,6 +833,7 @@
       "empty": {
         "buyerNone": "Još nemate ugovora. Ugovor sa dobavljačem možete zatražiti u korpi ili na stranici proizvoda.",
         "buyerNoneAction": "Otvorite katalog",
+        "supplierNone": "Još nemate ugovora. Ovdje će se pojaviti kada kupac zatraži ugovor sa Vama.",
         "noResults": "Nijedan ugovor nema izabrani status."
       },
       "panel": {
