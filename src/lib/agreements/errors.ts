@@ -1,5 +1,5 @@
 /**
- * Contracts (D9-A3): what a failed contract action (request, accept, reject) means for the user. Pure, no React.
+ * Contracts (D9-A3, D12-A3): what a failed contract action (request, accept, reject, end) means for the user. Pure, no React.
  *
  * Catalogue keys only — the server's messages are English; users read Montenegrin. The message is shown in
  * the dialog the user acted in, so they read it where they clicked and can close it.
@@ -8,8 +8,9 @@
  *   Zod / VALIDATION          → invalid     (the note is too long, the payment term is not 0–365 days)
  *   NOT_FOUND                 → notFound    (the supplier is no longer approved; the request is not this
  *                                            organization's, or is gone)
- *   FORBIDDEN                 → forbidden   (the active organization is on the wrong side)
- *   CONFLICT with a reason    → the reason's own text (a second request; a request already decided)
+ *   FORBIDDEN                 → forbidden   (the active organization is on the wrong side; a member ends)
+ *   CONFLICT with a reason    → the reason's own text (a second request; a request already decided; a
+ *                               contract already ended)
  *   CONFLICT without          → the shared "it changed meanwhile" message
  *   UNAUTHENTICATED           → the caller sends the user to the login page
  */

@@ -7,7 +7,8 @@
  *
  * The inbox lives in this list: a `requested` row keeps its one visible action, "Prihvatite", with "Odbijte" in the
  * row's "⋯" menu (DESIGN.md → Tables; ContractStatus: "the one next action for the viewer"). Both open the decision
- * dialog. Every other row's action is "Detalji". Every row opens the side panel (`?open=<id>`), which shows both
+ * dialog. Every other row's action is "Detalji"; an active row has „Okončajte" in its menu for the supplier's OWNER
+ * (`canEnd`; matrix: agreement.end), behind a confirmation (EndAgreementDialog). Every row opens the side panel (`?open=<id>`), which shows both
  * notes in full — the table cuts the buyer's note to one line (rows stay 40 px) and drops the column when it is
  * narrow, so nothing is readable only on hover.
  *
@@ -17,6 +18,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import {
+  EndAgreementDialog,
+  type EndTarget,
+} from "@/components/domain/agreements/end-agreement-dialog";
 import { useResetFilterHref } from "@/components/domain/agreements/contracts-toolbar";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
 import { DataTable } from "@/components/domain/data-table/data-table";
@@ -34,10 +39,13 @@ const PRODUCTS_HREF = "/supplier/products";
 export function ContractsTable({
   rows,
   filtered,
+  canEnd,
   pagination,
 }: {
   rows: ContractRow[];
   filtered: boolean;
+  /** May the actor end a contract (agreement.end: the owner)? */
+  canEnd: boolean;
   pagination: { page: number; pageSize: number; total: number };
 }) {
   const t = useTranslations("agreements");
@@ -47,6 +55,7 @@ export function ContractsTable({
     request: ContractRow;
     decision: Decision;
   } | null>(null);
+  const [ending, setEnding] = useState<EndTarget | null>(null);
 
   const col = dataTableColumns<ContractRow>();
   const columns = col.columns([
@@ -136,19 +145,36 @@ export function ContractsTable({
             </Button>
           )
         }
-        rowMenu={(row) =>
-          row.status === "requested" ? (
-            <DropdownMenuItem
-              onSelect={() => setTarget({ request: row, decision: "reject" })}
-            >
-              {t("inbox.reject")}
-            </DropdownMenuItem>
-          ) : null
-        }
+        rowMenu={(row) => {
+          if (row.status === "requested")
+            return (
+              <DropdownMenuItem
+                onSelect={() => setTarget({ request: row, decision: "reject" })}
+              >
+                {t("inbox.reject")}
+              </DropdownMenuItem>
+            );
+          if (row.status === "active" && canEnd)
+            return (
+              <DropdownMenuItem
+                onSelect={() =>
+                  setEnding({ agreementId: row.id, name: row.buyerName })
+                }
+              >
+                {t("list.end")}
+              </DropdownMenuItem>
+            );
+          return null;
+        }}
         empty={empty}
         pagination={pagination}
       />
       <DecideDialog target={target} onClose={() => setTarget(null)} />
+      <EndAgreementDialog
+        target={ending}
+        side="supplier"
+        onClose={() => setEnding(null)}
+      />
     </>
   );
 }
