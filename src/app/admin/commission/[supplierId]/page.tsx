@@ -99,7 +99,11 @@ export default async function AdminSupplierLedgerPage({
       />
       {/* The balance, and to its right what the platform may record. Both end 32 px above the table. */}
       <div className="flex flex-wrap items-end justify-between gap-x-4">
-        <LedgerBalance balanceCents={ledger.totals.balanceCents} view="admin" />
+        <LedgerBalance
+          balanceCents={ledger.totals.balanceCents}
+          awaitingCardPaymentCents={ledger.totals.awaitingCardPaymentCents}
+          view="admin"
+        />
         <div
           role="group"
           aria-label={t("record.label")}

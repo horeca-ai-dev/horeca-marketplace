@@ -923,7 +923,8 @@
       "heading": "Stanje",
       "platformOwes": "Platforma Vam duguje {amount}",
       "supplierOwes": "Dugujete platformi {amount}",
-      "settled": "Stanje je izmireno: {amount}"
+      "settled": "Stanje je izmireno: {amount}",
+      "awaiting": "Čeka plaćanje karticom: {amount}"
     },
     "caption": "Knjiženja",
     "columns": {
@@ -1054,7 +1055,8 @@
       "heading": "Stanje",
       "platformOwes": "Platforma duguje dobavljaču {amount}",
       "supplierOwes": "Dobavljač duguje platformi {amount}",
-      "settled": "Stanje je izmireno: {amount}"
+      "settled": "Stanje je izmireno: {amount}",
+      "awaiting": "Čeka plaćanje karticom: {amount}"
     },
     "entries": {
       "caption": "Knjiženja dobavljača",

@@ -54,7 +54,10 @@ export default async function SupplierLedgerPage({
         title={t("nav.supplier.ledger")}
         description={t("supplierLedger.description")}
       />
-      <LedgerBalance balanceCents={ledger.totals.balanceCents} />
+      <LedgerBalance
+        balanceCents={ledger.totals.balanceCents}
+        awaitingCardPaymentCents={ledger.totals.awaitingCardPaymentCents}
+      />
       <LedgerEntriesTable
         rows={rows}
         pagination={{
