@@ -178,6 +178,7 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | `EMAIL_FROM`, `SMTP_URL` | SMTP to Mailpit in every environment |
 | `REGISTRATION_OPEN` | `true` / `false` — close registration on production if needed |
 | `SEED_DEMO_PASSWORD` | Password for seeded demo accounts; required on production (never the README password) |
+| `SEED_SCRAPED_DIR` | Seed only, optional (D13-A3): directory of the scraper's output (`.seed-private/scraped` locally, `/seed-private/scraped` in the seed container). Unset = only the generated demo products; set = the scraped ones too, and the seed stops if the directory cannot be read |
 | `PAYMENT_GATEWAY_URL` | Base URL of the mock gateway (`mock-services`) as seen from web and worker |
 | `PAYMENT_GATEWAY_API_KEY` | API key our app sends to the gateway |
 | `PAYMENT_WEBHOOK_SECRET` | HMAC-SHA256 secret for verifying payment callbacks (shared with `mock-services`; different per environment) |
@@ -196,6 +197,8 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 ### Demo accounts (seed data — local and staging; on production the password comes from `SEED_DEMO_PASSWORD`)
 `pnpm db:seed` (on a server: `node dist/seed.mjs` from the same image) creates the category tree and attribute definitions, then the accounts below. Users are created through Better Auth's server API (so it works with `REGISTRATION_OPEN=false`), organizations and profiles as `horeca_owner`. It then creates about 70 **generated demo products** for the suppliers (fictional brands and prices, VAT 21 %; `src/server/db/seed/product-data.ts`) — through the product services as each supplier's owner, so they pass the real validation and RLS; their SKUs and starting stock are the ones `mock-services` serves (`stock-data.ts`), a few are drafts, one per supplier is archived and one is out of stock. Last, it makes **one active demo contract** — Hotel Adriatik (`buyer-hotel`) with Gastro Oprema (`supplier-a`) — through the contract services (the buyer's owner requests, the supplier's owner accepts; `src/server/db/seed/agreements.ts`), so the cart's direct purchase mode can be seen at once; a contract that somebody ended or rejected is made again by the next run. It only adds what is missing, so it is safe to run again and never resets a password. An existing product (supplier + SKU) is skipped, never updated. **On production it refuses** to run without `SEED_DEMO_PASSWORD`, or with the README password, or with fewer than 12 characters. All company names, tax IDs and IBANs are fictional. Supplier C has a 650 bps commission override (A and B use the platform default).
 
+**Scraped products (D13-A3, optional).** With `SEED_SCRAPED_DIR` set, the seed also reads the scraper's output (`tools/scraper/`; real shop data, kept only in `.seed-private/`, never committed, not in the image) and **adds** those products next to the generated ones — it does not replace them (they cover only 7 of the 15 leaf categories; the E2E tests and the out-of-stock / draft / archived cases use the generated ones). They go to the **fictional** suppliers by category (bar and refrigeration → Gastro Oprema, tableware → Stolni Servis; no supplier carries a shop's name), with SKUs like `GO-T45015` / `SS-K35940` (prefix + source letter + the shop's id), the net price derived from the shop's VAT-inclusive price (21 %, verify), unit `pack` with `pack_qty` when the name says "SET" / "N/1" (the price is the set's), attributes **only from what the name says**, and a dummy image like the rest. A product whose required attributes the name does not give (e.g. an ice maker's daily output, a freezer's capacity) is **skipped and logged** (`scraped product skipped`, with the reason) — nothing is invented. `mock-services` does not know these SKUs, so it answers `MOCK_DEFAULT_STOCK` (100) for them; no stock file is needed. Locally: `SEED_SCRAPED_DIR=.seed-private/scraped pnpm db:seed`; the `seed done` line then also shows `scraped` (per source: mapped / skipped).
+
 **Dummy images (D10-A4).** After the products, the seed gives every non-archived seed product that has no image one generated placeholder (an abstract pattern per category, no text or brands; `src/server/db/seed/dummy-images.ts`). Like an upload, it stores the original in Garage and then, in one transaction as the supplier's owner, adds the `pending` image row and the `image.resize` job (`src/server/db/seed/product-images.ts`). **The running worker writes the three sizes** — run `pnpm worker:dev` (locally) or keep the worker up (server); until then the screens show the "no image" placeholder. The seed therefore needs the `S3_*` variables and a reachable bucket (it checks first and stops with one error). A second run attaches nothing.
 
 **Server seed** (one-shot container of the deployed image, on the environment's Compose network, with the whole env file — `garage`, `postgres` in its URLs resolve there because they are the Compose service names):
@@ -203,6 +206,15 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 ```
 SHA=$(cat /opt/horeca/<env>/deployed-sha)
 sudo docker run --rm --network horeca-<env>_default --env-file /opt/horeca/<env>/.env \
+  ghcr.io/horeca-ai-dev/horeca-marketplace:$SHA node dist/seed.mjs
+```
+
+With the scraped products (D13-A3; production on D14-A2): the data is copied to `/opt/horeca/<env>/seed-private/scraped/` by hand (owner `deploy`, directory 755, files 644 — the container's `node` user must read them) and mounted **read-only**:
+
+```
+SHA=$(cat /opt/horeca/<env>/deployed-sha)
+sudo docker run --rm --network horeca-<env>_default --env-file /opt/horeca/<env>/.env \
+  -v /opt/horeca/<env>/seed-private/scraped:/seed-private/scraped:ro -e SEED_SCRAPED_DIR=/seed-private/scraped \
   ghcr.io/horeca-ai-dev/horeca-marketplace:$SHA node dist/seed.mjs
 ```
 Its last log line (`seed done`) lists what it ADDED — all zeros on a repeat. Not wired into `deploy.sh` yet (D14-A2).

@@ -83,6 +83,9 @@ ids from its menu, but were not requested during development: if one is wrong, t
   floating-point arithmetic). The net price, VAT rate, units and the required category attributes are
   D13-A3's job — this is why the output is JSON and not our import CSV.
 - `categoryHint` is a guess from the listing, not a checked category.
+- **Used by the seed (D13-A3):** `SEED_SCRAPED_DIR=.seed-private/scraped pnpm db:seed` maps these files onto the
+  fictional demo suppliers (`src/server/db/seed/scraped-data.ts`; README → Demo accounts). The seed reads only
+  `source`, `sourceId`, `name`, `brand`, `grossPriceCents`, `currency` and `categoryHint` — never the URLs.
 - **Never commit the output.** Scraped data and real names stay in `.seed-private/`; production shows
   fictional supplier names unless the mentors confirm consent (decision 012 §9).
 
