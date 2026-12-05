@@ -45,7 +45,8 @@ export function FilterSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button type="button" className="w-full md:w-auto lg:hidden">
+        {/* Its own width: `w-full` on a button that cannot shrink left the sort next to it 0 px wide on a phone. */}
+        <Button type="button" className="shrink-0 lg:hidden">
           <Icon icon={SlidersHorizontal} size={16} />
           {active > 0 ? t("openActive", { count: active }) : t("open")}
         </Button>

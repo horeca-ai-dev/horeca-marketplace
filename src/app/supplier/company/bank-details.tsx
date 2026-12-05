@@ -76,7 +76,7 @@ export function BankDetails(
             <IbanForm iban={props.iban} onDone={close} />
           ) : (
             <dl className="max-w-3xl">
-              <div className="grid gap-1 border-b border-border py-2 sm:grid-cols-[14rem_1fr] sm:gap-4">
+              <div className="grid gap-1 border-b border-border py-2 md:grid-cols-[14rem_1fr] md:gap-4">
                 <dt className="text-sm text-muted-foreground">
                   {t("company.bank.iban")}
                 </dt>

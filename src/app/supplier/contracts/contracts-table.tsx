@@ -80,7 +80,8 @@ export function ContractsTable({
           <span className="text-muted-foreground">{t("inbox.noNote")}</span>
         );
       },
-      meta: { mobile: "meta", priority: "medium" },
+      // Not in stacked rows: a 48-character line does not fit a phone, and the panel shows the note in full.
+      meta: { mobile: "hidden", priority: "medium" },
     }),
     col.accessor("requestedDate", {
       header: t("list.columns.requested"),
