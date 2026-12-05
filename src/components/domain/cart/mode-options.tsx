@@ -60,7 +60,7 @@ function Option({
     <div
       data-slot="mode-option"
       className={cn(
-        "flex gap-3 rounded-md border border-border p-4",
+        "relative flex gap-3 rounded-md border border-border p-4",
         chosen && "border-primary bg-selected",
       )}
     >
@@ -76,7 +76,10 @@ function Option({
           htmlFor={id}
           className={cn(
             "block font-medium",
-            disabled ? "text-muted-foreground" : "cursor-pointer",
+            // The label's ::after covers the card: a click or tap anywhere on it chooses the option.
+            disabled
+              ? "text-muted-foreground"
+              : "cursor-pointer after:absolute after:inset-0",
           )}
         >
           {title}
@@ -87,7 +90,8 @@ function Option({
         >
           {consequence}
         </p>
-        {children}
+        {/* Above the label's cover, so "Zatražite ugovor" stays clickable. */}
+        {children ? <div className="relative">{children}</div> : null}
       </div>
     </div>
   );

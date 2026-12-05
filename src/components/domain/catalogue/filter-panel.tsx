@@ -43,6 +43,7 @@ import {
   type SearchFacets,
 } from "@/lib/schemas/search";
 import { FilterLink, useCatalogueUrl } from "./catalogue-navigation";
+import { cn } from "@/lib/utils";
 
 /** Options of a check list shown before "Prikažite sve". */
 const COLLAPSED_OPTIONS = 8;
@@ -52,6 +53,8 @@ const GROUP_TITLE = "mb-2 text-sm font-semibold text-foreground";
 /** A row of a list: at least 32 px high (44 px on touch), the count at the end. */
 const ROW = "flex min-h-8 items-center gap-2 text-sm pointer-coarse:min-h-11";
 const COUNT = "ml-auto pl-2 text-muted-foreground";
+/** A row's label or link fills the row (height and free width): the whole line is the 44-px touch target. */
+const ROW_TARGET = "flex min-w-0 flex-1 items-center self-stretch";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -77,8 +80,10 @@ function CategoryGroup({
 }) {
   const t = useTranslations("catalogue.filters.category");
   const { filters } = useCatalogueUrl();
-  const link =
-    "min-w-0 rounded-md underline-offset-4 hover:underline [overflow-wrap:anywhere]";
+  const link = cn(
+    ROW_TARGET,
+    "rounded-md underline-offset-4 hover:underline [overflow-wrap:anywhere]",
+  );
   const to = (categoryId: string | undefined) =>
     changeFilters(filters, { categoryId });
 
@@ -184,7 +189,7 @@ function CheckList({
               />
               <label
                 htmlFor={optionId}
-                className="min-w-0 [overflow-wrap:anywhere]"
+                className={cn(ROW_TARGET, "[overflow-wrap:anywhere]")}
               >
                 {option.label}
               </label>
@@ -342,7 +347,9 @@ function BooleanGroup({
         {options.map((option) => (
           <div key={option.value} className={ROW}>
             <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
-            <label htmlFor={`${id}-${option.value}`}>{option.label}</label>
+            <label htmlFor={`${id}-${option.value}`} className={ROW_TARGET}>
+              {option.label}
+            </label>
             {option.count === null ? null : (
               <span className={COUNT}>{formatNumber(option.count)}</span>
             )}

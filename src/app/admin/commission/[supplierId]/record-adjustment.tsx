@@ -128,7 +128,7 @@ export function RecordAdjustment({
                     <div
                       key={option}
                       className={cn(
-                        "flex gap-3 rounded-md border border-border p-3",
+                        "relative flex gap-3 rounded-md border border-border p-3",
                         direction === option && "border-primary bg-selected",
                       )}
                     >
@@ -141,7 +141,8 @@ export function RecordAdjustment({
                       <div className="min-w-0">
                         <label
                           htmlFor={`${id}-${option}`}
-                          className="block cursor-pointer font-medium"
+                          // ::after covers the card: a click anywhere on it chooses the option.
+                          className="block cursor-pointer font-medium after:absolute after:inset-0"
                         >
                           {t(`record.adjustment.direction.${option}.title`)}
                         </label>
