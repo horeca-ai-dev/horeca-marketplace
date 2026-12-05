@@ -431,6 +431,7 @@ describe("the per-supplier overview", () => {
     // KPIs against the table itself (every supplier in the database, not only ours).
     const res = await owner.execute<{
       owed_to: string;
+      awaiting: string;
       owed_by: string;
       commission: string;
       n: number;
@@ -439,12 +440,21 @@ describe("the per-supplier overview", () => {
         select p.organization_id, coalesce(sum(l.amount_cents), 0) as balance,
                coalesce(-sum(l.amount_cents) filter (where l.type in ('commission', 'commission_reversal')), 0) as commission
         from org_profiles p left join ledger_entries l on l.supplier_org_id = p.organization_id
-        where p.type = 'supplier' group by p.organization_id)
+        where p.type = 'supplier' group by p.organization_id),
+      a as (
+        select l.supplier_org_id, sum(l.amount_cents) as awaiting
+        from ledger_entries l join sub_orders s on s.id = l.sub_order_id
+        where s.mode = 'platform' and s.order_payment_status = 'unpaid' group by l.supplier_org_id)
       select coalesce(sum(balance) filter (where balance > 0), 0)::bigint as owed_to,
+             coalesce(sum(least(balance, coalesce(a.awaiting, 0))) filter (where balance > 0), 0)::bigint as awaiting,
              coalesce(-sum(balance) filter (where balance < 0), 0)::bigint as owed_by,
-             coalesce(sum(commission), 0)::bigint as commission, count(*)::int as n from b`);
+             coalesce(sum(commission), 0)::bigint as commission, count(*)::int as n
+      from b left join a on a.supplier_org_id = b.organization_id`);
     const kpi = res.rows[0]!;
     expect(page.kpis.owedToSuppliersCents).toBe(Number(kpi.owed_to));
+    // Delta's whole 11 300 still awaits the card payment.
+    expect(page.kpis.awaitingCardPaymentCents).toBeGreaterThanOrEqual(11_300);
+    expect(page.kpis.awaitingCardPaymentCents).toBe(Number(kpi.awaiting));
     expect(page.kpis.owedBySuppliersCents).toBe(Number(kpi.owed_by));
     expect(page.kpis.commissionCents).toBe(Number(kpi.commission));
     expect(page.total).toBe(kpi.n);

@@ -627,11 +627,13 @@ describe("ledgerTotals / ledgerKpis (D11-B1, money-rules.md §4)", () => {
       balanceCents: number,
       commissionCents = 0,
       paidOutCents = 0,
+      availableForPayoutCents = Math.max(balanceCents, 0),
     ) => ({
       balanceCents,
       commissionCents,
       paidOutCents,
       commissionPaidCents: 0,
+      availableForPayoutCents,
     });
     expect(
       ledgerKpis([
@@ -642,16 +644,37 @@ describe("ledgerTotals / ledgerKpis (D11-B1, money-rules.md §4)", () => {
       ]),
     ).toEqual({
       owedToSuppliersCents: 12_500,
+      awaitingCardPaymentCents: 0,
       owedBySuppliersCents: 300,
       commissionCents: 1_200,
       paidOutCents: 2_000,
     });
     expect(ledgerKpis([])).toEqual({
       owedToSuppliersCents: 0,
+      awaitingCardPaymentCents: 0,
       owedBySuppliersCents: 0,
       commissionCents: 0,
       paidOutCents: 0,
     });
+  });
+
+  it("KPIs: the part of 'owed to suppliers' still awaiting card payment (shown apart, never subtracted)", () => {
+    const supplier = (balanceCents: number, awaiting: number) => ({
+      balanceCents,
+      commissionCents: 0,
+      paidOutCents: 0,
+      commissionPaidCents: 0,
+      ...payoutFigures(balanceCents, awaiting),
+    });
+    const kpis = ledgerKpis([
+      supplier(10_000, 6_000), // 6 000 of its 10 000 not collected yet
+      supplier(2_500, 4_000), // awaits more than its balance (direct commission netted): all 2 500
+      supplier(-300, 500), // owes the platform: not part of "owed to suppliers"
+      supplier(700, 0),
+    ]);
+    expect(kpis.owedToSuppliersCents).toBe(13_200);
+    expect(kpis.awaitingCardPaymentCents).toBe(6_000 + 2_500);
+    expect(kpis.owedBySuppliersCents).toBe(300);
   });
 });
 

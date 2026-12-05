@@ -253,13 +253,19 @@ export function ledgerTotals(
  * owe (Σ of the negative balances, as a positive number), Σ commission and Σ paid out. A positive and a negative
  * balance are NOT netted against each other: they are different suppliers.
  */
-export function ledgerKpis(totals: readonly SupplierLedgerTotals[]): {
+export function ledgerKpis(
+  totals: readonly (SupplierLedgerTotals & {
+    availableForPayoutCents: number;
+  })[],
+): {
   owedToSuppliersCents: number;
+  awaitingCardPaymentCents: number;
   owedBySuppliersCents: number;
   commissionCents: number;
   paidOutCents: number;
 } {
   let owedTo = ZERO;
+  let available = ZERO;
   let owedBy = ZERO;
   let commission = ZERO;
   let paidOut = ZERO;
@@ -267,11 +273,16 @@ export function ledgerKpis(totals: readonly SupplierLedgerTotals[]): {
     const balance = BigInt(t.balanceCents);
     if (balance > ZERO) owedTo += balance;
     else owedBy -= balance;
+    available += BigInt(t.availableForPayoutCents);
     commission += BigInt(t.commissionCents);
     paidOut += BigInt(t.paidOutCents);
   }
   return {
     owedToSuppliersCents: toSafeSigned(owedTo),
+    // The part of owedTo that may not be paid out yet: per supplier min(balance, awaiting) when the balance is
+    // positive — the same as owedTo − Σ availableForPayout (`payoutFigures`), because a supplier with a balance ≤ 0
+    // has nothing available.
+    awaitingCardPaymentCents: toSafeSigned(owedTo - available),
     owedBySuppliersCents: toSafeSigned(owedBy),
     commissionCents: toSafeSigned(commission),
     paidOutCents: toSafeSigned(paidOut),
