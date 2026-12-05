@@ -104,7 +104,7 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
           <SubOrderCard
             key={subOrder.id}
             subOrder={subOrder}
-            headingLevel="h3"
+            headingLevel="h4"
             actions={
               <SubOrderActions
                 subOrderId={subOrder.id}
