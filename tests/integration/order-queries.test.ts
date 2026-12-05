@@ -530,6 +530,53 @@ describe("getOrder: the buyer's order page", () => {
     });
   });
 
+  it("each sub-order's history, oldest first, by side — the buyer and the platform alike; none without events", async () => {
+    for (const who of [aMember, platform]) {
+      const order = await as(who, (tx) =>
+        getOrder(tx, who, { orderId: id.a1 }),
+      );
+      const [alfaPart, betaPart] = order.subOrders;
+      expect(
+        alfaPart!.history.map((e) => [e.fromStatus, e.toStatus, e.by, e.note]),
+      ).toEqual([
+        [null, "pending", "buyer", null],
+        ["pending", "confirmed", "supplier", "Stiže u petak"],
+      ]);
+      expect(betaPart!.history.map((e) => e.by)).toEqual([
+        "buyer",
+        "platform",
+        "system",
+      ]);
+      // ISO times, oldest first.
+      const times = betaPart!.history.map((e) => e.at);
+      expect(times.every((t) => new Date(t).toISOString() === t)).toBe(true);
+      expect([...times].sort()).toEqual(times);
+      // Sides, never a person — and nothing beyond the contract (the buyer's org id is only read for the sides).
+      expect(JSON.stringify(order.subOrders)).not.toContain(platform.userId);
+      expect(Object.keys(alfaPart!).sort()).toEqual(
+        [
+          "id",
+          "number",
+          "supplierOrgId",
+          "supplierName",
+          "mode",
+          "status",
+          "paymentStatus",
+          "cancelReason",
+          "netCents",
+          "vatCents",
+          "grossCents",
+          "lines",
+          "history",
+        ].sort(),
+      );
+    }
+    const a2 = await as(aOwner, (tx) =>
+      getOrder(tx, aOwner, { orderId: id.a2 }),
+    );
+    expect(a2.subOrders.map((s) => s.history)).toEqual([[]]);
+  });
+
   it("a direct-only order has no pro-forma; the platform reads any order", async () => {
     const a2 = await as(aOwner, (tx) =>
       getOrder(tx, aOwner, { orderId: id.a2 }),

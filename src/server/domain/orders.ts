@@ -34,6 +34,7 @@ import {
   type OrderPaymentStatus,
   type OrderSubOrder,
   type SubOrderDetail,
+  type SubOrderEvent,
   type SubOrderEventBy,
   type SubOrderListItem,
   type SubOrderPage,
@@ -115,6 +116,44 @@ async function linesOf(
     const list = bySubOrder.get(subOrderId) ?? [];
     list.push(line);
     bySubOrder.set(subOrderId, list);
+  }
+  return bySubOrder;
+}
+
+/**
+ * The status history of these sub-orders, oldest first, grouped per sub-order; each event names its SIDE (`sideOf`),
+ * never a person. One query for all of them.
+ */
+async function historyOf(
+  tx: Tx,
+  subs: { id: string; buyerOrgId: string; supplierOrgId: string }[],
+): Promise<Map<string, SubOrderEvent[]>> {
+  const bySubOrder = new Map<string, SubOrderEvent[]>();
+  if (subs.length === 0) return bySubOrder;
+  const subById = new Map(subs.map((sub) => [sub.id, sub]));
+  const rows = await tx
+    .select({
+      subOrderId: subOrderEvents.subOrderId,
+      fromStatus: subOrderEvents.fromStatus,
+      toStatus: subOrderEvents.toStatus,
+      createdAt: subOrderEvents.createdAt,
+      actorUserId: subOrderEvents.actorUserId,
+      actorOrgId: subOrderEvents.actorOrgId,
+      note: subOrderEvents.note,
+    })
+    .from(subOrderEvents)
+    .where(inArray(subOrderEvents.subOrderId, [...subById.keys()]))
+    .orderBy(asc(subOrderEvents.createdAt), asc(subOrderEvents.id));
+  for (const event of rows) {
+    const list = bySubOrder.get(event.subOrderId) ?? [];
+    list.push({
+      fromStatus: event.fromStatus,
+      toStatus: event.toStatus,
+      at: event.createdAt.toISOString(),
+      by: sideOf(event, subById.get(event.subOrderId)!),
+      note: event.note,
+    });
+    bySubOrder.set(event.subOrderId, list);
   }
   return bySubOrder;
 }
@@ -277,6 +316,7 @@ export async function getOrder(
     .select({
       id: subOrders.id,
       number: subOrders.number,
+      buyerOrgId: subOrders.buyerOrgId,
       supplierOrgId: subOrders.supplierOrgId,
       supplierName: orgProfiles.legalName,
       mode: subOrders.mode,
@@ -298,13 +338,23 @@ export async function getOrder(
     tx,
     subs.map((s) => s.id),
   );
-  const subOrderList: OrderSubOrder[] = subs.map(
-    ({ orderPaymentStatus, ...sub }) => ({
-      ...sub,
-      paymentStatus: paymentOf({ mode: sub.mode, orderPaymentStatus }),
-      lines: lines.get(sub.id) ?? [],
-    }),
-  );
+  const history = await historyOf(tx, subs);
+  // Field by field: the row also carries the buyer's org id (for the history's sides), which the page does not get.
+  const subOrderList: OrderSubOrder[] = subs.map((sub) => ({
+    id: sub.id,
+    number: sub.number,
+    supplierOrgId: sub.supplierOrgId,
+    supplierName: sub.supplierName,
+    mode: sub.mode,
+    status: sub.status,
+    paymentStatus: paymentOf(sub),
+    cancelReason: sub.cancelReason,
+    netCents: sub.netCents,
+    vatCents: sub.vatCents,
+    grossCents: sub.grossCents,
+    lines: lines.get(sub.id) ?? [],
+    history: history.get(sub.id) ?? [],
+  }));
 
   // The current pro-forma: the newest version still `issued` (a cancellation re-issues it, D12-B1).
   const [proforma] = await tx
@@ -437,18 +487,7 @@ export async function getSubOrder(
   if (!sub) throw new NotFound();
 
   const lines = await linesOf(tx, [sub.id]);
-  const events = await tx
-    .select({
-      fromStatus: subOrderEvents.fromStatus,
-      toStatus: subOrderEvents.toStatus,
-      createdAt: subOrderEvents.createdAt,
-      actorUserId: subOrderEvents.actorUserId,
-      actorOrgId: subOrderEvents.actorOrgId,
-      note: subOrderEvents.note,
-    })
-    .from(subOrderEvents)
-    .where(eq(subOrderEvents.subOrderId, sub.id))
-    .orderBy(asc(subOrderEvents.createdAt), asc(subOrderEvents.id));
+  const history = await historyOf(tx, [sub]);
 
   return {
     ...toSubOrderListItem(sub),
@@ -458,12 +497,6 @@ export async function getSubOrder(
     buyer: sub.buyerSnapshot as BuyerSnapshot,
     delivery: sub.deliverySnapshot as DeliverySnapshot,
     lines: lines.get(sub.id) ?? [],
-    history: events.map((event) => ({
-      fromStatus: event.fromStatus,
-      toStatus: event.toStatus,
-      at: event.createdAt.toISOString(),
-      by: sideOf(event, sub),
-      note: event.note,
-    })),
+    history: history.get(sub.id) ?? [],
   };
 }

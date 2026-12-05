@@ -56,6 +56,15 @@ const DIRECT: OrderSubOrder = {
   vatCents: 490,
   grossCents: 3489,
   lines: ALFA_LINES,
+  history: [
+    {
+      fromStatus: null,
+      toStatus: "pending",
+      at: "2026-12-01T13:32:00.000Z",
+      by: "buyer",
+      note: null,
+    },
+  ],
 };
 
 const PLATFORM: OrderSubOrder = {
@@ -83,6 +92,15 @@ const PLATFORM: OrderSubOrder = {
       grossCents: 3025,
     },
   ],
+  history: [
+    {
+      fromStatus: null,
+      toStatus: "pending",
+      at: "2026-12-01T13:32:00.000Z",
+      by: "buyer",
+      note: null,
+    },
+  ],
 };
 
 const CANCELLED: OrderSubOrder = {
@@ -108,6 +126,22 @@ const CANCELLED: OrderSubOrder = {
       netCents: 600,
       vatCents: 126,
       grossCents: 726,
+    },
+  ],
+  history: [
+    {
+      fromStatus: null,
+      toStatus: "pending",
+      at: "2026-12-01T13:32:00.000Z",
+      by: "buyer",
+      note: null,
+    },
+    {
+      fromStatus: "pending",
+      toStatus: "cancelled",
+      at: "2026-12-01T15:05:00.000Z",
+      by: "supplier",
+      note: "Dobavljač trenutno nema robu na stanju.",
     },
   ],
 };
