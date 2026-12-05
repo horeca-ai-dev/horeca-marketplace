@@ -96,3 +96,33 @@ describe("sign-in rate limit", () => {
     ]);
   });
 });
+
+// D14-B2: Better Auth's own default for the reset request (1.7.20: 3 per 60 s per IP) — no rule of ours, so this
+// test is what notices if an upgrade or a config change drops it. Per IP only: there is no limit per address.
+describe("password-reset request rate limit (Better Auth's default)", () => {
+  function requestReset(clientIp: string) {
+    return auth.handler(
+      new Request(`${ORIGIN}/api/auth/request-password-reset`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: ORIGIN,
+          "x-real-ip": clientIp,
+        },
+        // An unknown address: the same answer as a known one, and nothing is written or queued.
+        body: JSON.stringify({ email: `nobody-${Date.now()}@example.test` }),
+      }),
+    );
+  }
+
+  it("allows 3 requests per minute per IP, then answers 429 — and another IP is not affected", async () => {
+    const networkA = `198.51.100.${(Date.now() % 200) + 1}`;
+    const networkB = `203.0.113.${(Date.now() % 200) + 1}`;
+    const statuses: number[] = [];
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      statuses.push((await requestReset(networkA)).status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 429]);
+    expect((await requestReset(networkB)).status).toBe(200);
+  });
+});
