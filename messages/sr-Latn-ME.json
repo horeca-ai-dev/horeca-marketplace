@@ -1142,6 +1142,9 @@
       "noResults": "Nijedna porudžbina ne odgovara izabranim filterima."
     },
     "panel": {
+      "proforma": "Predračun",
+      "proformaDownload": "{number} (PDF)",
+      "proformaPending": "{number} · PDF se priprema, osvježite stranicu za minut",
       "placed": "Naručeno",
       "placedAt": "{date} u {time}",
       "buyer": "Kupac",
