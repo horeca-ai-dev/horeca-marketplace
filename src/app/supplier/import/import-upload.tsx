@@ -221,7 +221,11 @@ export function ImportUpload({
                     style={{ width: `${upload.progress}%` }}
                   />
                 </div>
-                <p className="text-muted-foreground tabular-nums">
+                {/* Not read out: in the live region every progress event would repeat it; the progressbar has the value. */}
+                <p
+                  aria-hidden="true"
+                  className="text-muted-foreground tabular-nums"
+                >
                   {t("imports.new.uploading", { percent: upload.progress })}
                 </p>
               </>

@@ -61,6 +61,7 @@ function DecideForm({
   const [term, setTerm] = useState("");
   const [note, setNote] = useState("");
   const [termInvalid, setTermInvalid] = useState(false);
+  const [termUnreadable, setTermUnreadable] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<AgreementErrorKey | null>(null);
 
@@ -78,7 +79,7 @@ function DecideForm({
         paymentTermDays: term.trim() === "" ? null : Number(term),
         supplierNote: note,
       });
-      if (!input.success) {
+      if (!input.success || termUnreadable) {
         setTermInvalid(true);
         return;
       }
@@ -114,7 +115,12 @@ function DecideForm({
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+    <form
+      // Our own message for the term (min / max / whole days), not the browser's bubble in its language.
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      className="grid gap-4"
+    >
       <DialogHeader>
         <DialogTitle>
           {t(`agreements.decide.${decision}.title`, {
@@ -144,7 +150,11 @@ function DecideForm({
           step={1}
           value={term}
           disabled={pending}
-          onChange={(event) => setTerm(event.target.value)}
+          onChange={(event) => {
+            setTerm(event.target.value);
+            // A number field reports "" for text it cannot read ("abc"): that is not "not stated".
+            setTermUnreadable(event.target.validity.badInput);
+          }}
         />
       ) : null}
       <Field

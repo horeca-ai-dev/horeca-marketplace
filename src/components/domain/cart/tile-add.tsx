@@ -90,6 +90,8 @@ export function TileAdd({
           aria-label={t("catalogue.list.addLabel", { name })}
           aria-disabled={outOfStock || undefined}
           aria-describedby={outOfStock ? stockBadgeId : undefined}
+          // The aria-label hides the visible "Dodajemo…": say the pending state another way.
+          aria-busy={adding || undefined}
           disabled={adding}
           onClick={() => void addMinimum()}
           className={cn(

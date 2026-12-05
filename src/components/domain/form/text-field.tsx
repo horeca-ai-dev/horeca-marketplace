@@ -34,9 +34,15 @@ export function TextField({
   help,
   error,
   trailing,
+  "aria-describedby": alsoDescribedBy,
   ...input
 }: TextFieldProps) {
-  const describedBy = [help && `${id}-help`, error && `${id}-error`]
+  // The caller's own description (a unit shown over the control) is kept, before help and error.
+  const describedBy = [
+    alsoDescribedBy,
+    help && `${id}-help`,
+    error && `${id}-error`,
+  ]
     .filter(Boolean)
     .join(" ");
   return (
