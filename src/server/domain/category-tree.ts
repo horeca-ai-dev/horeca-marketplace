@@ -90,6 +90,39 @@ export function listLeaves(tree: readonly CategoryNode[]): LeafCategory[] {
   return out;
 }
 
+// ── Labels of new categories (D14-A3) ─────────────────────────────────────────────────────────────
+
+const LATIN: Record<string, string> = {
+  č: "c",
+  ć: "c",
+  š: "s",
+  ž: "z",
+  đ: "dj",
+};
+const LABEL_MAX = 40;
+
+/**
+ * The ltree label of a new category, made from its name the way the seed's keys look (`combi_ovens`): lower case,
+ * č ć š ž → c c s z, đ → dj, anything else that is not a letter or a digit → `_`. Labels contain only `[a-z0-9_]`,
+ * so `slugOfPath` (`.` → `-`) can never make two paths one slug. A name with no letter or digit at all gets
+ * `kategorija`. The service adds `_2`, `_3`, … when a sibling already has the label.
+ */
+export function categoryLabelOf(name: string): string {
+  const label = name
+    .toLowerCase()
+    .replace(/[čćšžđ]/g, (letter) => LATIN[letter] ?? letter)
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, LABEL_MAX)
+    .replace(/_+$/, "");
+  return label || "kategorija";
+}
+
+/** `refrigeration.under_counter` → `refrigeration-under_counter` (the seed's rule). */
+export const slugOfPath = (path: string) => path.replace(/\./g, "-");
+
 /** The ancestors of a category, root first, from the flat rows; `null` when the chain is broken. */
 export function ancestorsOf(
   rows: readonly CategoryRow[],

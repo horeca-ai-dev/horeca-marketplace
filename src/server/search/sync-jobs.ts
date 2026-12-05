@@ -4,7 +4,7 @@
  *
  *   product   updateProduct, setProductStatus (and so the CSV import, which calls them)
  *   supplier  a supplier's legal name changed (updateOrgProfile); suspend / reinstate when that service exists
- *   category  a category renamed (D14-A3, when that service exists) — every product below it
+ *   category  renameCategory, deactivateCategory, reactivateCategory (D14-A3) — every product below it
  */
 import type { Tx } from "@/server/db/tx";
 import { enqueue } from "@/server/jobs/enqueue";
