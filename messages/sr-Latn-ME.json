@@ -1052,7 +1052,8 @@
         "invalid": "Unesite iznos sa decimalnim zarezom, bez znaka, na primjer 1.234,56.",
         "zero": "Iznos mora biti veći od nule.",
         "tooLarge": "Iznos može biti najviše {max}.",
-        "aboveAvailable": "Sada se može isplatiti najviše {max}. Ako je kupac u međuvremenu platio, osvježite stranicu."
+        "aboveAvailable": "Sada se može isplatiti najviše {max}. Ako je kupac u međuvremenu platio, osvježite stranicu.",
+        "aboveOwed": "Dobavljač duguje platformi {max}. Uplata ne može biti veća od duga."
       },
       "rate": {
         "required": "Unesite stopu.",

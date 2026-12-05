@@ -130,6 +130,10 @@ export default async function AdminSupplierLedgerPage({
               kind="commissionPayment"
               offered={balance.kind === "supplierOwes"}
               statedCents={balance.amountCents}
+              // At most what the supplier owes; nothing owed = nothing to record (the button is not offered then).
+              maxCents={
+                balance.kind === "supplierOwes" ? balance.amountCents : 0
+              }
               {...supplier}
             />
             <RecordAdjustment {...supplier} />
