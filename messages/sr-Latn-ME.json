@@ -1082,6 +1082,74 @@
       }
     }
   },
+  "adminCategories": {
+    "description": "Stablo kategorija kataloga, najviše tri nivoa. Proizvodi se nalaze samo u kategorijama bez potkategorija.",
+    "add": "Dodajte kategoriju",
+    "caption": "Kategorije",
+    "columns": {
+      "name": "Naziv",
+      "status": "Status"
+    },
+    "level": "nivo {depth}",
+    "saving": "Čuvamo…",
+    "state": {
+      "active": "Aktivna",
+      "inactive": "Neaktivna",
+      "hidden": "Sakrivena — nadređena kategorija je neaktivna"
+    },
+    "actions": {
+      "addChild": "Dodajte potkategoriju",
+      "rename": "Preimenujte",
+      "deactivate": "Deaktivirajte",
+      "reactivate": "Aktivirajte"
+    },
+    "empty": "Još nema kategorija. Prvu dodajete dugmetom „Dodajte kategoriju”.",
+    "nameDialog": {
+      "createRoot": {
+        "title": "Nova kategorija",
+        "description": "Kategorija će biti dodata na prvi nivo stabla, na kraj liste.",
+        "submit": "Dodajte kategoriju"
+      },
+      "createChild": {
+        "title": "Nova potkategorija",
+        "description": "Potkategorija će biti dodata u kategoriju „{parent}”, na kraj liste.",
+        "submit": "Dodajte potkategoriju"
+      },
+      "rename": {
+        "title": "Preimenujte kategoriju",
+        "description": "Mijenja se samo naziv kategorije „{name}”. Njeno mjesto u stablu i proizvodi u njoj ostaju isti.",
+        "submit": "Sačuvajte naziv"
+      }
+    },
+    "fields": {
+      "name": {
+        "label": "Naziv",
+        "help": "Od 2 do 80 znakova.",
+        "required": "Unesite naziv kategorije.",
+        "tooShort": "Naziv mora imati najmanje 2 znaka.",
+        "tooLong": "Naziv može imati najviše 80 znakova."
+      }
+    },
+    "deactivateDialog": {
+      "title": "Deaktivirajte kategoriju „{name}”?",
+      "description": "Kategorija i njene potkategorije više se neće prikazivati kupcima i dobavljačima u stablu kategorija, a dobavljači u nju neće moći da dodaju ni da premjeste proizvode. Proizvodi koji su već u njoj ostaju vidljivi u katalogu i dalje se mogu naručivati i mijenjati. Kategoriju možete ponovo aktivirati u bilo kom trenutku.",
+      "cancel": "Odustanite",
+      "confirm": "Deaktivirajte",
+      "pending": "Deaktiviramo…"
+    },
+    "done": {
+      "created": "Kategorija „{name}” je dodata.",
+      "renamed": "Kategorija je preimenovana u „{name}”.",
+      "deactivated": "Kategorija „{name}” je deaktivirana.",
+      "reactivated": "Kategorija „{name}” je ponovo aktivna."
+    },
+    "errors": {
+      "generic": "Radnja nije uspjela. Pokušajte ponovo.",
+      "invalid": "Provjerite naziv i pokušajte ponovo.",
+      "tooDeep": "Stablo kategorija može imati najviše tri nivoa, pa ova kategorija ne može dobiti potkategoriju.",
+      "notFound": "Ova kategorija više ne postoji. Prikaz je osvježen."
+    }
+  },
   "adminOverview": {
     "description": "Šta platforma treba da evidentira za dobavljače, kako stoje porudžbine i koji ugovori čekaju odgovor.",
     "money": {
