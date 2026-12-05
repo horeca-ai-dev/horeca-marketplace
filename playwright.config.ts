@@ -28,6 +28,15 @@ export default defineConfig({
     timezoneId: "Europe/Podgorica",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // Staging is behind Nginx basic auth; the gateway's hosted page (/gateway/pay/…) is on the same origin.
+    ...(e2eEnv.basicAuth
+      ? {
+          httpCredentials: {
+            ...e2eEnv.basicAuth,
+            origin: new URL(e2eEnv.baseUrl).origin,
+          },
+        }
+      : {}),
   },
   projects: [
     {
