@@ -3,7 +3,8 @@
  * script and Docker healthchecks call it.
  *
  *   200  PostgreSQL reachable AND migrations at the version bundled in this image
- *        (body status "ok", or "degraded" when Meilisearch / Mailpit / the worker are not healthy)
+ *        (body status "ok", or "degraded" when Meilisearch / Mailpit / Garage / the worker / mock-services are
+ *        not healthy — still 200: none of them may fail this response or stop a deploy)
  *   503  database down or migrations behind / ahead → the deploy stops before switching traffic
  *
  * The body holds states only (see src/server/health.ts).
