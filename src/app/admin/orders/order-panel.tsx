@@ -5,6 +5,10 @@
  * next step: only a cancellation reason), the delivery location (rule 8) and the order's amounts as placed. Same
  * layout as the buyer's order panel (buyer/orders/(list)/order-panel.tsx), without „Platite".
  *
+ * „Predračun" is the buyer panel's row, copied: the pro-forma's number as a link to the PDF (`invoicePath`; the route
+ * also serves the platform) once the worker has rendered it (`pdfReady`), until then the text that it is being
+ * prepared. An order without a platform part has no pro-forma and no row.
+ *
  * Last, the card payment attempts from `getOrderPayments` (D13-A2; matrix: payment.view): one fact row per attempt,
  * oldest first — when it was started, its status badge (plus „Vraćeno {amount}" when anything was refunded,
  * payment-attempts.ts) and its amount. No attempt (direct only, or never paid) → one sentence.
@@ -28,6 +32,7 @@ import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
+import { invoicePath } from "@/lib/orders/invoice-path";
 import { paymentAttemptBadgesOf } from "@/lib/orders/payment-attempts";
 import { machineStateOf } from "@/lib/orders/sub-order-actions";
 import type { OrderDetail } from "@/lib/schemas/order";
@@ -108,6 +113,24 @@ export function AdminOrderPanel({
         {payment ? (
           <Fact label={p("payment")}>
             <StatusBadge entity="orderPayment" status={payment} />
+          </Fact>
+        ) : null}
+        {order.proforma ? (
+          <Fact label={p("proforma")}>
+            {order.proforma.pdfReady ? (
+              <a
+                href={invoicePath(order.id)}
+                target="_blank"
+                rel="noopener"
+                className="text-primary underline underline-offset-4"
+              >
+                {p("proformaDownload", { number: order.proforma.number })}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">
+                {p("proformaPending", { number: order.proforma.number })}
+              </span>
+            )}
           </Fact>
         ) : null}
       </dl>
