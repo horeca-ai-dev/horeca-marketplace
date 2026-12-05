@@ -30,7 +30,8 @@ export function CartButton() {
         data-slot="cart-button"
         className={cn(
           buttonVariants({ variant: "ghost" }),
-          "gap-1 px-2 text-foreground",
+          // At least as wide as it is high: an empty cart shows only the icon.
+          "min-w-(--control-h) gap-1 px-2 text-foreground",
         )}
       >
         <Icon icon={ShoppingCart} />
