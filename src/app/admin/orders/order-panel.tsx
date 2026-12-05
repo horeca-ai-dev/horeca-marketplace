@@ -143,7 +143,7 @@ export function AdminOrderPanel({
           <SubOrderCard
             key={subOrder.id}
             subOrder={subOrder}
-            headingLevel="h3"
+            headingLevel="h4"
             nextStep="cancelReason"
             actions={
               <SubOrderActions

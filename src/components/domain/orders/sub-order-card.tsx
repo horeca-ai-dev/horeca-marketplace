@@ -57,8 +57,8 @@ export function SubOrderCard({
   actions,
 }: {
   subOrder: OrderSubOrder;
-  /** `h3` inside the side panel, whose title is the h2. */
-  headingLevel?: "h2" | "h3";
+  /** `h4` inside the order's side panel: the panel's title is the h2, its "sub-orders" section the h3. */
+  headingLevel?: "h2" | "h3" | "h4";
   /**
    * `buyer` (default): the closing sentence speaks to the buyer (what happens next, or why it was cancelled).
    * `cancelReason`: only the cancellation sentence, for a reader who is not the buyer (the admin's panel, D12-A2).
@@ -79,7 +79,8 @@ export function SubOrderCard({
       data-status={subOrder.status}
       className={CART_CARD}
     >
-      <Heading id={titleId} className="text-lg">
+      {/* font-semibold: the base style covers h1–h3 only, and this may be an h4. */}
+      <Heading id={titleId} className="text-lg font-semibold">
         {subOrder.supplierName}
       </Heading>
       <dl className="mt-2 flex flex-col gap-1 text-sm">

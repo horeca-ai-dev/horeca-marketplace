@@ -41,6 +41,7 @@ import { RAIL, RESULTS_ID, SUMMARY, WITH_RAIL } from "./layout";
 import { ProductGrid, ProductGridSkeleton } from "./product-grid";
 
 const RAIL_TITLE_ID = "catalogue-filters-title";
+const RESULTS_TITLE_ID = "catalogue-results-title";
 
 export function CatalogueView({
   result,
@@ -92,9 +93,13 @@ export function CatalogueView({
         />
         <section
           id={RESULTS_ID}
-          aria-label={t("results")}
+          aria-labelledby={RESULTS_TITLE_ID}
           className="scroll-mt-4"
         >
+          {/* The tiles' names are h3: without this heading a phone (no filter rail) goes h1 → h3. */}
+          <h2 id={RESULTS_TITLE_ID} className="sr-only">
+            {t("results")}
+          </h2>
           {nothing ? null : (
             <div className={SUMMARY}>
               <p>{count}</p>
