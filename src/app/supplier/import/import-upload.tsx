@@ -16,7 +16,10 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { FileDropzone } from "@/components/domain/file-dropzone";
+import {
+  FileDropzone,
+  focusDropzoneButton,
+} from "@/components/domain/file-dropzone";
 import { Field } from "@/components/domain/form/field";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
@@ -185,7 +188,11 @@ export function ImportUpload({
                   size="icon"
                   className="-my-2 shrink-0 text-foreground"
                   aria-label={t("imports.new.dismiss", { file: upload.name })}
-                  onClick={() => setUpload(null)}
+                  onClick={(event) => {
+                    // This button disappears with its line.
+                    focusDropzoneButton(event.currentTarget);
+                    setUpload(null);
+                  }}
                 >
                   <Icon icon={X} />
                 </Button>

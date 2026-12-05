@@ -19,6 +19,18 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
+/**
+ * Moves keyboard focus to the "choose" button of the dropzone in the same <section> as `from`. For a
+ * control that removes itself (an upload's "dismiss" button): focus must land somewhere (WCAG 2.4.3).
+ * A disabled button cannot take focus — then nothing happens.
+ */
+export function focusDropzoneButton(from: Element) {
+  from
+    .closest("section")
+    ?.querySelector<HTMLElement>('[data-slot="file-dropzone"] button')
+    ?.focus();
+}
+
 export function FileDropzone({
   accept,
   multiple = true,

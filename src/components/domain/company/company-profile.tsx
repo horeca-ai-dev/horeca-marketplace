@@ -14,7 +14,7 @@
  *   - the VAT number is in the form (leaving it out would erase it)
  * Same schema as the server (updateOrgProfileSchema = the registration companySchema).
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -26,6 +26,7 @@ import {
 } from "@/components/domain/form/error-summary";
 import { SubmitButton } from "@/components/domain/form/submit-button";
 import { TextField } from "@/components/domain/form/text-field";
+import { useInlineEdit } from "@/components/domain/form/use-inline-edit";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import { invalidPaths } from "@/lib/auth/form-errors";
@@ -66,7 +67,8 @@ export function CompanyProfile({
   canEdit: boolean;
 }) {
   const t = useTranslations();
-  const [editing, setEditing] = useState(false);
+  // Focus follows the switch: into the form's first field, and back to this button when it closes.
+  const { editing, open, close, trigger } = useInlineEdit();
 
   return (
     <section aria-labelledby="profile-heading" className="flex flex-col gap-4">
@@ -75,7 +77,7 @@ export function CompanyProfile({
           {t("company.profile.heading")}
         </h2>
         {canEdit && !editing ? (
-          <Button variant="secondary" onClick={() => setEditing(true)}>
+          <Button ref={trigger} variant="secondary" onClick={open}>
             {t("company.profile.edit")}
           </Button>
         ) : null}
@@ -86,7 +88,7 @@ export function CompanyProfile({
         </p>
       ) : null}
       {editing ? (
-        <ProfileForm profile={profile} onDone={() => setEditing(false)} />
+        <ProfileForm profile={profile} onDone={close} />
       ) : (
         <ProfileDetails profile={profile} />
       )}
@@ -145,6 +147,7 @@ export function ProfileForm({
     handleSubmit,
     getValues,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, FormOutput>({
     resolver: zodResolver(updateOrgProfileSchema),
@@ -168,6 +171,8 @@ export function ProfileForm({
   const [leaving, setLeaving] = useState(false);
   // Blocks a second submit that arrives before React has disabled the button.
   const busy = useRef(false);
+  // The button that opened the form is gone: the keyboard continues in the first field.
+  useEffect(() => setFocus("legalName"), [setFocus]);
 
   const errorText = (name: EditableField) =>
     errors[name] ? t(companyFieldErrorKey(name, getValues(name))) : undefined;
