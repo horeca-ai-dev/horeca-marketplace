@@ -63,6 +63,7 @@ export const PERMISSIONS = {
   "category.create": platformOnly,
   "category.update": platformOnly,
   "category.deactivate": platformOnly,
+  "category.reactivate": platformOnly,
   "attribute.create": platformOnly,
   "attribute.update": platformOnly,
   "attribute.deactivate": platformOnly,

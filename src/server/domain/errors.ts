@@ -93,6 +93,15 @@ export const CONFLICT_REASONS = [
   "SUB_ORDER_NOT_PAID",
   /** The buyer cancels a card sub-order while a card payment of the order is still open (created / pending). */
   "PAYMENT_PENDING",
+  /**
+   * A sub-category under a category that has products (any status — an archived one can be restored): products live
+   * on leaf categories only (D14-A3).
+   */
+  "CATEGORY_HAS_PRODUCTS",
+  /** A sibling already has this name (case ignored) — a new category or a rename (D14-A3). */
+  "CATEGORY_NAME_TAKEN",
+  /** A new category under a deactivated one: it would be hidden from the start (D14-A3). */
+  "CATEGORY_INACTIVE",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

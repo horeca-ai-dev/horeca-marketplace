@@ -114,13 +114,13 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `product.view` | B\*, S\*, P | visible = active + approved supplier, or own, or P | — | — |
 | `category.view` (`listCategoryTree`, `getCategory`, `listLeafCategories`) | B*, S*, P | — | inactive categories (with their sub-categories) and inactive attributes are visible to P only | — |
 | `product.list` (dashboard) | S\* | own | — | — |
-| `product.create` / `.update` | S\* | own | supplier not `suspended`; active leaf category; VAT rate from settings; attributes valid; `.update`: product not `archived` | — |
+| `product.create` / `.update` | S\* | own | supplier not `suspended`; active leaf category, every category above it active too (`.update`: only when the category changes); VAT rate from settings; attributes valid; `.update`: product not `archived` | — |
 | `product.setStatus` (activate / draft / archive / restore) | S\* | own | supplier not `suspended`; legal transition (`product-status.ts`); activate: all required attributes present | — |
 | `product.moderate` (archive only) | P | — | product not archived | ✓ |
 | `productImage.upload` / `.delete` / `.reorder` | S\* | own product | supplier not `suspended`; ≤ 8 images | — |
 | `csvImport.upload` / `.confirm` / `.cancel` | S\* | own | supplier not `suspended`; one active import | — |
 | `csvImport.view` | S\*, P | own; P all | — | — |
-| `category.create` / `.update` / `.deactivate` | P | — | depth ≤ 3; no move in MVP | ✓ |
+| `category.create` / `.update` / `.deactivate` / `.reactivate` | P | — | depth ≤ 3; no move in MVP; `.create`: parent active and without products (any status); name unique among siblings | ✓ |
 | `attribute.create` / `.update` / `.deactivate` | P | — | additive changes only (decision 10.2) | ✓ |
 
 ### Orders & money

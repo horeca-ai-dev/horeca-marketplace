@@ -49,7 +49,11 @@ import {
   type AttributeDefinition,
   type AttributeValues,
 } from "./attributes";
-import { loadAttributeDefinitions } from "./categories";
+import {
+  loadAttributeDefinitions,
+  loadCategoryChain,
+  lockCategoriesShared,
+} from "./categories";
 import { Conflict, NotFound, Validation } from "./errors";
 import { assertCan } from "./policy";
 import { transitionProduct } from "./product-status";
@@ -85,16 +89,23 @@ export async function assertSupplierNotSuspended(tx: Tx, actor: Actor) {
   }
 }
 
-/** The category must exist, be active and have no children. */
+/**
+ * The category must exist, be active together with EVERY category above it (a deactivated parent hides its whole
+ * subtree, D14-A3), and have no children. Takes the shared category locks first (categories.ts → "Concurrency"),
+ * so an admin adding a sub-category or deactivating one of them right now is either waited for or waits.
+ */
 export async function assertActiveLeafCategory(tx: Tx, categoryId: string) {
-  const [category] = await tx
-    .select({ isActive: categories.isActive })
-    .from(categories)
-    .where(eq(categories.id, categoryId));
-  if (!category?.isActive) {
-    throw new Validation(undefined, {
+  const invalid = () =>
+    new Validation(undefined, {
       categoryId: ["Choose an existing, active category."],
     });
+  // The chain itself never changes (no move): read it, lock it, then read the flags again under the lock.
+  const ids = (await loadCategoryChain(tx, categoryId)).map((c) => c.id);
+  if (ids.at(-1) !== categoryId) throw invalid();
+  await lockCategoriesShared(tx, ids);
+  const chain = await loadCategoryChain(tx, categoryId);
+  if (chain.length !== ids.length || chain.some((c) => !c.isActive)) {
+    throw invalid();
   }
   const [child] = await tx
     .select({ id: categories.id })
@@ -254,7 +265,11 @@ export async function updateProduct(
     );
   }
 
-  await assertActiveLeafCategory(tx, input.categoryId);
+  // Only a MOVE needs an active leaf: a product stays editable in a category deactivated after it was put there
+  // (it stays visible and orderable, D14-A3), and its own category is a leaf (no sub-category under products).
+  if (input.categoryId !== product.categoryId) {
+    await assertActiveLeafCategory(tx, input.categoryId);
+  }
   await assertVatRateAllowed(tx, input.vatRateBps);
   const definitions = await loadAttributeDefinitions(tx, input.categoryId);
   // A live product must stay complete: buyers see it.
