@@ -213,7 +213,11 @@ async function sendAgreementRequested(agreementId: string): Promise<void> {
   const { subject, html, text } = await renderAgreementRequested({
     buyerName: agreement.buyerName,
     buyerNote: agreement.buyerNote,
-    url: new URL(AGREEMENT_PATHS.supplier, env.APP_URL).toString(),
+    // The list filtered to the requests that wait for an answer (contract-list-query.ts).
+    url: new URL(
+      `${AGREEMENT_PATHS.supplier}?status=requested`,
+      env.APP_URL,
+    ).toString(),
   });
   await sendEmail({ to: agreement.supplierEmail, subject, text, html });
   log.info({ agreementId }, "contract request e-mail sent");

@@ -685,7 +685,7 @@ describe("contracts: what the e-mail job sends", () => {
     expect(mail!.subject).toBe(`Novi zahtjev za ugovor: ${NAMES[buyerA]}`);
     expect(mail!.text).toContain("Rok od 30 dana?");
     expect(mail!.text).toContain(
-      new URL("/supplier/contracts", env.APP_URL).toString(),
+      new URL("/supplier/contracts?status=requested", env.APP_URL).toString(),
     );
   });
 

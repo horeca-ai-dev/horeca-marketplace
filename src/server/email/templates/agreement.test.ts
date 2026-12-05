@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderAgreementDecided, renderAgreementRequested } from "./agreement";
 
-const SUPPLIER_URL = "https://horeca.test/supplier/contracts";
+// What the job sends: the supplier's list filtered to the waiting requests.
+const SUPPLIER_URL = "https://horeca.test/supplier/contracts?status=requested";
 const BUYER_URL = "https://horeca.test/buyer/contracts";
 
 const decided = (over: Partial<Parameters<typeof renderAgreementDecided>[0]>) =>
