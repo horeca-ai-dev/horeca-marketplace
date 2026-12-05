@@ -1,69 +1,73 @@
 digraph Sitemap {
 graph [fontname="Inter" rankdir=LR nodesep=0.22 ranksep=0.55 pad=0.4 bgcolor=white newrank=true compound=true
-       label=<<B>HoReCa B2B Marketplace — sitemap (v4)</B><BR/><FONT POINT-SIZE="12" COLOR="#555555">Screens from DESIGN.md · everything except the public pages requires login · the area is chosen by the ACTIVE organization's type (org switcher) · wrong area → not found<BR/>blue = MVP · orange = stretch (after G3) · purple dashed = proposed in REVIEW-FINDINGS (not yet in DESIGN.md)</FONT>>
+       label=<<B>HoReCa B2B Marketplace — sitemap (05.12.2026, the routes in src/app)</B><BR/><FONT POINT-SIZE="12" COLOR="#555555">Everything except the public pages requires login · "/" sends everyone to their place · the area follows the ACTIVE organization's type · wrong area → not found (404)<BR/>filled = built · grey dashed = placeholder page · purple dashed = planned MVP (D16) · orange = stretch (after G3) · ?open= = the row's side panel</FONT>>
        labelloc=t labeljust=l fontsize=22];
 node [fontname="Inter" fontsize=11 shape=box style="rounded,filled" fillcolor="#DCE6F5" color="#2B579A" margin="0.18,0.07"];
 edge [color="#777777" arrowsize=0.7];
 
 subgraph cluster_public { label=<<B>Public</B> (only these pages)> fontsize=13 style="rounded,dashed" color="#999999" margin=14;
-  login [label="Login"]; register [label="Register\nBuyer OR Supplier company\n+ company data (one form)"];
-  forgot [label="Forgot / reset password\n(e-mail via job)"]; setup [label="Complete company setup\n(user without organization)"];
+  login [label="/login"];
+  register [label="/register\nBUYER company only\n(suppliers are created by the platform)"];
+  forgot [label="/forgot-password\n/reset-password\n(e-mail via job)"];
+  setup [label="/complete-setup\n(user without a company)"];
 }
-switcher [shape=ellipse fillcolor="#F5F6F8" color="#374151" label="Active organization\n(org badge + switcher;\nmembership re-checked)"];
+switcher [shape=ellipse fillcolor="#F5F6F8" color="#374151" label="Active organization\n(org switcher;\nmembership re-checked)"];
 
 subgraph cluster_buyer { label=<<B>Buyer area</B>  /buyer  ·  owner + member> fontsize=13 style="rounded" color="#2B579A" margin=14;
-  bcat [label="Catalogue\nsearch (Meilisearch) · filters · facets\nstate in URL"]; bpd [label="Product detail\nattributes · images · price excl. VAT"];
-  bcart [label="Cart\ngrouped per supplier (= future sub-orders)\nshared by the org's members"];
-  bcheck [label="Checkout\ndelivery location · payment method\n(pro-forma default) · summary\n“Place order (N sub-orders)”\nchanged lines → re-confirm"];
-  bconf [label="Order confirmation"]; borders [label="My orders"];
-  bodet [label="Order detail\nsub-order statuses + timeline\npayment status · pro-forma PDF (v1, v2…)\ncancel a pending sub-order"];
-  bprof [label="Company profile\n& delivery locations"];
-  bcmp [label="S2 Compare (≤ 4)\nsame-category attributes" fillcolor="#FFF1D6" color="#B7791F"];
-  bnl [label="S4 NL search chips\n“Interpreted from your search”" fillcolor="#FFF1D6" color="#B7791F"];
-  brfq [label="S5 RFQ: create · invite suppliers\nlist · compare quotes · accept" fillcolor="#FFF1D6" color="#B7791F"];
-  bpay [label="S6 Card payment\nmock hosted page · status" fillcolor="#FFF1D6" color="#B7791F"];
-  bmem [label="S7 Members & invitations\n(owner)" fillcolor="#FFF1D6" color="#B7791F"];
+  bcat [label="/buyer — Catalogue\nsearch (Meilisearch) · filters · facets\nstock badge · state in the URL"];
+  bpd [label="/buyer/products/[id]\nattributes · images · price excl. VAT\nstock badge · request a contract"];
+  bcart [label="/buyer/cart\ngrouped per supplier (= future sub-orders)\nmode per group: direct (active contract) | card\nshared by the company's members"];
+  bcheck [label="/buyer/checkout\ndelivery location · stock check · summary\nchanged lines → confirm again"];
+  bpay [label="/buyer/orders/[id]/payment\n\"waiting for confirmation\"\n(return from the card page)"];
+  bconf [label="/buyer/orders/[id]/confirmation"];
+  borders [label="/buyer/orders (?open=)\nsub-order statuses + history\npayment status · pro-forma PDF\ncancel / pay by card"];
+  bcon [label="/buyer/contracts (?open=)\nrequested · active · rejected · ended\nend an active one (owner)"];
+  bprof [label="/buyer/company\nprofile & delivery locations"];
+  bcmp [label="S2 Compare (≤ 4)" fillcolor="#FFF1D6" color="#B7791F"];
+  bnl [label="S4 natural-language search" fillcolor="#FFF1D6" color="#B7791F"];
+  brfq [label="S5 RFQ" fillcolor="#FFF1D6" color="#B7791F"];
+}
+
+subgraph cluster_gateway { label=<<B>mock-services</B> (separate app, not our routes)> fontsize=13 style="rounded,dashed" color="#B03A2E" margin=14;
+  gpay [label="/gateway/pay/{id}\nhosted card page (public via Nginx)\n\"TEST — do not enter a real card\"" fillcolor="#FBE3E1" color="#B03A2E"];
+  gadmin [label="/gateway/admin\nevents · replay\n(basic auth, SSH tunnel only)" fillcolor="#FBE3E1" color="#B03A2E"];
 }
 
 subgraph cluster_supplier { label=<<B>Supplier area</B>  /supplier  ·  owner + member> fontsize=13 style="rounded" color="#0F766E" margin=14;
-  sdash [label="Dashboard\nPendingSupplierBanner if pending /\nrejected (re-apply) / suspended" fillcolor="#DDF1EE" color="#0F766E"];
-  sprod [label="My products\nlist · status draft/active/archived" fillcolor="#DDF1EE" color="#0F766E"];
-  sform [label="Product form\ngenerated from the category's\nattribute schema · images (≤ 8)" fillcolor="#DDF1EE" color="#0F766E"];
-  scsv [label="CSV import\none leaf category per file · template\nImportReport → “Import N valid rows”" fillcolor="#DDF1EE" color="#0F766E"];
-  ssub [label="Sub-orders\nlist (own only)" fillcolor="#DDF1EE" color="#0F766E"];
-  ssdet [label="Sub-order detail\nonly legal transition buttons\nitems · delivery snapshot · order paid? · timeline" fillcolor="#DDF1EE" color="#0F766E"];
-  sled [label="Ledger (owner)\nbalance · earned · pending\nready for payout" fillcolor="#DDF1EE" color="#0F766E"];
-  sprof [label="Company profile\n& bank details (IBAN, owner)" fillcolor="#DDF1EE" color="#0F766E"];
-  stier [label="S1 Price tiers\n& buyer prices" fillcolor="#FFF1D6" color="#B7791F"];
+  sdash [label="/supplier\n(placeholder page)" fillcolor="#F3F4F6" color="#9CA3AF" style="rounded,filled,dashed"];
+  sprod [label="/supplier/products\nlist · draft / active / archived" fillcolor="#DDF1EE" color="#0F766E"];
+  sform [label="/supplier/products/new\n/supplier/products/[id]/edit\nform from the category's attributes\nimages (≤ 8, reorder / delete)" fillcolor="#DDF1EE" color="#0F766E"];
+  scsv [label="/supplier/import\nCSV: one leaf category per file · template\nreport → \"import N valid rows\"" fillcolor="#DDF1EE" color="#0F766E"];
+  ssub [label="/supplier/orders (?open=)\nown sub-orders only · mode\nonly legal status buttons · history" fillcolor="#DDF1EE" color="#0F766E"];
+  scon [label="/supplier/contracts (?open=)\naccept / reject requests\nend an active one (owner)" fillcolor="#DDF1EE" color="#0F766E"];
+  sled [label="/supplier/ledger (owner)\nbalance · entries" fillcolor="#DDF1EE" color="#0F766E"];
+  sprof [label="/supplier/company\nprofile & bank details (IBAN, owner)" fillcolor="#DDF1EE" color="#0F766E"];
+  stier [label="S1 Price tiers" fillcolor="#FFF1D6" color="#B7791F"];
   sai [label="S3 AI suggestion\non the product form" fillcolor="#FFF1D6" color="#B7791F"];
-  srfq [label="S5 RFQ inbox (invited)\n+ quote form" fillcolor="#FFF1D6" color="#B7791F"];
-  smem [label="S7 Members & invitations\n(owner)" fillcolor="#FFF1D6" color="#B7791F"];
 }
 
 subgraph cluster_admin { label=<<B>Admin area</B>  /admin  ·  platform organization> fontsize=13 style="rounded" color="#374151" margin=14;
-  aover [label="Overview\nKPI tiles" fillcolor="#E5E7EB" color="#374151"];
-  aappr [label="Supplier approval queue\napprove · reject (reason) · suspend · reinstate" fillcolor="#E5E7EB" color="#374151"];
-  acat [label="Categories & attributes\nadditive changes · deactivate" fillcolor="#E5E7EB" color="#374151"];
-  acom [label="Commission & ledgers\nper supplier: sales · rate · commission · owed\ndefault rate · override per supplier" fillcolor="#E5E7EB" color="#374151"];
-  aord [label="All orders\nfilters · admin cancel (audited)\narchive product (moderation)" fillcolor="#E5E7EB" color="#374151"];
-  aaud [label="Audit log" fillcolor="#E5E7EB" color="#374151"];
-  ajobs [label="Jobs  /admin/jobs\nqueue counts · failed · retry" fillcolor="#E5E7EB" color="#374151"];
-  apay [label="Record buyer payment / refund\n(REVIEW F3)" fillcolor="#EEE6F8" color="#6B3FA0" style="rounded,filled,dashed"];
-  apout [label="Record payout / adjustment\n(REVIEW F3)" fillcolor="#EEE6F8" color="#6B3FA0" style="rounded,filled,dashed"];
-  amem [label="S7 Members" fillcolor="#FFF1D6" color="#B7791F"];
+  aover [label="/admin — work list\npayouts & commission owed · orders\nunanswered contract requests" fillcolor="#E5E7EB" color="#374151"];
+  acat [label="/admin/categories\ntree: add · rename\ndeactivate · reactivate" fillcolor="#E5E7EB" color="#374151"];
+  acom [label="/admin/commission\nKPIs · every supplier's balance\ndefault commission rate" fillcolor="#E5E7EB" color="#374151"];
+  asup [label="/admin/commission/[supplierId]\none supplier's ledger · record payout\n(≤ available) · commission payment · adjustment" fillcolor="#E5E7EB" color="#374151"];
+  aord [label="/admin/orders (?open=)\nevery order · status / payment filters\nread-only" fillcolor="#E5E7EB" color="#374151"];
+  acreate [label="Create supplier + supplier list\n(D16-B0 / D16-A0, before G4)" fillcolor="#EEE6F8" color="#6B3FA0" style="rounded,filled,dashed"];
 }
 
 register -> setup [style=dashed label=" step 2 failed" fontsize=9];
+forgot -> login;
 login -> switcher; register -> switcher; setup -> switcher;
-switcher -> bcat [lhead=cluster_buyer label=" buyer org" fontsize=9];
-switcher -> sdash [lhead=cluster_supplier label=" supplier org" fontsize=9];
-switcher -> aover [lhead=cluster_admin label=" platform org" fontsize=9];
+switcher -> bcat [lhead=cluster_buyer label=" buyer company" fontsize=9];
+switcher -> sdash [lhead=cluster_supplier label=" supplier company" fontsize=9];
+switcher -> aover [lhead=cluster_admin label=" platform" fontsize=9];
 
-bcat -> bpd; bpd -> bcart [label=" add" fontsize=9]; bcat -> bcart; bcart -> bcheck; bcheck -> bconf; bconf -> bodet; borders -> bodet;
-bcat -> bcmp [style=dashed]; bcat -> bnl [style=dashed]; bodet -> bpay [style=dashed];
-sdash -> sprod; sprod -> sform; sform -> sai [style=dashed]; sprod -> stier [style=dashed]; sdash -> scsv; sdash -> ssub; ssub -> ssdet; sdash -> sled; sdash -> sprof;
-aover -> aappr; aover -> acat; aover -> acom; aover -> aord; aover -> aaud; aover -> ajobs; aord -> apay [style=dashed]; acom -> apout [style=dashed];
-bcat -> borders; bcat -> bprof; bcat -> brfq [style=dashed]; bcat -> bmem [style=dashed];
-sdash -> srfq [style=dashed]; sdash -> smem [style=dashed]; aover -> amem [style=dashed];
+bcat -> bpd; bpd -> bcart [label=" add" fontsize=9]; bcat -> bcart; bcart -> bcheck;
+bcheck -> bconf [label=" direct only" fontsize=9];
+bcheck -> gpay [label=" card part" fontsize=9]; gpay -> bpay [label=" return" fontsize=9]; bpay -> bconf;
+bconf -> borders; bcat -> borders; bcat -> bcon; bpd -> bcon [style=dotted]; bcart -> bcon [style=dotted]; bcat -> bprof;
+bcat -> bcmp [style=dashed]; bcat -> bnl [style=dashed]; bcat -> brfq [style=dashed];
+sdash -> sprod; sprod -> sform; sform -> sai [style=dashed]; sprod -> stier [style=dashed]; sdash -> scsv; sdash -> ssub; sdash -> scon; sdash -> sled; sdash -> sprof;
+aover -> acom; acom -> asup; aover -> asup; aover -> aord; aover -> acat; aover -> acreate [style=dashed];
 {rank=same; bcat; sdash; aover}
 }

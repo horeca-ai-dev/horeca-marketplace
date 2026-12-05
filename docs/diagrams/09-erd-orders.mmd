@@ -3,6 +3,8 @@
 %% Updated D4-B4 (26.11) to the real schema and decision 012: purchase mode per sub-order (no orders.payment_method),
 %% order_payment_status gains not_applicable, ledger gains commission_payment, pro-forma only for the platform part,
 %% order_payments rows come from the worker (gateway events), no invoice_counters (plain sequences).
+%% Updated D14-B3 (05.12): supplier_agreements, payments, payment_events (decision 012, migration 0006) and the
+%% order_payments -> payments foreign key, from the real schema (agreements.ts, payments.ts).
 erDiagram
   organization ||--|| carts : "buyer org - one shared cart"
   carts ||--o{ cart_items : contains
@@ -14,7 +16,12 @@ erDiagram
   products |o--o{ order_lines : "reference only (NULL for RFQ)"
   sub_orders ||--o{ sub_order_events : history
   orders ||--o| proforma_invoices : "one at checkout, only if the order has a platform part (version column kept, always 1)"
-  orders ||--o{ order_payments : "buyer pays the platform (platform part only)"
+  orders ||--o{ payments : "card payment attempts (platform part only)"
+  payments ||--o{ payment_events : "gateway callbacks, deduplicated"
+  payments ||--o| order_payments : "a succeeded payment becomes one receipt"
+  orders ||--o{ order_payments : "receipts and refunds (platform part only)"
+  organization ||--o{ supplier_agreements : "buyer requests"
+  organization ||--o{ supplier_agreements : "supplier accepts / rejects"
   sub_orders ||--o{ ledger_entries : "sale (platform only), commission, reversals"
   organization ||--o{ ledger_entries : "supplier balance (may be negative)"
 
@@ -131,9 +138,47 @@ erDiagram
     enum type "receipt | refund"
     bigint amount_cents "positive"
     text bank_reference
-    uuid payment_id UK "one row per gateway payment; FK to payments comes with D5-B0"
+    uuid payment_id FK "NULL for a hand-recorded row; one receipt per payment (UQ WHERE type = receipt)"
     text recorded_by_user_id FK "NULL for rows the worker inserts from gateway events"
     text note
+  }
+  supplier_agreements {
+    uuid id PK
+    text buyer_org_id FK "UQ with supplier WHERE requested or active: one open contract per pair"
+    text supplier_org_id FK
+    enum status "requested | active | rejected | ended (an active one enables direct mode)"
+    int payment_term_days "NULL or 0..365"
+    text buyer_note
+    text supplier_note
+    text requested_by_user_id FK
+    text decided_by_user_id FK "NULL while requested"
+    timestamptz requested_at
+    timestamptz decided_at "NULL while requested"
+    timestamptz ended_at "set only when ended"
+  }
+  payments {
+    uuid id PK "our reference at the gateway"
+    uuid order_id FK "UQ WHERE succeeded: one succeeded payment per order"
+    text buyer_org_id FK
+    text provider "mock gateway"
+    text provider_ref UK "gateway's payment id, NULL until it answers"
+    text idempotency_key UK "sent to the gateway"
+    enum status "created | pending | succeeded | failed | cancelled | expired"
+    bigint amount_cents "positive: the platform part's gross"
+    bigint refunded_cents "0..amount, only when succeeded"
+    char currency "EUR"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  payment_events {
+    bigint id PK
+    uuid payment_id FK
+    text provider_event_id UK "dedupe: the gateway retries with the same id"
+    text type "payment.succeeded | payment.failed | refund.succeeded"
+    bool signature_valid
+    bigint amount_cents "NULL if the event has none"
+    jsonb raw "the event as received"
+    timestamptz received_at
   }
   ledger_entries {
     bigint id PK
