@@ -527,7 +527,26 @@ Locally: `pnpm build:entries && node dist/pdf-probe.mjs ./probe.pdf` (needs `pnp
 
 Full ADRs: [`docs/decisions/`](docs/decisions/).
 
+### Security headers
+
+Set by the app itself, so they are the same in local, staging and production and need no server file (our Nginx adds none — a header there would also land on Mailpit and the gateway's card page, which send their own). Source: `src/lib/security/headers.ts`.
+
+| Header | Value | Set in |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'`; scripts only with the request's **nonce** (+ `'strict-dynamic'`); `style-src 'self' 'unsafe-inline'`; `img-src 'self' data:`; `font-src` / `connect-src` / `base-uri` / `form-action` `'self'`; `object-src 'none'`; `frame-ancestors 'none'` | `src/proxy.ts`, pages only (not `/api`, `/media`, static files) |
+| `X-Content-Type-Options` | `nosniff` | `next.config.ts`, every response |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | same |
+| `X-Frame-Options` | `DENY` | same |
+| `Permissions-Policy` | camera, microphone, geolocation, payment, usb off | same |
+
+- **Nonce:** the proxy creates one per request and puts the policy on the request as well; Next.js reads it there and adds the nonce to its own scripts. This only works because every page is rendered per request. Next's built-in global error page is the one prerendered document: it shows, but its scripts are blocked.
+- **`'unsafe-inline'` for styles** is deliberate: we render `style` attributes and Radix injects `<style>` elements; a nonce does not cover attributes.
+- **`next dev` only:** `'unsafe-eval'` and `ws:` are added (React's debugging aids, hot reload). A production build never has them.
+- **No HSTS (`Strict-Transport-Security`):** TLS ends at an external proxy we do not control. With HSTS, a lapsed certificate there would lock browsers out with no way to continue. That proxy already redirects http to https.
+- **Check:** `curl -sI http://localhost:3000/login` shows the five headers and no `X-Powered-By`; the browser console shows no "Content Security Policy" message on any screen. A new external origin (script, image, font, API) needs a change in `headers.ts` first.
+
 ## Known limitations *(keep honest; update before the demo)*
+- No HSTS header: TLS ends at an external proxy we do not control (Server & infrastructure → Security headers).
 - No real payments, payouts or licensing; **holding third-party funds is a regulated activity** and needs legal review before any real launch.
 - No fiscalization (Montenegrin Tax Administration); VAT rates and PIB rules are configuration and must be verified before real use.
 - Single currency (EUR); Montenegrin UI only (English only if time allows).
