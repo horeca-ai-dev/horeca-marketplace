@@ -169,6 +169,12 @@ export type SupplierBalancesPage = {
   kpis: {
     /** Σ of the positive balances: what the platform owes the suppliers. */
     owedToSuppliersCents: number;
+    /**
+     * The part of `owedToSuppliersCents` still awaiting card payment (orders not paid yet), so not payable now;
+     * = owedToSuppliersCents − Σ availableForPayoutCents. Shown next to it, never subtracted from it (decided
+     * 05.12.2026): the figure stays equal to the sum of the table's positive balances.
+     */
+    awaitingCardPaymentCents: number;
     /** Σ of the negative balances, as a positive number: what suppliers owe the platform. */
     owedBySuppliersCents: number;
     /** Σ commissionCents of every supplier. */
