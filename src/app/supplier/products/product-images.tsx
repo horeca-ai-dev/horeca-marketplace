@@ -195,7 +195,7 @@ export function ProductImages({
       {images.length === 0 ? (
         <p className="text-sm">{t("products.images.empty")}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {images.map((image, index) => (
             <li key={image.id} className="flex flex-col gap-2">
               <ProductImage
@@ -207,8 +207,8 @@ export function ProductImages({
                     n: index + 1,
                   })
                 }
-                // Four tiles across the form's 768 px column from `sm`; two across the screen below.
-                sizes="(min-width: 640px) 180px, 45vw"
+                // Four tiles across the form's 768 px column from `md`; two across the screen below.
+                sizes="(min-width: 768px) 180px, 45vw"
                 className="w-full"
               />
               <div className="flex min-h-6 flex-wrap items-center gap-2 text-sm">

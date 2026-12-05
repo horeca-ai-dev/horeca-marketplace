@@ -82,7 +82,8 @@ function DialogFooter({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        // Side by side only from `md`: `sm` is 360 px here, and two labelled buttons do not fit a phone's dialog.
+        "flex flex-col-reverse gap-2 md:flex-row md:justify-end",
         className,
       )}
       {...props}

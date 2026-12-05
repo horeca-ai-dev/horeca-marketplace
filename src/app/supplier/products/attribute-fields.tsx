@@ -73,7 +73,7 @@ export function AttributeFields({
   };
 
   return (
-    <div className="grid items-start gap-4 sm:grid-cols-2">
+    <div className="grid items-start gap-4 md:grid-cols-2">
       {definitions.map((def) => {
         const id = attributeFieldId(def.key);
         const name = `attributes.${def.key}` as const;
@@ -174,9 +174,9 @@ export function AttributeFields({
                 control={control}
                 name={name}
                 render={({ field }) => (
-                  // The label wraps the box: the whole line is the (≥ 44 px) touch target. `sm:mt-6`
+                  // The label wraps the box: the whole line is the (≥ 44 px) touch target. `md:mt-6`
                   // puts it on the line of its neighbour's control, below that field's label.
-                  <label className="flex min-h-(--control-h) items-center gap-3 text-sm font-medium sm:mt-6">
+                  <label className="flex min-h-(--control-h) items-center gap-3 text-sm font-medium md:mt-6">
                     <Checkbox
                       id={id}
                       checked={field.value === true}

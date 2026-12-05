@@ -19,7 +19,7 @@ import type { SupplierBalancesPage } from "@/lib/schemas/ledger";
 
 /** 32 px to the table below (PageHeader's spacing between sections). */
 const ROW =
-  "mb-8 grid grid-cols-2 gap-px border-y border-border bg-border xl:grid-cols-4";
+  "mb-8 grid grid-cols-1 gap-px border-y border-border bg-border md:grid-cols-2 xl:grid-cols-4";
 const CELL = "flex flex-col gap-0.5 bg-background px-4 py-3";
 
 /** Left to right: the two debts first (what the admin acts on), then the two running totals. */

@@ -83,6 +83,11 @@ export type CheckoutLocation = {
 
 const COMPANY_HREF = "/buyer/company";
 const NEW_LOCATION_HREF = "/buyer/company?open=new";
+/**
+ * The confirm button. Its label names the supplier count ("… (3 dobavljača)") and is as wide as a phone's
+ * summary: it may wrap onto a second line instead of running over the button's edges.
+ */
+const SUBMIT = "mt-4 h-auto min-h-(--control-h) w-full py-2 whitespace-normal";
 const TEXT_LINK =
   "rounded-md text-sm text-primary underline underline-offset-4";
 
@@ -506,7 +511,10 @@ export function CheckoutScreen({
               variant="primary"
               aria-disabled="true"
               aria-describedby={reasonId}
-              className="mt-4 w-full cursor-not-allowed opacity-50 hover:bg-primary"
+              className={cn(
+                SUBMIT,
+                "cursor-not-allowed opacity-50 hover:bg-primary",
+              )}
             >
               {submitLabel}
             </Button>
@@ -520,7 +528,7 @@ export function CheckoutScreen({
             variant="primary"
             disabled={sending}
             onClick={submit}
-            className="mt-4 w-full"
+            className={SUBMIT}
           >
             {sending ? <ButtonSpinner /> : null}
             {sending ? t("checkout.summary.submitting") : submitLabel}

@@ -118,12 +118,12 @@ function ProfileDetails({ profile }: { profile: CompanyProfileView }) {
     ],
   ];
   return (
-    // A two-column specification list (label left, value right, 1 px rows); stacked on phones.
+    // A two-column specification list (label left, value right, 1 px rows); stacked below `md`.
     <dl className="max-w-3xl">
       {rows.map(([label, value]) => (
         <div
           key={label}
-          className="grid gap-1 border-b border-border py-2 sm:grid-cols-[14rem_1fr] sm:gap-4"
+          className="grid gap-1 border-b border-border py-2 md:grid-cols-[14rem_1fr] md:gap-4"
         >
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className="text-base break-words">{value}</dd>

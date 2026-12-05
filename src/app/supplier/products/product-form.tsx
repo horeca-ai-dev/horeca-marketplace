@@ -355,7 +355,7 @@ export function ProductForm({
         <h2 id="product-basic" className="text-xl">
           {t("products.form.sections.basic")}
         </h2>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <TextField
             {...bind("sku")}
             label={t("products.form.fields.sku.label")}
@@ -387,7 +387,7 @@ export function ProductForm({
             <Textarea {...control} {...register("description")} rows={5} />
           )}
         </Field>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <TextField
             {...bind("brand")}
             label={optional(t("products.form.fields.brand.label"))}
@@ -417,7 +417,7 @@ export function ProductForm({
         <h2 id="product-ordering" className="text-xl">
           {t("products.form.sections.ordering")}
         </h2>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <Field
             id={fieldId("unit")}
             label={t("products.form.fields.unit.label")}
@@ -452,7 +452,7 @@ export function ProductForm({
               />
             )}
           </Field>
-          <div className="hidden sm:block" />
+          <div className="hidden md:block" />
           <TextField
             {...bind("minOrderQty")}
             label={t("products.form.fields.minOrderQty.label")}
@@ -476,7 +476,7 @@ export function ProductForm({
         <h2 id="product-price" className="text-xl">
           {t("products.form.sections.price")}
         </h2>
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <TextField
             {...bind("price")}
             label={t("products.form.fields.price.label")}
@@ -606,7 +606,7 @@ export function ProductForm({
               {t("products.form.errors.categoryId.unavailable")}
             </p>
           ) : !attributesReady ? (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <span className="sr-only">
                 {t("products.form.attributes.loading")}
               </span>
