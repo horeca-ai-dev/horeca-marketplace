@@ -11,7 +11,7 @@
  * The owner changes the IBAN inline (one field). The shared ibanSchema accepts spaces and lower case
  * and checks the Montenegrin format and the mod-97 check digits — in the browser and again on the server.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -23,6 +23,7 @@ import {
 } from "@/components/domain/form/error-summary";
 import { SubmitButton } from "@/components/domain/form/submit-button";
 import { TextField } from "@/components/domain/form/text-field";
+import { useInlineEdit } from "@/components/domain/form/use-inline-edit";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import { loadPage } from "@/lib/auth/load-page";
@@ -44,7 +45,8 @@ export function BankDetails(
   props: { canView: true; iban: string | null } | { canView: false },
 ) {
   const t = useTranslations();
-  const [editing, setEditing] = useState(false);
+  // Focus follows the switch: into the IBAN field, and back to this button when the form closes.
+  const { editing, open, close, trigger } = useInlineEdit();
 
   return (
     <section
@@ -56,7 +58,7 @@ export function BankDetails(
           {t("company.bank.heading")}
         </h2>
         {props.canView && !editing ? (
-          <Button variant="secondary" onClick={() => setEditing(true)}>
+          <Button ref={trigger} variant="secondary" onClick={open}>
             {props.iban ? t("company.bank.edit") : t("company.bank.add")}
           </Button>
         ) : null}
@@ -71,7 +73,7 @@ export function BankDetails(
             {t("company.bank.description")}
           </p>
           {editing ? (
-            <IbanForm iban={props.iban} onDone={() => setEditing(false)} />
+            <IbanForm iban={props.iban} onDone={close} />
           ) : (
             <dl className="max-w-3xl">
               <div className="grid gap-1 border-b border-border py-2 sm:grid-cols-[14rem_1fr] sm:gap-4">
@@ -110,6 +112,7 @@ export function IbanForm({
     handleSubmit,
     getValues,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<
     UpdateBankDetailsInput,
@@ -125,6 +128,8 @@ export function IbanForm({
   const [formError, setFormError] = useState<CompanyFormErrorKey | null>(null);
   const [leaving, setLeaving] = useState(false);
   const busy = useRef(false);
+  // The button that opened the form is gone: the keyboard continues in the field.
+  useEffect(() => setFocus("iban"), [setFocus]);
 
   const errorText = errors.iban
     ? t(companyFieldErrorKey("iban", getValues("iban")))

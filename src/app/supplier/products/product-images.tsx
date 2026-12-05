@@ -21,7 +21,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { FileDropzone } from "@/components/domain/file-dropzone";
+import {
+  FileDropzone,
+  focusDropzoneButton,
+} from "@/components/domain/file-dropzone";
 import { ProductImage } from "@/components/domain/product-image";
 import { ToneBadge } from "@/components/domain/status-badge/tone-badge";
 import { Button } from "@/components/ui/button";
@@ -276,9 +279,13 @@ export function ProductImages({
                   aria-label={t("products.images.dismiss", {
                     file: upload.name,
                   })}
-                  onClick={() =>
-                    setUploads((all) => all.filter((u) => u.key !== upload.key))
-                  }
+                  onClick={(event) => {
+                    // This button disappears with its line.
+                    focusDropzoneButton(event.currentTarget);
+                    setUploads((all) =>
+                      all.filter((u) => u.key !== upload.key),
+                    );
+                  }}
                 >
                   <Icon icon={X} />
                 </Button>
