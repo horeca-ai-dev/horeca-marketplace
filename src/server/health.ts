@@ -2,9 +2,11 @@
  * Health report for /api/health (D2-A4, README → Operations).
  *
  * Gates deploys on PostgreSQL + migration version ONLY. Meilisearch, Mailpit (SMTP), Garage (media storage,
- * decision 013) and the worker are reported as "degraded", never blocking: search, e-mail and images can be
- * down for a minute without the app being broken, and a deploy must not stall on them (Garage is also
- * "degraded" on a fresh environment until scripts/garage-setup.sh has run).
+ * decision 013), the worker and mock-services (supplier stock API + card gateway) are reported as "degraded",
+ * never blocking: search, e-mail, images, stock and card payments can be down for a minute without the app
+ * being broken, and a deploy must not stall on them (Garage is also "degraded" on a fresh environment until
+ * scripts/garage-setup.sh has run; mock-services is recreated by every deploy and not waited for).
+ * `overallStatus` is that rule, and the only place that decides "down".
  *
  * Every external check has a 2 s timeout (the deploy script polls this endpoint). The response carries
  * states only — no error messages, hosts or versions (CLAUDE.md rule 16); details go to the log.
@@ -35,6 +37,7 @@ export type HealthReport = {
     mail: Optional;
     storage: Optional;
     worker: Optional;
+    mockServices: Optional;
   };
 };
 
@@ -136,19 +139,56 @@ async function checkWorker(): Promise<Optional> {
   }
 }
 
+/**
+ * mock-services: its own `GET /health` (src/mock-services/http.ts — no key, 200 `{"status":"ok"}`), on the host of
+ * SUPPLIER_API_URL (the card gateway is the same process, under /gateway). Any failure — no answer within 2 s, a
+ * refused connection, a status other than 2xx — is "degraded". Never blocks a deploy.
+ */
+export async function checkMockServices(): Promise<Optional> {
+  if (!env.has("SUPPLIER_API_URL")) return "unknown";
+  try {
+    const res = await fetch(new URL("/health", env.SUPPLIER_API_URL), {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+    return res.ok ? "ok" : "degraded";
+  } catch (err) {
+    logFailure("mockServices", err);
+    return "degraded";
+  }
+}
+
+/**
+ * The report's one word. "down" (→ 503, the deploy stops) ONLY for the database or the migration version; every
+ * other check that is not "ok" makes it "degraded" (→ 200).
+ */
+export function overallStatus(
+  checks: HealthReport["checks"],
+): HealthReport["status"] {
+  const { database, migrations, ...optional } = checks;
+  if (database !== "ok" || migrations !== "ok") return "down";
+  return Object.values(optional).some((state) => state !== "ok")
+    ? "degraded"
+    : "ok";
+}
+
 export async function healthReport(): Promise<HealthReport> {
-  const [db, search, mail, storageState, worker] = await Promise.all([
-    checkDatabase(),
-    checkSearch(),
-    checkMail(),
-    checkStorage(),
-    checkWorker(),
-  ]);
-  const checks = { ...db, search, mail, storage: storageState, worker };
-  const blocking = db.database !== "ok" || db.migrations !== "ok";
-  const degraded = [search, mail, storageState, worker].some((s) => s !== "ok");
-  return {
-    status: blocking ? "down" : degraded ? "degraded" : "ok",
-    checks,
+  const [db, search, mail, storageState, worker, mockServices] =
+    await Promise.all([
+      checkDatabase(),
+      checkSearch(),
+      checkMail(),
+      checkStorage(),
+      checkWorker(),
+      checkMockServices(),
+    ]);
+  const checks = {
+    ...db,
+    search,
+    mail,
+    storage: storageState,
+    worker,
+    mockServices,
   };
+  return { status: overallStatus(checks), checks };
 }

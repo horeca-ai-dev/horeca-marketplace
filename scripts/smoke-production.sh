@@ -9,8 +9,8 @@
 # Sign-in attempts per run: 1, for an address that cannot exist (limit: 5 per minute per IP).
 #
 # Checks (PASS/FAIL each; exit 1 if any fails):
-#   1 /api/health → 200 with status "ok" ("degraded" = WARN: search, mail, worker or Garage not
-#     healthy — the same rule as the deploy gate; the components are printed)
+#   1 /api/health → 200 with status "ok" ("degraded" = WARN: search, mail, worker, Garage or
+#     mock-services not healthy — the same rule as the deploy gate; the components are printed)
 #   2 /login → 200 and the page holds the password field
 #   3 wrong password (/api/auth/sign-in/email, trusted Origin) → 401
 set -euo pipefail
