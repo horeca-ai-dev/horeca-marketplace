@@ -530,6 +530,20 @@ Locally: `pnpm build:entries && node dist/pdf-probe.mjs ./probe.pdf` (needs `pnp
 
 Full ADRs: [`docs/decisions/`](docs/decisions/).
 
+### Rate limits
+
+Better Auth's built-in limiter (no Redis; one web container, so its memory store is enough), **on in staging and production, off for local work** (`APP_ENV`; the startup log line `auth ready` says which). Counted **per client IP**, read from `X-Real-IP` — Nginx must set it (`deploy/nginx/*.conf.example`), or everybody shares one counter. Over the limit: `429` with `X-Retry-After`.
+
+| What | Limit | Source |
+|---|---|---|
+| Sign-in (`/sign-in/email`) | 5 per minute per IP | our one rule (`customRules` in `src/server/auth/auth.ts`, APPLIED.md §9.7) |
+| Other sign-in / sign-up paths, password change | 3 per 10 s per IP | Better Auth default |
+| Password-reset request (`/request-password-reset`) | 3 per minute per IP — none per address | Better Auth default |
+| Every other auth endpoint | 100 per 10 s per IP | Better Auth default |
+| CSV import | one unfinished import per supplier | database rule (`CSV_IMPORT_IN_PROGRESS`) |
+
+Tests: `tests/integration/rate-limit.test.ts` (sign-in, reset request, on/off per `APP_ENV`). Checked live on staging 05.12.2026: five wrong sign-ins → 401, the sixth → 429.
+
 ### Security headers
 
 Set by the app itself, so they are the same in local, staging and production and need no server file (our Nginx adds none — a header there would also land on Mailpit and the gateway's card page, which send their own). Source: `src/lib/security/headers.ts`.
@@ -564,7 +578,7 @@ Set by the app itself, so they are the same in local, staging and production and
 - Buyers cannot be suspended; only suppliers.
 - Categories (D14-A3): a deactivated category hides only itself and its sub-categories from the category tree, the pickers and the category filter; **its products stay visible in search and on their pages and can still be ordered**, and their supplier can still edit them. It only takes no new product, no product moved in and no draft activated. A category that has products (in any status) cannot get a sub-category. No move, no delete, no attribute editor (attribute definitions come from the seed).
 - E-mails go only to the Mailpit inbox (no real delivery).
-- Password reset: the request endpoint has no limit of its own (only Better Auth's general one), so somebody can send many reset e-mails to a known address; the reset mail is built by the worker and a retry after a crash can send it twice. A request for an existing account takes about 10 ms longer than one for an unknown address (two more database writes; no SMTP in the request).
+- Password reset: the request is limited per IP (3 per minute, Better Auth's default), not per address, so somebody with many IPs can still send many reset e-mails to a known address; the reset mail is built by the worker and a retry after a crash can send it twice. A request for an existing account takes about 10 ms longer than one for an unknown address (two more database writes; no SMTP in the request).
 - CSV import (`POST /api/csv-imports`, D6-B2a): the file is stored **before** the database row, like an image, so a crash between the two leaves an orphaned object; a cancelled or failed import keeps its file in the bucket (nothing sweeps them yet). The 10-uploads-per-hour limit of the permission matrix is not implemented (no Redis); the one-active-import rule is. If the user who uploaded a file has left the company before the validation job runs, the import stays `uploaded` until the 30-minute recovery marks it failed.
 - CSV import, second half (D6-B2b): the whole import runs in ONE transaction through the product services — all or nothing, and the search sync that D7 adds to those services applies to imports — but it is not fast: about 24 ms per new and 36 ms per changed row (measured on the local database), so a file of 5,000 rows takes a few minutes, a usual one seconds. An import that is already `importing` cannot be cancelled. Products are never moved between categories by an import, and an archived product is not restored by one: such rows are reported.
 - CSV downloads (D6-B2c): the error export is rebuilt from the stored file against the category as it is NOW (so a changed attribute can add or remove a line), and rows that were valid but not imported appear in it only through the import's own report (at most 1,000 lines). Every cell of both downloads that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front — a legitimate `-12` comes back as `'-12` in the error file.
