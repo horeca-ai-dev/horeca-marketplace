@@ -9,44 +9,24 @@
  *
  * It places a REAL order in the database behind E2E_BASE_URL (playwright.config.ts).
  */
-import { expect, test, type Page } from "@playwright/test";
-import { e2eEnv } from "./env";
+import { expect, test } from "@playwright/test";
+import { ACCOUNTS, addToCart, emptyCart, logIn } from "./helpers";
 
-const BUYER = "buyer-hotel@demo.local";
 const SUPPLIER = "Gastro Oprema d.o.o.";
-const PRODUCT = "Kombinovana pećnica Lovćen Inox KP-6, 6 × GN 1/1";
+/** GO-1021: 20 in the mock's starting stock (stock-data.ts) — the oven used before had 4, gone after four runs. */
+const PRODUCT = "Barski blender Orjen Bar B-15, posuda 1,5 l";
 /** The stock badge's labels (status.stock): one of them on every tile. */
 const STOCK_BADGE =
   /^(Na stanju|Malo na stanju|Nema na stanju|Dostupnost nepoznata)$/;
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("E-mail adresa").fill(BUYER);
-  await page.getByLabel("Lozinka", { exact: true }).fill(e2eEnv.password());
-  await page.getByRole("button", { name: "Prijavite se" }).click();
-  await expect(page).toHaveURL(/\/buyer(\/|\?|$)/);
-}
-
-/** Starts from an empty cart, whatever an earlier run (or a person) left in it. */
-async function emptyCart(page: Page) {
-  await page.goto("/buyer/cart");
-  const remove = page.getByRole("button", { name: /^Uklonite iz korpe/ });
-  while ((await remove.count()) > 0) {
-    const before = await remove.count();
-    await remove.first().click();
-    await expect(remove).toHaveCount(before - 1);
-  }
-  await expect(page.getByText("Vaša korpa je prazna.")).toBeVisible();
-}
-
 test("a buyer orders directly from a supplier it has an active contract with", async ({
   page,
 }) => {
-  await logIn(page);
+  await logIn(page, ACCOUNTS.buyerHotel);
   await emptyCart(page);
 
   // Catalogue: the product is there, and every tile carries a stock badge.
-  await page.goto(`/buyer?q=${encodeURIComponent("Lovćen Inox KP-6")}`);
+  await page.goto(`/buyer?q=${encodeURIComponent("Orjen Bar B-15")}`);
   const add = page.getByRole("button", { name: `Dodajte u korpu: ${PRODUCT}` });
   await expect(add).toBeVisible();
   const tiles = page.getByRole("button", { name: /^Dodajte u korpu: / });
@@ -54,8 +34,7 @@ test("a buyer orders directly from a supplier it has an active contract with", a
   await expect(badges.first()).toBeVisible();
   expect(await badges.count()).toBeGreaterThanOrEqual(await tiles.count());
 
-  await add.click();
-  await expect(page.getByText(`Dodato u korpu: ${PRODUCT}`)).toBeVisible();
+  await addToCart(page, PRODUCT);
   await page.getByRole("link", { name: "Pregledajte korpu" }).click();
   await expect(page).toHaveURL(/\/buyer\/cart/);
 
