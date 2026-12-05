@@ -28,6 +28,9 @@ export type AmountError =
  * (`availableForPayoutCents`). An amount above it is refused here with `aboveAvailable`, so the form does not offer
  * what the server will refuse; exactly the limit is allowed. The page may be stale either way, so `recordPayout`'s
  * own check under its lock (409) stays the real one.
+ *
+ * The commission payment's dialog passes what the supplier owes as `maxCents`. That limit exists ONLY in the form:
+ * `recordCommissionPayment` accepts any amount, so a stale page can still record more than is owed.
  */
 export function parseLedgerAmount(
   text: string,
@@ -41,6 +44,20 @@ export function parseLedgerAmount(
     return { ok: false, error: "aboveAvailable" };
   if (cents > MAX_LEDGER_AMOUNT_CENTS) return { ok: false, error: "tooLarge" };
   return { ok: true, cents };
+}
+
+/**
+ * Which text says an amount was refused (`adminLedger.fields.amount.*`). Over the limit, the two dialogs name
+ * different limits: a payout what may be paid out now (`aboveAvailable`), a commission payment what the supplier
+ * owes (`aboveOwed`). Every other rule reads the same in both.
+ */
+export function amountErrorKey(
+  kind: "payout" | "commissionPayment",
+  error: AmountError,
+): AmountError | "aboveOwed" {
+  return kind === "commissionPayment" && error === "aboveAvailable"
+    ? "aboveOwed"
+    : error;
 }
 
 /** The adjustment's two directions, in the order the form offers them. */

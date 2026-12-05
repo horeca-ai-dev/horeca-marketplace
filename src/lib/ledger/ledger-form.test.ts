@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_LEDGER_AMOUNT_CENTS } from "@/lib/schemas/ledger";
 import {
+  amountErrorKey,
   mapLedgerActionError,
   optionalText,
   parseLedgerAmount,
@@ -212,5 +213,21 @@ describe("mapLedgerActionError", () => {
     expect(
       mapLedgerActionError({ serverError: { code: "UNAUTHENTICATED" } }),
     ).toEqual({ kind: "unauthenticated" });
+  });
+});
+
+describe("amountErrorKey", () => {
+  it("over the limit, a commission payment names the debt and a payout what is available", () => {
+    expect(amountErrorKey("commissionPayment", "aboveAvailable")).toBe(
+      "aboveOwed",
+    );
+    expect(amountErrorKey("payout", "aboveAvailable")).toBe("aboveAvailable");
+  });
+
+  it("every other rule reads the same in both dialogs", () => {
+    for (const error of ["required", "invalid", "zero", "tooLarge"] as const) {
+      expect(amountErrorKey("commissionPayment", error)).toBe(error);
+      expect(amountErrorKey("payout", error)).toBe(error);
+    }
   });
 });

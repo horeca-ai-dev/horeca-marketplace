@@ -20,7 +20,9 @@
  *   - Otherwise the description and the amount's help name the maximum (`maxCents`), and an amount above it is
  *     refused at the field before anything is sent (`parseLedgerAmount`). The page's number can be stale, so the
  *     domain's 409 is still handled and shown at the same field (use-record-result.ts).
- * A commission payment has no maximum (the domain accepts more than is owed).
+ * A commission payment is limited to what the supplier owes (`maxCents` = the debt on the page), with its own text
+ * above it (`amountErrorKey`). That limit is the form's only: the domain accepts more than is owed, so a stale page
+ * can still record more.
  *
  * The amount is typed without a sign and becomes integer cents in `parseLedgerAmount` (no float). The description
  * names `statedCents` — the payout's maximum, or what the supplier owes — so the admin has the number in front of
@@ -33,6 +35,7 @@ import { LedgerDialog } from "@/components/domain/ledger/ledger-dialog";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import {
+  amountErrorKey,
   optionalText,
   parseLedgerAmount,
   type AmountError,
@@ -68,7 +71,7 @@ export function RecordAmount({
   supplierName: string;
   /** The amount the description names: what may be paid out now, or what the supplier owes. Unsigned. */
   statedCents: number;
-  /** The payout's limit (`availableForPayoutCents`); undefined = no limit in the form. */
+  /** The limit: a payout's `availableForPayoutCents`, a commission payment's debt; undefined = none in the form. */
   maxCents?: number;
   /** Set = the button is shown disabled; the id of the page's text that says why. */
   blockedReasonId?: string;
@@ -148,7 +151,7 @@ export function RecordAmount({
               }
               error={
                 amountInvalid
-                  ? t(`fields.amount.${amountInvalid}`, {
+                  ? t(`fields.amount.${amountErrorKey(kind, amountInvalid)}`, {
                       // `aboveAvailable` only arises with a limit; every other rule names the general maximum.
                       max: formatMoney(
                         BigInt(
