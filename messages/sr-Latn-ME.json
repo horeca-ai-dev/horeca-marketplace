@@ -951,6 +951,7 @@
     "kpis": {
       "label": "Ukupno za sve dobavljače",
       "owedToSuppliers": "Platforma duguje dobavljačima",
+      "awaitingCardPayment": "od toga čeka plaćanje karticom: {amount}",
       "owedBySuppliers": "Dobavljači duguju platformi",
       "commission": "Provizija platforme",
       "paidOut": "Isplaćeno dobavljačima"

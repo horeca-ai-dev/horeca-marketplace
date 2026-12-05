@@ -7,6 +7,14 @@
  * `ledgerKpis`). Proportional figures: the amounts stand side by side, they do not stack in a column (DESIGN.md →
  * Figures).
  *
+ * Under "Platforma duguje dobavljačima", a secondary line (#246): „od toga čeka plaćanje karticom: 120,00 €" — the
+ * part of that figure whose card orders are not paid yet, so not payable now (the domain's
+ * `kpis.awaitingCardPaymentCents`). It is shown NEXT TO the figure and never subtracted from it: the figure stays the
+ * sum of the table's positive balances. Here "od toga" is right (unlike on one supplier's balance, ledger-balance.tsx):
+ * the domain defines it as a part of this figure. At 0 the text is left out, but its line stays (empty, hidden from
+ * screen readers) and the skeleton reserves it too, so the cell has ONE height and nothing moves (DESIGN.md →
+ * Skeletons).
+ *
  * The 1 px lines are the grid's gaps over a `--border` background, so they stay right when the row wraps to two
  * columns (below `xl`). `LedgerKpisSkeleton` is the same block while loading.
  *
@@ -15,6 +23,7 @@
 import { useTranslations } from "next-intl";
 import { MoneyText } from "@/components/domain/money-text";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatMoney } from "@/lib/format";
 import type { SupplierBalancesPage } from "@/lib/schemas/ledger";
 
 /** 32 px to the table below (PageHeader's spacing between sections). */
@@ -40,6 +49,22 @@ export function LedgerKpis({ kpis }: { kpis: SupplierBalancesPage["kpis"] }) {
           <dd className="text-xl">
             <MoneyText cents={BigInt(kpis[field])} />
           </dd>
+          {label === "owedToSuppliers" ? (
+            kpis.awaitingCardPaymentCents > 0 ? (
+              <dd
+                data-slot="kpi-awaiting"
+                className="text-sm text-muted-foreground"
+              >
+                {t("awaitingCardPayment", {
+                  amount: formatMoney(BigInt(kpis.awaitingCardPaymentCents)),
+                })}
+              </dd>
+            ) : (
+              <dd aria-hidden="true" className="text-sm">
+                &nbsp;
+              </dd>
+            )
+          ) : null}
         </div>
       ))}
     </dl>
@@ -54,6 +79,10 @@ export function LedgerKpisSkeleton() {
         <div key={label} className={CELL}>
           <Skeleton className="w-full max-w-40 text-sm">&nbsp;</Skeleton>
           <Skeleton className="w-24 text-xl">&nbsp;</Skeleton>
+          {/* The awaiting line's height, without a bar: the line is usually empty. */}
+          {label === "owedToSuppliers" ? (
+            <span className="text-sm">&nbsp;</span>
+          ) : null}
         </div>
       ))}
     </div>
