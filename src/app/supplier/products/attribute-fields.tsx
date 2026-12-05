@@ -93,9 +93,12 @@ export function AttributeFields({
                 aria-required={required || undefined}
                 // Room for the unit, which sits over the end of the control.
                 className={def.unit ? "pr-14" : undefined}
+                // The unit belongs to the field's description: a screen reader says it.
+                aria-describedby={def.unit ? `${id}-unit` : undefined}
                 trailing={
                   def.unit ? (
                     <span
+                      id={`${id}-unit`}
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
                     >

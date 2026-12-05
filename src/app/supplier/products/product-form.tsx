@@ -484,10 +484,13 @@ export function ProductForm({
             inputMode="decimal"
             autoComplete="off"
             required
-            // Room for the currency, which sits over the end of the control.
+            // Room for the currency, which sits over the end of the control. It is part of the field's
+            // description, so a screen reader says it (aria-describedby reads hidden text too).
             className="pr-10"
+            aria-describedby={`${fieldId("price")}-unit`}
             trailing={
               <span
+                id={`${fieldId("price")}-unit`}
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
               >
