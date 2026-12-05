@@ -36,7 +36,8 @@ describe("renderInvoiceHtml", () => {
     const { sections } = contentOf(invoice);
     expect(sections.flatMap((s) => s.lines).length).toBeGreaterThan(40);
     for (const section of sections) {
-      expect(out).toContain(section.sub_order_number);
+      // The same words as the order screens' „Ovaj dio porudžbine".
+      expect(out).toContain(`Dio porudžbine br. ${section.sub_order_number}`);
       expect(out).toContain(money(section.gross_cents));
       for (const line of section.lines) {
         expect(out).toContain(line.sku);
@@ -44,6 +45,7 @@ describe("renderInvoiceHtml", () => {
         expect(out).toContain(money(line.gross_cents));
       }
     }
+    expect(out).not.toContain("Broj: ORD-");
     expect(out).toContain(`${money(invoice.grossCents)}</td>`);
     expect(out).toContain(money(invoice.netCents));
     expect(out).toContain(money(invoice.vatCents));

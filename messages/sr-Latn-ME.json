@@ -1756,7 +1756,7 @@
     },
     "section": {
       "supplier": "Dobavljač: {name}",
-      "subOrderNumber": "Broj: {number}",
+      "subOrderNumber": "Dio porudžbine br. {number}",
       "subtotal": "Ukupno za dobavljača"
     },
     "columns": {
