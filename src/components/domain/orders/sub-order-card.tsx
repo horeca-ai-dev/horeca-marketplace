@@ -6,6 +6,9 @@
  * The two panels pass their cancel button as `actions` (D12-A1); the confirmation page passes none. A cancel reason
  * the system stored as a code is shown in words.
  *
+ * `timeline` is the two panels' slot for the sub-order's history (a StepperTimeline of `subOrder.history`): the card
+ * only frames it — last, under „Istorija", one heading level below its own. The confirmation page passes none.
+ *
  * Presentational, no arithmetic: every amount is the contract's own; `BigInt()` is a type conversion for MoneyText.
  */
 import { useTranslations } from "next-intl";
@@ -19,6 +22,9 @@ import type { OrderSubOrder } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
+
+/** The heading of a part inside the card: one level below the card's own. */
+const SUB_HEADING = { h2: "h3", h3: "h4", h4: "h5" } as const;
 
 function NextStep({
   subOrder,
@@ -55,6 +61,7 @@ export function SubOrderCard({
   headingLevel = "h2",
   nextStep = "buyer",
   actions,
+  timeline,
 }: {
   subOrder: OrderSubOrder;
   /** `h4` inside the order's side panel: the panel's title is the h2, its "sub-orders" section the h3. */
@@ -66,9 +73,12 @@ export function SubOrderCard({
   nextStep?: "buyer" | "cancelReason";
   /** What the reader can do with this sub-order (its cancel button), under the closing sentence. */
   actions?: ReactNode;
+  /** The sub-order's history, already rendered; leave it out when there is none to show. */
+  timeline?: ReactNode;
 }) {
   const t = useTranslations();
   const Heading = headingLevel;
+  const SubHeading = SUB_HEADING[headingLevel];
   const titleId = `sub-order-${subOrder.id}`;
   const payment = paymentBadgeOf(subOrder);
   return (
@@ -133,6 +143,18 @@ export function SubOrderCard({
       />
       <NextStep subOrder={subOrder} cancelOnly={nextStep === "cancelReason"} />
       {actions}
+      {timeline ? (
+        <div
+          data-slot="sub-order-history"
+          className="mt-4 flex flex-col gap-3 border-t border-border pt-3"
+        >
+          {/* font-medium: the base style covers h1–h3 only. */}
+          <SubHeading className="text-sm font-medium">
+            {t("subOrderTimeline.title")}
+          </SubHeading>
+          {timeline}
+        </div>
+      ) : null}
     </section>
   );
 }

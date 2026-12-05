@@ -15,8 +15,8 @@
  *
  * Each card carries „Otkažite ovaj dio" (SubOrderActions, D12-A1) while the state machine lets the platform cancel
  * it (pending or confirmed); the reason is asked in a dialog, and the domain audits it. No other admin action (refund
- * — D12-B1 part 3), and no timeline: `getOrder` does not carry the history yet (the same follow-up as the buyer's
- * panel). Failed supplier submissions are not flagged yet either (a follow-up, TASKS.md D12-A2).
+ * — D12-B1 part 3). Under it, the sub-order's history as a StepperTimeline (`getOrder`'s `history`, #244), as in the
+ * buyer's panel. Failed supplier submissions are not flagged yet (a follow-up, TASKS.md D12-A2).
  *
  * No "use client": the page renders it on the server as the SidePanel's children.
  */
@@ -27,6 +27,7 @@ import {
   DeliveryAddress,
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
+import { StepperTimeline } from "@/components/domain/orders/stepper-timeline";
 import { SubOrderActions } from "@/components/domain/orders/sub-order-actions";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
@@ -90,6 +91,7 @@ export function AdminOrderPanel({
   payments: OrderPayments;
 }) {
   const p = useTranslations("adminOrders.panel");
+  const timeline = useTranslations("subOrderTimeline");
   const placedAt = new Date(order.placedAt);
   const payment = orderPaymentBadgeOf(order);
 
@@ -153,6 +155,14 @@ export function AdminOrderPanel({
                 side="platform"
                 className="mt-4"
               />
+            }
+            timeline={
+              subOrder.history.length > 0 ? (
+                <StepperTimeline
+                  events={subOrder.history}
+                  label={timeline("label", { number: subOrder.number })}
+                />
+              ) : undefined
             }
           />
         ))}

@@ -6,14 +6,12 @@
  * confirmation page), the delivery location as copied at checkout (rule 8) and the order's amounts as placed.
  *
  * The pro-forma (D13-B1): an order with a card part has one; its PDF opens from the download route once the worker
- * has rendered it (`pdfReady`), until then the panel says it is being prepared. The buyer's order timeline is D12-A1.
+ * has rendered it (`pdfReady`), until then the panel says it is being prepared.
  *
  * Each card carries „Otkažite ovaj dio" (SubOrderActions, D12-A1) while the state machine lets the buyer cancel it
- * (a pending sub-order) — a secondary button; the reason is asked in a dialog.
- *
- * FOLLOW-UP (D12-A1, waits for Member B): the timeline per sub-order. `getOrder`'s sub-orders do not carry `history`
- * yet; when they do, pass `<StepperTimeline events={subOrder.history} … />` into the card (the component is ready and
- * used by the supplier's panel).
+ * (a pending sub-order) — a secondary button; the reason is asked in a dialog. Under it, the sub-order's history as
+ * a StepperTimeline (`getOrder`'s `history`, #244: oldest first, by side) — the component the supplier's panel uses;
+ * a sub-order without events gets none.
  *
  * While the order is `unpaid` (`canPayOrder`) it also holds „Platite" (D11-A5) under the facts — the panel's one
  * primary button; the list page has no other.
@@ -27,6 +25,7 @@ import {
   OrderAmounts,
 } from "@/components/domain/orders/order-amounts";
 import { PayOrderButton } from "@/components/domain/orders/pay-order-button";
+import { StepperTimeline } from "@/components/domain/orders/stepper-timeline";
 import { SubOrderActions } from "@/components/domain/orders/sub-order-actions";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
@@ -51,6 +50,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 export function OrderPanel({ order }: { order: OrderDetail }) {
   const p = useTranslations("buyerOrders.panel");
+  const timeline = useTranslations("subOrderTimeline");
   const placedAt = new Date(order.placedAt);
   const payment = orderPaymentBadgeOf(order);
 
@@ -113,6 +113,14 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
                 side="buyer"
                 className="mt-4"
               />
+            }
+            timeline={
+              subOrder.history.length > 0 ? (
+                <StepperTimeline
+                  events={subOrder.history}
+                  label={timeline("label", { number: subOrder.number })}
+                />
+              ) : undefined
             }
           />
         ))}
