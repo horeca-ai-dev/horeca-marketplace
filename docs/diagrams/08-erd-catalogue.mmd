@@ -1,5 +1,6 @@
 %% Decision 10 — catalogue. Source of truth: src/server/db/schema/catalogue.ts (migration 0003). Money = bigint cents; rates = bps.
 %% Updated D4-B4 (26.11): width/height + csv filename/error_message from the real schema, media keys are S3 object keys (decision 013), supplier profiles are created as approved by the platform (decision 012).
+%% Updated D14-B3 (05.12): product_stock (decision 012 §7, migration 0006) — the stock cache filled by the stock.sync job.
 erDiagram
   organization ||--|| org_profiles : "1:1 (identity, decision 3)"
   organization ||--o{ products : "supplier owns"
@@ -9,6 +10,7 @@ erDiagram
   categories ||--o{ products : "leaf category only"
   categories ||--o{ csv_imports : "one leaf category per file"
   products ||--o{ product_images : "0..8, position 0 = main"
+  products ||--o| product_stock : "stock cache (supplier API, every 5 min)"
   csv_imports |o--o{ products : "created / updated by"
   user ||--o{ csv_imports : "uploaded by"
 
@@ -57,6 +59,12 @@ erDiagram
     jsonb attributes "validated by generated Zod schema"
     uuid csv_import_id FK "NULL"
     timestamptz updated_at
+  }
+  product_stock {
+    uuid product_id PK, FK
+    int available_qty "NULL unless status = ok; buyers never see it"
+    enum status "ok | unknown (the supplier's API did not answer)"
+    timestamptz fetched_at "badge: in / low (1-5) / out / unknown, from stockBadgeOf()"
   }
   product_images {
     uuid id PK
