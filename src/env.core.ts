@@ -258,6 +258,15 @@ function read<K extends Key>(key: K): Value<K> {
 }
 
 /**
+ * True only in the `next dev` server. Not configuration (Next.js sets NODE_ENV itself, and it is no key of
+ * the schema above): the one use is the Content-Security-Policy, which must allow eval and the hot-reload
+ * socket there and nowhere else (src/proxy.ts).
+ */
+export function isDevServer(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
+/**
  * Checks every key the entry point needs and throws ONE error listing all problems.
  * Called first thing by src/instrumentation.ts (web), src/worker.ts, src/migrate.ts and src/seed.ts.
  */
