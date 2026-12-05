@@ -198,6 +198,8 @@ export type OrderSubOrder = {
   vatCents: number;
   grossCents: number;
   lines: OrderLine[];
+  /** Status changes of this sub-order, oldest first (the same as `SubOrderDetail.history`). */
+  history: SubOrderEvent[];
 };
 
 /** The order's current pro-forma (platform part only, decision 012 §5). */
