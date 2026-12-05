@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   ancestorsOf,
   buildCategoryTree,
+  categoryLabelOf,
   listLeaves,
+  slugOfPath,
   type CategoryRow,
 } from "./category-tree";
 
@@ -144,5 +146,45 @@ describe("ancestorsOf", () => {
   it("is null for an unknown category or a broken chain", () => {
     expect(ancestorsOf(ROWS, "nope")).toBeNull();
     expect(ancestorsOf([row("X", "missing", "Siroče")], "X")).toBeNull();
+  });
+});
+
+describe("categoryLabelOf (D14-A3: the ltree label of a new category)", () => {
+  it.each([
+    ["Rashladna oprema", "rashladna_oprema"],
+    ["Šporeti i ploče", "sporeti_i_ploce"],
+    ["Čaše, šolje & ŽARDINJERE", "case_solje_zardinjere"],
+    ["Đak — hlađenje", "djak_hladjenje"],
+    ["Ćevapi 2", "cevapi_2"],
+    ["  --Crème brûlée--  ", "creme_brulee"],
+  ])("%s → %s", (name, label) => {
+    expect(categoryLabelOf(name)).toBe(label);
+  });
+
+  it("uses only [a-z0-9_], so the slug (`.` → `-`) of two different paths can never be the same", () => {
+    for (const name of [
+      "A.b-c",
+      "Ä / ß ✓ 9",
+      "x".repeat(200),
+      "Hladnjaci-Vitrine",
+    ]) {
+      expect(categoryLabelOf(name)).toMatch(/^[a-z0-9_]+$/);
+    }
+  });
+
+  it("is at most 40 characters and never ends in `_` after cutting", () => {
+    const label = categoryLabelOf(`${"a".repeat(39)} bbb`);
+    expect(label).toBe("a".repeat(39));
+    expect(categoryLabelOf("x".repeat(200))).toHaveLength(40);
+  });
+
+  it("falls back to `kategorija` when the name has no letter or digit", () => {
+    expect(categoryLabelOf("!!! ???")).toBe("kategorija");
+  });
+
+  it("slugOfPath follows the seed's rule", () => {
+    expect(slugOfPath("refrigeration.under_counter")).toBe(
+      "refrigeration-under_counter",
+    );
   });
 });
