@@ -33,6 +33,12 @@
  *   The buyer's cancellation e-mail names the refund (the part's gross) only when the order was paid by card. An event
  *   is history, so a repeated or forged payload can only resend a true message to a party of that sub-order.
  *
+ * supplier-invite (`id` = the new supplier owner's user id; D16-B0):
+ *   `createSupplier` wrote a set-password token (the same kind of row as a reset, valid SET_PASSWORD_LINK_DAYS) in the
+ *   same transaction as the company. Read like password-reset: the user, their newest unexpired token, and the company
+ *   they own. No token (already used, expired) → nothing sent. A forged payload can only mail a user a link to their
+ *   OWN valid token.
+ *
  * Sending twice (a retry after the SMTP server answered but the worker crashed) gives the same mail twice — accepted.
  */
 import { and, asc, desc, eq, gt, inArray, like, sql } from "drizzle-orm";
@@ -40,8 +46,14 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { env } from "@/env.core";
 import { invoicePath } from "@/lib/orders/invoice-path";
+import { SET_PASSWORD_LINK_DAYS } from "@/lib/schemas/supplier";
+import {
+  passwordResetLink,
+  RESET_IDENTIFIER_PREFIX,
+} from "@/server/auth/reset-link";
 import type { DeliverySnapshot, BuyerSnapshot } from "@/lib/schemas/proforma";
 import {
+  member,
   orderLines,
   orderPayments,
   orders,
@@ -53,7 +65,7 @@ import {
   user,
   verification,
 } from "@/server/db/schema";
-import { withSystemTx } from "@/server/db/tx";
+import { withSystemTx, type Tx } from "@/server/db/tx";
 import { sideOf } from "@/server/domain/orders";
 import { sendEmail } from "@/server/email/send";
 import {
@@ -66,6 +78,7 @@ import {
   type OrderEmailLine,
 } from "@/server/email/templates/order";
 import { renderPasswordReset } from "@/server/email/templates/password-reset";
+import { renderSupplierInvite } from "@/server/email/templates/supplier-invite";
 import {
   renderSubOrderStatusChanged,
   type SubOrderStatusChangedInput,
@@ -75,11 +88,6 @@ import type { Payload } from "./queues";
 import { cardPartCovered } from "./supplier-submit";
 
 const log = getLogger("email");
-
-/** Better Auth's `verification.identifier` for a reset token (node_modules/better-auth … routes/password). */
-const RESET_IDENTIFIER_PREFIX = "reset-password:";
-/** Where the link lands after Better Auth checked the token; the same `redirectTo` as forgot-password-form.tsx. */
-const RESET_CALLBACK_PATH = "/reset-password";
 
 export async function processEmailSend(
   data: Payload<"email.send">,
@@ -108,46 +116,43 @@ export async function processEmailSend(
     await sendSubOrderStatusChanged(data.id);
     return;
   }
+  if (data.template === "supplier-invite") {
+    await sendSupplierInvite(data.id);
+    return;
+  }
   // Every template has its branch: a new one in queues.ts fails to compile here until it gets one.
   const unhandled: never = data.template;
   throw new Error(`no e-mail branch for template ${String(unhandled)}`);
 }
 
-/** The link in the e-mail: Better Auth's own `/reset-password/<token>` route, which then redirects to our page. */
-export function passwordResetLink(token: string): string {
-  const url = new URL(
-    `/api/auth/reset-password/${encodeURIComponent(token)}`,
-    env.APP_URL,
-  );
-  url.searchParams.set("callbackURL", RESET_CALLBACK_PATH);
-  return url.toString();
+/** The user and their newest unexpired set-password / reset token (`null`: nothing to send). */
+async function loadTokenTarget(tx: Tx, userId: string) {
+  const [recipient] = await tx
+    .select({ email: user.email, name: user.name })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!recipient) return null;
+  const [latest] = await tx
+    .select({ identifier: verification.identifier })
+    .from(verification)
+    .where(
+      and(
+        eq(verification.value, userId),
+        like(verification.identifier, `${RESET_IDENTIFIER_PREFIX}%`),
+        gt(verification.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(desc(verification.createdAt))
+    .limit(1);
+  if (!latest) return null;
+  return {
+    ...recipient,
+    token: latest.identifier.slice(RESET_IDENTIFIER_PREFIX.length),
+  };
 }
 
 async function sendPasswordReset(userId: string): Promise<void> {
-  const target = await withSystemTx(async (tx) => {
-    const [recipient] = await tx
-      .select({ email: user.email, name: user.name })
-      .from(user)
-      .where(eq(user.id, userId));
-    if (!recipient) return null;
-    const [latest] = await tx
-      .select({ identifier: verification.identifier })
-      .from(verification)
-      .where(
-        and(
-          eq(verification.value, userId),
-          like(verification.identifier, `${RESET_IDENTIFIER_PREFIX}%`),
-          gt(verification.expiresAt, new Date()),
-        ),
-      )
-      .orderBy(desc(verification.createdAt))
-      .limit(1);
-    if (!latest) return null;
-    return {
-      ...recipient,
-      token: latest.identifier.slice(RESET_IDENTIFIER_PREFIX.length),
-    };
-  });
+  const target = await withSystemTx((tx) => loadTokenTarget(tx, userId));
   if (!target) {
     log.info({ userId }, "no valid reset token for the user; nothing sent");
     return;
@@ -160,6 +165,43 @@ async function sendPasswordReset(userId: string): Promise<void> {
   });
   await sendEmail({ to: target.email, subject, text, html });
   log.info({ userId }, "password reset e-mail sent");
+}
+
+async function sendSupplierInvite(userId: string): Promise<void> {
+  const target = await withSystemTx(async (tx) => {
+    const found = await loadTokenTarget(tx, userId);
+    if (!found) return null;
+    const [company] = await tx
+      .select({ legalName: orgProfiles.legalName })
+      .from(member)
+      .innerJoin(
+        orgProfiles,
+        eq(orgProfiles.organizationId, member.organizationId),
+      )
+      .where(
+        and(
+          eq(member.userId, userId),
+          eq(member.role, "owner"),
+          eq(orgProfiles.type, "supplier"),
+        ),
+      )
+      .limit(1);
+    return company ? { ...found, company: company.legalName } : null;
+  });
+  if (!target) {
+    log.info({ userId }, "no supplier owner with a valid token; nothing sent");
+    return;
+  }
+
+  const { subject, html, text } = await renderSupplierInvite({
+    name: target.name,
+    company: target.company,
+    email: target.email,
+    url: passwordResetLink(target.token),
+    days: SET_PASSWORD_LINK_DAYS,
+  });
+  await sendEmail({ to: target.email, subject, text, html });
+  log.info({ userId }, "supplier invite e-mail sent");
 }
 
 // ───────────────────────── contracts (D8-B4) ─────────────────────────

@@ -33,6 +33,7 @@ export const PERMISSIONS = {
   "orgProfile.update": { buyer: "owner", supplier: "owner", platform: "any" },
   "supplierProfile.viewBankDetails": { supplier: "owner", platform: "any" },
   "supplierProfile.updateBankDetails": { supplier: "owner" },
+  "supplier.create": platformOnly,
   "supplier.suspend": platformOnly,
   "supplier.reinstate": platformOnly,
   "supplier.setCommissionOverride": platformOnly,

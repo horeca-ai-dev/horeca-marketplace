@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { passwordResetLink } from "./email-send";
+import { passwordResetLink } from "./reset-link";
 
 afterEach(() => vi.unstubAllEnvs());
 

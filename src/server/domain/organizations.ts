@@ -97,7 +97,7 @@ export async function registerOrganization(
 }
 
 /** Postgres unique_violation (23505) on the given constraint; Drizzle wraps the driver error in `cause`. */
-function isUniqueViolation(error: unknown, constraint: string): boolean {
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
   const cause = (
     error as { cause?: { code?: string; constraint?: string } } | null
   )?.cause;
