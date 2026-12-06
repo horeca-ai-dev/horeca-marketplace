@@ -18,7 +18,7 @@
  * not in it is refused here, without a request (the session was not touched: restored is true).
  */
 import type { OrgType } from "@/server/domain/actor";
-import { type Area, areaFor } from "./destination";
+import { type AreaHome, areaFor, homeOf } from "./destination";
 
 /** The part of listMyOrganizations' answer this decision needs. */
 export type SwitchableOrganization = {
@@ -29,7 +29,7 @@ export type SwitchableOrganization = {
 
 export type SwitchOutcome =
   | { kind: "same" }
-  | { kind: "switched"; to: Area }
+  | { kind: "switched"; to: AreaHome }
   | { kind: "refused"; restored: boolean };
 
 export async function switchOrganization({
@@ -50,7 +50,7 @@ export async function switchOrganization({
     setActive(organizationId).catch(() => false);
 
   if (await attempt(target.organizationId)) {
-    return { kind: "switched", to: areaFor(target.type) };
+    return { kind: "switched", to: homeOf(areaFor(target.type)) };
   }
   const previous = organizations.find((o) => o.active);
   return {

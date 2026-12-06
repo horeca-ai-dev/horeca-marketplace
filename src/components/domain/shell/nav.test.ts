@@ -27,14 +27,20 @@ describe("navigation entries", () => {
     expect(lookup(AREAS[area].orgTypeKey)).toEqual(expect.any(String));
   });
 
-  it.each(areas)("%s: starts with the home page, stays in its area", (area) => {
-    const { home, nav } = AREAS[area];
-    expect(nav[0]?.href).toBe(home);
-    for (const entry of nav.slice(1)) {
-      expect(entry.href.startsWith(`${home}/`), entry.href).toBe(true);
-    }
-    expect(new Set(nav.map((e) => e.href)).size).toBe(nav.length);
-  });
+  it.each(areas)(
+    "%s: the home page is an entry, all stay in the area",
+    (area) => {
+      const { home, nav } = AREAS[area];
+      expect(nav.map((e) => e.href)).toContain(home);
+      for (const entry of nav) {
+        expect(
+          entry.href === `/${area}` || entry.href.startsWith(`/${area}/`),
+          entry.href,
+        ).toBe(true);
+      }
+      expect(new Set(nav.map((e) => e.href)).size).toBe(nav.length);
+    },
+  );
 
   it("the catalogue has no navigation text without an entry", () => {
     const used = new Set(

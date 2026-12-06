@@ -27,7 +27,7 @@ import {
   loadCompanyDraft,
   saveCompanyDraft,
 } from "@/lib/auth/company-draft";
-import { areaFor } from "@/lib/auth/destination";
+import { areaFor, homeOf } from "@/lib/auth/destination";
 import {
   COMPANY_FIELDS,
   TAKEN,
@@ -108,7 +108,7 @@ export function CompanyForm({ userId }: { userId: string }) {
     if (result?.data) {
       clearCompanyDraft(browserDraftStorage());
       setRedirecting(true);
-      loadPage(areaFor(result.data.type));
+      loadPage(homeOf(areaFor(result.data.type)));
       return;
     }
     if (result?.validationErrors) {
