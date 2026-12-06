@@ -27,9 +27,6 @@ const supplierSide: Rule = { supplier: "any" };
 const platformOnly: Rule = { platform: "any" };
 
 export const PERMISSIONS = {
-  /** G0 check: any logged-in actor may ping. Not in the matrix — delete together with the throwaway page. */
-  "g0.ping": everyone,
-
   // ── Account & organization
   "org.switchActive": everyone,
   "orgProfile.view": everyone,

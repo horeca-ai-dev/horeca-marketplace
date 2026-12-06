@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # CLAUDE.md — working agreement for Claude in this repository
 
 You are helping a **team of two** build the **HoReCa B2B Marketplace** in a **3-week (21-day, 7 days a week)** practical phase (AI-DEV 2026, DevelopersLab · Coinis). Both members must be able to explain every line you help write. Optimise for **correct, small, understandable, tested** — not for the biggest feature list.

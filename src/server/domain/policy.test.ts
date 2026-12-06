@@ -84,11 +84,15 @@ describe("can / assertCan", () => {
     expect(() => assertCan(supplierOwner, "ledger.view")).not.toThrow();
   });
 
-  it("allows g0.ping for any actor, and not for a foreign resource", () => {
+  it("allows an action open to everyone for any actor, and not for a foreign resource", () => {
     const anyActor: Actor = buyerMember;
-    expect(can(anyActor, "g0.ping")).toBe(true);
-    expect(can(anyActor, "g0.ping", { orgId: anyActor.orgId })).toBe(true);
-    expect(can(anyActor, "g0.ping", { orgId: "somebody-else" })).toBe(false);
+    expect(can(anyActor, "org.switchActive")).toBe(true);
+    expect(can(anyActor, "org.switchActive", { orgId: anyActor.orgId })).toBe(
+      true,
+    );
+    expect(can(anyActor, "org.switchActive", { orgId: "somebody-else" })).toBe(
+      false,
+    );
   });
 });
 
