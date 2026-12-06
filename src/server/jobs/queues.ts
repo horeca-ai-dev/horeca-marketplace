@@ -89,6 +89,11 @@ export const queues = {
    * payload is empty — the processor asks every approved supplier about its active products.
    */
   "stock.sync": z.strictObject({}),
+  /**
+   * Cancels card parts not paid in time (D15-B0). Scheduled by the worker every 5 minutes; the payload is empty — the
+   * processor finds the due orders itself and asks the gateway before it cancels anything.
+   */
+  "payment.expire": z.strictObject({}),
   "search.sync": z.union([
     z.strictObject({ productId: z.uuid() }),
     z.strictObject({ supplierOrgId: z.string().min(1).max(64) }),
