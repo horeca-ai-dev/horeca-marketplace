@@ -628,8 +628,6 @@ const COVERED_ELSEWHERE: Record<string, string> = {
     "place-order.test.ts: placeOrder takes the actor, not a transaction (the stock check is an external call before it, rule 11), so it cannot run in a rolled-back transaction; suppliers and the platform → not found there",
   "payment.payByCard":
     "pay-order.test.ts: payOrder calls the gateway after its transaction commits; suppliers and the platform → not found there, another buyer's order in place-order.test.ts",
-  "g0.ping":
-    "the G0 throwaway page — not in the document (policy-matrix.test.ts: NOT_IN_DOCUMENT); deleted with the page",
 };
 
 // ── Running one call ────────────────────────────────────────────────────────────────────────────

@@ -42,7 +42,7 @@ const NOT_IN_CODE: Record<string, string> = {
 };
 
 /** In `PERMISSIONS` but not in the document. */
-const NOT_IN_DOCUMENT = ["g0.ping"];
+const NOT_IN_DOCUMENT: string[] = [];
 
 const KINDS: ResourceKind[] = ["none", "own", "foreign"];
 const checked = [...documented].filter(([name]) => !(name in NOT_IN_CODE));

@@ -14,11 +14,13 @@
 #     recreated by every deploy and must never block one (CLAUDE.md → Health)
 #   2 sign-up  (/api/auth/sign-up/email, Origin = base URL) → 200
 #   3 sign-in  (/api/auth/sign-in/email, trusted Origin) → 200 + session cookie
-#   4 /g0-check with the cookie → 200, and the server sees the session ("no-organization")
-#   5 the page's Server Action ID is found in its client JS
-#   6 the Server Action, same Origin → 200 + next-safe-action envelope with UNAUTHENTICATED
-#     (the user has no organization: only our registration creates one, and its form is D4-A3)
+#   4 /complete-setup with the cookie → 200 and its title: the page renders only for a signed-in user WITHOUT
+#     a company (anybody else is redirected), so the server recognised the session
+#   5 the page's Server Action (completeCompanySetupAction) ID is found in its client JS
+#   6 the Server Action, same Origin, with an empty company → 200 + next-safe-action envelope with
+#     validationErrors (it reached the action; nothing is created)
 #   7 the Server Action, foreign Origin → refused by Next.js (serverActions.allowedOrigins)
+#   (Until 06.12 steps 4–7 used the G0 throwaway page /g0-check, removed after the mentors' review.)
 #   8 wrong password → 401
 set -euo pipefail
 
@@ -86,22 +88,22 @@ else
   fail "3 sign-in → $code $(snippet)"
 fi
 
-# 4 ── the G0 page sees the session ────────────────────────────────────────────────────────────────
-code="$(http "$base/g0-check")"
+# 4 ── a page for signed-in users without a company sees the session ──────────────────────────────
+code="$(http "$base/complete-setup")"
 cp "$body" "$work/page.html"
-if [[ $code == 200 ]] && grep -q 'no-organization' "$work/page.html"; then
-  pass "4 /g0-check → 200, session recognised (no-organization)"
+if [[ $code == 200 ]] && grep -q 'Završite podešavanje firme' "$work/page.html"; then
+  pass "4 /complete-setup → 200, session recognised (no company yet)"
 else
-  fail "4 /g0-check → $code (expected 200 with 'no-organization')"
+  fail "4 /complete-setup → $code (expected 200 with the page's title)"
 fi
 
 # 5 ── find the Server Action's ID in the page's client chunks ─────────────────────────────────────
-# Next.js compiles the client import into createServerReference("<id>", …, "pingAction").
+# Next.js compiles the client import into createServerReference("<id>", …, "completeCompanySetupAction").
 action_id=""
 while read -r chunk; do
   [[ -n $chunk ]] || continue
   [[ $(http "$base$chunk") == 200 ]] || continue
-  action_id="$(grep -aoE '"[0-9a-f]{40,}",[^"]{0,200}"pingAction"' "$body" | head -n1 | grep -oE '[0-9a-f]{40,}' || true)"
+  action_id="$(grep -aoE '"[0-9a-f]{40,}",[^"]{0,200}"completeCompanySetupAction"' "$body" | head -n1 | grep -oE '[0-9a-f]{40,}' || true)"
   [[ -n $action_id ]] && break
 done < <(grep -oE '/_next/static/chunks/[A-Za-z0-9_.~-]+\.js' "$work/page.html" | sort -u)
 if [[ -n $action_id ]]; then
@@ -111,23 +113,23 @@ else
 fi
 
 call_action() {
-  http -X POST "$base/g0-check" -H "Origin: $1" -H "Next-Action: $action_id" \
+  http -X POST "$base/complete-setup" -H "Origin: $1" -H "Next-Action: $action_id" \
     -H 'Accept: text/x-component' -H 'Content-Type: text/plain;charset=UTF-8' \
-    --data '[{"note":"smoke"}]'
+    --data '[{}]'
 }
 
 # 6 ── the Server Action, same Origin ──────────────────────────────────────────────────────────────
 if [[ -n $action_id ]]; then
   code="$(call_action "$base")"
-  if [[ $code == 200 ]] && grep -q '"serverError":{"ok":false,"code":"UNAUTHENTICATED"' "$body"; then
-    pass "6 Server Action → 200, envelope UNAUTHENTICATED (reached the actor middleware)"
+  if [[ $code == 200 ]] && grep -q '"validationErrors":' "$body"; then
+    pass "6 Server Action → 200, envelope with validationErrors (reached the action, nothing created)"
   else
     fail "6 Server Action → $code $(snippet)"
   fi
 
   # 7 ── the Server Action, foreign Origin (CSRF) ────────────────────────────────────────────────
   code="$(call_action "https://evil.example")"
-  if [[ $code != 200 ]] && ! grep -q '"serverError"' "$body"; then
+  if [[ $code != 200 ]] && ! grep -q -E '"(serverError|validationErrors)"' "$body"; then
     pass "7 Server Action from a foreign Origin refused ($code)"
   else
     fail "7 Server Action from a foreign Origin → $code $(snippet)"
