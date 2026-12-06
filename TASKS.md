@@ -245,7 +245,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **D16-B1** (B · 3h) *(012 est.)* Payment handling + tests for the new outcomes (3-D Secure return, insufficient funds, processing error / timeout).
 - [ ] **D16-B2** (B · 0.5h) *(012 est.)* Buffer: spill-over from week 2 (the rest of the buffer went to D16-B0).
 - [ ] **D16-A1** (A · 3h) *(012 est.)* Return / status page and checkout UI for those outcomes.
-- [ ] **D16-A2** (A · 2h) *(012 est.)* Design pass against the D4-A0 direction (spill-over from week 2 first).
+- [x] **D16-A2** (A · 2h) *(012 est.)* Design pass against the D4-A0 direction (spill-over from week 2 first). *Done (UI and messages only; audit by reading the code, 12 findings, 9 chosen): **supplier home** — `/supplier` was still the D4-A1 placeholder; a supplier now starts on `/supplier/orders` (`homeOf`, `src/lib/auth/destination.ts`: login, registration, organization switch and the logo go there directly; `/supplier` only redirects; no dashboard in the MVP) and the „Pregled" entry is gone; the three `[...slug]` routes only answer the area's not-found page (kept, not deleted: without them an unknown address gets the root not-found page, outside the area's guard and shell), `PlaceholderPage` deleted · **required marker** „(obavezno)" from `required` on `TextField` / `Field`, optional unified to „(neobavezno)", no marker where every field is required; required checkbox attributes say „obavezno za aktiviranje" + that not ticked means „ne" · **toast** when a cart line is removed · **quantity stepper** states its minimum / maximum · **text links** one definition (`text-link.ts`): always underlined, 44 px on touch · **import**: the disabled template button has its reason · `DESIGN.md`: text link, markers, panel section heading 16 / 500. Not built → D20-A1.*
 - *A ≈ 6h, B ≈ 6h.*
 
 ### D17 · Wed 09.12 — S3 AI normalisation
@@ -279,7 +279,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **S7-A1** (A · 2h) Members page + accept-invitation page.
 
 ### D20 · Sat 12.12 — Polish & docs
-- [ ] **D20-A1** (A · 4h) UX pass on all screens (loading / empty / error states, 360 / 768 widths, accessibility fixes).
+- [ ] **D20-A1** (A · 4h) UX pass on all screens (loading / empty / error states, 360 / 768 widths, accessibility fixes). *From the D16-A2 audit: (a) no `loading.tsx` for the buyer product page, `/buyer/company`, `/supplier/company`; (b) `tabular-nums` written by hand in the admin suppliers table, the import report's counts and the two upload percentages — give `DataTable` a column flag instead; (c) empty states without a next step: admin suppliers, supplier imports, admin categories.*
 - [ ] **D20-B1** (B · 3h) Bug fixes from the pass; money regression run across all order sources.
 - [ ] **D20-AB1** (A+B · 2h) Specification as-built, README (limitations, AI evaluation, cost), diagrams regenerated.
 - [ ] **D20-AB2** (A+B · 2h) 10-minute presentation slides (problem, architecture, decisions, limitations, learnings).
