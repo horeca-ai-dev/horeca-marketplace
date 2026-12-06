@@ -53,7 +53,7 @@ import {
   reactivateCategory,
   renameCategory,
 } from "@/server/domain/categories";
-import { createSupplier } from "@/server/domain/suppliers";
+import { createSupplier, listSuppliers } from "@/server/domain/suppliers";
 import {
   addCartItem,
   getCart,
@@ -413,6 +413,11 @@ const CASES: Case[] = [
           email: `vlasnik-${unique()}@example.test`,
         },
       }),
+  },
+  {
+    action: "supplier.list",
+    target: "context",
+    call: (tx, a) => listSuppliers(tx, a),
   },
   {
     action: "category.create",

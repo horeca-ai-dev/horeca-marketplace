@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { ibanSchema } from "./company";
+import type { SupplierStatus } from "./ledger";
 import { companySchema } from "./registration";
 
 /** How long the set-password link of a new supplier works (a normal password reset: one hour). */
@@ -33,4 +34,31 @@ export type CreatedSupplier = {
   setPasswordUrl: string;
   /** ISO 8601. */
   setPasswordExpiresAt: string;
+};
+
+/** The admin's supplier list (D16-A0; matrix: supplier.list — the platform only), by legal name. */
+export const listSuppliersSchema = z.strictObject({
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(100).default(25),
+});
+
+export type ListSuppliersInput = z.input<typeof listSuppliersSchema>;
+
+/** A row of the supplier list: company data only — nothing about the owner, the set-password token or the IBAN. */
+export type SupplierListRow = {
+  supplierId: string;
+  legalName: string;
+  taxId: string;
+  city: string;
+  contactEmail: string;
+  status: SupplierStatus;
+  /** ISO 8601. */
+  createdAt: string;
+};
+
+export type SupplierListPage = {
+  items: SupplierListRow[];
+  total: number;
+  page: number;
+  pageSize: number;
 };
