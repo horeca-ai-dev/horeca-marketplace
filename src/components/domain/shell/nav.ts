@@ -1,9 +1,10 @@
 /**
  * The navigation of the three areas, as data (DESIGN.md → Screens). One list feeds the sidebar /
- * header row, the mobile sheet and the placeholder pages, so they cannot drift apart.
+ * header row and the mobile sheet, so they cannot drift apart.
  *
- * `labelKey` is a key of the message catalogue (type-checked). The first entry of an area is its
- * home page (`/buyer`, `/supplier`, `/admin`).
+ * `labelKey` is a key of the message catalogue (type-checked). An area's `home` is where its users
+ * start and where the logo leads (`homeOf`, src/lib/auth/destination.ts): the first entry for buyers
+ * and the admin; for suppliers the sub-orders list — /supplier has no screen of its own (D16-A2).
  */
 import {
   Building2,
@@ -20,6 +21,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { MessageKeys, Messages, NestedKeyOf } from "next-intl";
+import { homeOf } from "@/lib/auth/destination";
 
 export type Area = "buyer" | "supplier" | "admin";
 
@@ -41,7 +43,7 @@ export const AREAS: Record<
   }
 > = {
   buyer: {
-    home: "/buyer",
+    home: homeOf("/buyer"),
     orgTypeKey: "orgType.buyer",
     nav: [
       { href: "/buyer", labelKey: "nav.buyer.catalogue", icon: LayoutGrid },
@@ -63,14 +65,9 @@ export const AREAS: Record<
     ],
   },
   supplier: {
-    home: "/supplier",
+    home: homeOf("/supplier"),
     orgTypeKey: "orgType.supplier",
     nav: [
-      {
-        href: "/supplier",
-        labelKey: "nav.supplier.dashboard",
-        icon: LayoutDashboard,
-      },
       {
         href: "/supplier/products",
         labelKey: "nav.supplier.products",
@@ -104,7 +101,7 @@ export const AREAS: Record<
     ],
   },
   admin: {
-    home: "/admin",
+    home: homeOf("/admin"),
     orgTypeKey: "orgType.platform",
     nav: [
       { href: "/admin", labelKey: "nav.admin.overview", icon: LayoutDashboard },
@@ -133,10 +130,10 @@ export const AREAS: Record<
 };
 
 /**
- * Is this entry the current page? The area's home matches only itself; every other entry also
- * matches the pages below it (/buyer/orders/123 keeps "Porudžbine" active).
+ * Is this entry the current page? The area's root (/buyer, /admin) matches only itself; every other
+ * entry also matches the pages below it (/buyer/orders/123 keeps "Porudžbine" active).
  */
 export function isActive(area: Area, href: string, pathname: string): boolean {
-  if (href === AREAS[area].home) return pathname === href;
+  if (href === `/${area}`) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

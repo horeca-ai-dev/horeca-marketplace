@@ -35,7 +35,6 @@
       "company": "Firma i lokacije"
     },
     "supplier": {
-      "dashboard": "Pregled",
       "products": "Proizvodi",
       "import": "Uvoz CSV-a",
       "orders": "Porudžbine",
@@ -178,9 +177,6 @@
         "invalid": "Telefon može imati najviše 50 znakova."
       }
     }
-  },
-  "placeholder": {
-    "description": "Ovaj ekran još nije izrađen."
   },
   "status": {
     "subOrder": {

@@ -37,7 +37,7 @@ import {
   clearCompanyDraft,
   saveCompanyDraft,
 } from "@/lib/auth/company-draft";
-import { areaFor } from "@/lib/auth/destination";
+import { areaFor, homeOf } from "@/lib/auth/destination";
 import {
   ACCOUNT_FIELDS,
   COMPANY_FIELDS,
@@ -148,7 +148,7 @@ export function RegisterForm() {
     if (result?.data) {
       clearCompanyDraft(browserDraftStorage());
       setRedirecting(true);
-      loadPage(areaFor(result.data.type));
+      loadPage(homeOf(areaFor(result.data.type)));
       return;
     }
     if (result?.validationErrors) {
