@@ -34,6 +34,7 @@ export const PERMISSIONS = {
   "supplierProfile.viewBankDetails": { supplier: "owner", platform: "any" },
   "supplierProfile.updateBankDetails": { supplier: "owner" },
   "supplier.create": platformOnly,
+  "supplier.list": platformOnly,
   "supplier.suspend": platformOnly,
   "supplier.reinstate": platformOnly,
   "supplier.setCommissionOverride": platformOnly,

@@ -102,6 +102,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `supplier.approve` | P | — | `pending`; IBAN present | ✓ |
 | `supplier.reject` | P | — | `pending`; reason required | ✓ |
 | `supplier.create` | P | — | decision 012 §8 (D16-B0): user (no password, no session) + organization + owner + profile `approved` in one transaction; owner e-mail free (409 `EMAIL_TAKEN`), supplier tax ID free (409 `TAX_ID_TAKEN`); set-password link valid 7 days, shown once and e-mailed | ✓ |
+| `supplier.list` | P | — | D16-A0: read-only, every supplier in every status by legal name, paged; company data from `org_profiles` only (no owner, no set-password token, no IBAN) | — |
 | `supplier.suspend` | P | — | `approved` | ✓ |
 | `supplier.reinstate` | P | — | `suspended` → `approved` | ✓ |
 | `supplier.setCommissionOverride` | P | — | — | ✓ |
