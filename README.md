@@ -397,6 +397,39 @@ flowchart LR
 
 **Meilisearch:** for now the app uses the master key (`MEILI_API_KEY` = `MEILI_MASTER_KEY`). TODO when search lands: a scoped key.
 
+### Laptop fallback (demo, D14-AB1)
+If the server or the network fails during the demo, the **same image as production** runs on one computer with `deploy/compose.yml` and the generated seed (no scraped products). Compose project `horeca-laptop`, its own volumes — the local dev services (`docker-compose.dev.yml`) and their data are not touched. Tested on 06.12.2026 (Windows, Git Bash, Docker Desktop; image of v0.24.0): health all `ok`, a card order paid on the hosted page, its pro-forma PDF and the e-mails in Mailpit. About 2 GB of memory; the image is ≈ 2 GB to pull. *Not tested without a network.*
+
+Once (from the repository root, Git Bash):
+```
+cp deploy/env.laptop.example deploy/.env.laptop     # then replace every change-me-… (openssl rand -hex 16)
+export MSYS_NO_PATHCONV=1                            # Git Bash only: keeps container paths such as /garage
+export IMAGE_TAG=$(git rev-list -n 1 v0.24.0)        # the full SHA production runs (gh release list)
+lc() { docker compose --project-name horeca-laptop --env-file deploy/.env.laptop -f deploy/compose.yml "$@"; }
+
+lc --profile migrate pull
+lc up --detach --wait postgres
+lc up --detach meilisearch mailpit garage mock-services
+lc run --rm -T migrate
+COMPOSE_FILE=deploy/compose.yml COMPOSE_PROJECT_NAME=horeca-laptop ENV_FILE=deploy/.env.laptop scripts/garage-setup.sh
+#   → put the two printed S3_* lines into deploy/.env.laptop (shown only once)
+lc up --detach web worker
+curl -s http://127.0.0.1:3101/api/health            # every check "ok"
+docker run --rm --network horeca-laptop_default --env-file deploy/.env.laptop \
+  ghcr.io/horeca-ai-dev/horeca-marketplace:$IMAGE_TAG node dist/seed.mjs
+docker run --rm --network horeca-laptop_default --env-file deploy/.env.laptop \
+  ghcr.io/horeca-ai-dev/horeca-marketplace:$IMAGE_TAG node dist/search-reindex.mjs
+```
+The worker then needs about two minutes for the images, the seeded orders' PDFs and e-mails.
+
+| What | Where |
+|---|---|
+| App | http://localhost:3101 — the demo accounts from "Demo accounts" with the README password (`APP_ENV=local`) |
+| Hosted card page | http://127.0.0.1:3112/gateway/pay/… (no Nginx here; the checkout sends the browser there) |
+| Mailpit | http://127.0.0.1:8126/_mail/ |
+
+Afterwards and on the demo day (in a new shell, set `MSYS_NO_PATHCONV`, `IMAGE_TAG` and `lc` again): `lc stop` keeps the data · `lc start`, then the health check · newer image: new `IMAGE_TAG`, `lc --profile migrate pull`, `lc run --rm -T migrate`, `lc up --detach` · remove everything: `lc --profile migrate down --volumes` (laptop data only).
+
 ### GitHub setup (once)
 Environment **`staging`** (Settings → Environments; deployment branches: `main` only) with these secrets:
 
