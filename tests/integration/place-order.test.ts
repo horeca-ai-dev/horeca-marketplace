@@ -1291,6 +1291,59 @@ describe('card payment: started after the checkout, picked up again by "Platite"
     });
   });
 
+  it("the gateway restarted and lost the attempt's payment: a NEW attempt, and paying it is booked (issue 271)", async () => {
+    const order = await cardOrder();
+    const [first] = await paymentsOf(order.id);
+    // mock-services keeps payments in memory: after a restart (any deploy) the same Idempotency-Key opens a NEW
+    // payment, with another id than the one our attempt holds.
+    const restarted = createGateway({
+      publicUrl: "http://gateway.test",
+      webhookSecret: "w".repeat(32),
+      log: silent,
+      fetch: async () => new Response(null, { status: 200 }),
+    });
+    const viaRestarted: PaymentProvider = {
+      ...httpPaymentProvider,
+      createPayment: async (request, key) =>
+        restarted.createPayment({ ...request, currency: "EUR" }, key),
+      getPayment: async (id) => restarted.getPayment(id) ?? null,
+    };
+
+    const answer = await payOrder(
+      aOwner,
+      { orderId: order.id },
+      { provider: viaRestarted },
+    );
+    const rows = await paymentsOf(order.id);
+    expect(rows.map((r) => [r.id, r.status, r.providerRef])).toEqual([
+      [first!.id, "pending", first!.providerRef],
+      [rows[1]!.id, "pending", expect.stringMatching(/^pay_/)],
+    ]);
+    const fresh = restarted.getPayment(rows[1]!.providerRef!)!;
+    expect(fresh.reference).toBe(rows[1]!.id);
+    expect(answer).toEqual({
+      status: "redirect",
+      redirectUrl: fresh.hostedUrl,
+    });
+
+    // The buyer pays on that page: the worker matches the event to the new attempt and books it.
+    restarted.payWithCard(fresh.id, TEST_CARDS.success);
+    expect(
+      await processPaymentEvent(
+        {
+          eventId: `evt_test${randomBytes(6).toString("hex")}`,
+          paymentId: fresh.id,
+        },
+        { provider: viaRestarted },
+      ),
+    ).toBe("succeeded");
+    const [after] = await owner
+      .select({ s: orders.paymentStatus })
+      .from(orders)
+      .where(eq(orders.id, order.id));
+    expect(after!.s).toBe("paid");
+  });
+
   it("an open attempt for an amount no longer due (a card part cancelled since) or one already `failed` is not reused", async () => {
     await fill(aMember, [
       ["AL-1", 2],
