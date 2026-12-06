@@ -1605,13 +1605,37 @@
       "description": "Porudžbina {number}",
       "confirming": {
         "title": "Čekamo potvrdu plaćanja",
-        "text": "Banka je prihvatila karticu. Čekamo njenu potvrdu za {amount} — obično stiže za nekoliko sekundi, a ova stranica se sama osvježava.",
-        "slow": "Potvrda traje duže nego obično. Status plaćanja možete provjeriti i kasnije, u Vašim porudžbinama.",
+        "text": "Banka je prihvatila karticu. Čekamo njenu potvrdu za {amount} — obično stiže za nekoliko sekundi, a ova stranica se sama osvježava."
+      },
+      "processing": {
+        "title": "Banka još obrađuje plaćanje",
+        "text": "Banka još nije odgovorila da li je plaćanje za {amount} prihvaćeno. Ova stranica se sama osvježava svake 2 sekunde i prikazaće ishod čim stigne — ne morate je ponovo učitavati."
+      },
+      "waiting": {
+        "slow": "Odgovor traje duže nego obično. Status plaćanja možete provjeriti i kasnije, u Vašim porudžbinama.",
         "refresh": "Provjerite ponovo"
       },
       "declined": {
-        "title": "Kartica je odbijena",
-        "text": "Banka je odbila karticu. Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen."
+        "card_declined": {
+          "title": "Kartica je odbijena",
+          "text": "Banka je odbila karticu. Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen."
+        },
+        "insufficient_funds": {
+          "title": "Nema dovoljno sredstava na kartici",
+          "text": "Na kartici nema dovoljno sredstava. Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen. Platite ponovo drugom karticom ili kada na kartici bude dovoljno sredstava."
+        },
+        "authentication_failed": {
+          "title": "Potvrda banke nije uspjela",
+          "text": "Plaćanje nije potvrđeno kod banke (3-D Secure). Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen. Platite ponovo i potvrdite plaćanje kod banke."
+        },
+        "processing_error": {
+          "title": "Banka nije obradila plaćanje",
+          "text": "Banka nije mogla da obradi plaćanje. Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen. Platite ponovo."
+        },
+        "timeout": {
+          "title": "Banka nije odgovorila na vrijeme",
+          "text": "Banka nije odgovorila na vrijeme. Dio porudžbine koji se plaća karticom ({amount}) nije plaćen i novac nije naplaćen. Platite ponovo."
+        }
       },
       "unpaid": {
         "title": "Plaćanje nije završeno",
