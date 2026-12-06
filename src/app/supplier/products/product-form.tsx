@@ -422,6 +422,7 @@ export function ProductForm({
             id={fieldId("unit")}
             label={t("products.form.fields.unit.label")}
             error={baseError("unit")}
+            required
           >
             {(fieldProps) => (
               <Controller
@@ -503,6 +504,7 @@ export function ProductForm({
             label={t("products.form.fields.vatRateBps.label")}
             help={t("products.form.fields.vatRateBps.help")}
             error={baseError("vatRateBps")}
+            required
           >
             {(fieldProps) => (
               <Controller
@@ -554,6 +556,7 @@ export function ProductForm({
               : t("products.form.fields.categoryId.help")
           }
           error={baseError("categoryId")}
+          required
         >
           {(fieldProps) => (
             <Controller
@@ -570,7 +573,6 @@ export function ProductForm({
                     {...fieldProps}
                     ref={field.ref}
                     onBlur={field.onBlur}
-                    aria-required="true"
                   >
                     <SelectValue
                       placeholder={t(

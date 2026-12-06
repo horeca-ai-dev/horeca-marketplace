@@ -104,6 +104,7 @@ export function LoginForm() {
         type="email"
         autoComplete="email"
         required
+        requiredMark={false}
         error={errorText("email")}
         {...register("email")}
       />
@@ -112,6 +113,7 @@ export function LoginForm() {
         label={t("auth.fields.password.label")}
         autoComplete="current-password"
         required
+        requiredMark={false}
         error={errorText("password")}
         {...register("password")}
       />

@@ -189,6 +189,7 @@ export function IbanForm({
         autoComplete="off"
         spellCheck={false}
         required
+        requiredMark={false}
       />
       <div className="grid gap-2 sm:grid-cols-2">
         <SubmitButton

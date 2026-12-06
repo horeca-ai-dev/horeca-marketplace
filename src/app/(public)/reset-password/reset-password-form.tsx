@@ -113,6 +113,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         help={t("auth.fields.password.help")}
         autoComplete="new-password"
         required
+        requiredMark={false}
         error={passwordError}
         {...register("password", {
           // A changed password makes an earlier "mismatch" stale: check the repeat field again.
@@ -124,6 +125,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         label={t("auth.fields.passwordConfirm.label")}
         autoComplete="new-password"
         required
+        requiredMark={false}
         error={confirmError}
         {...register("passwordConfirm")}
       />

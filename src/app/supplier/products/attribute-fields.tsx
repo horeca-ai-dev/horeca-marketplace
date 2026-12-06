@@ -11,6 +11,8 @@
  *
  * A `required` attribute is marked "obavezno za aktiviranje": the server asks for it only on an ACTIVE
  * product (a draft may be incomplete), and the form's validation follows the same rule.
+ * A required BOOLEAN is marked the same way, with one more line: a checkbox always has an answer (not ticked is
+ * "no"), so the marker must not read as "tick this to activate" (D16-A2).
  *
  * Values live in the parent's React Hook Form under `attributes.<key>`; this component only draws.
  */
@@ -174,21 +176,34 @@ export function AttributeFields({
                 control={control}
                 name={name}
                 render={({ field }) => (
-                  // The label wraps the box: the whole line is the (≥ 44 px) touch target. `md:mt-6`
-                  // puts it on the line of its neighbour's control, below that field's label.
-                  <label className="flex min-h-(--control-h) items-center gap-3 text-sm font-medium md:mt-6">
-                    <Checkbox
-                      id={id}
-                      checked={field.value === true}
-                      onCheckedChange={(checked) =>
-                        field.onChange(checked === true)
-                      }
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                      disabled={field.disabled}
-                    />
-                    {def.label}
-                  </label>
+                  // `md:mt-6` puts the box on the line of its neighbour's control, below that field's label.
+                  <div className="flex flex-col gap-1 md:mt-6">
+                    {/* The label wraps the box: the whole line is the (≥ 44 px) touch target. */}
+                    <label className="flex min-h-(--control-h) items-center gap-3 text-sm font-medium">
+                      <Checkbox
+                        id={id}
+                        checked={field.value === true}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                        disabled={field.disabled}
+                        aria-describedby={
+                          def.required ? `${id}-help` : undefined
+                        }
+                      />
+                      {label(def)}
+                    </label>
+                    {def.required ? (
+                      <p
+                        id={`${id}-help`}
+                        className="text-sm text-muted-foreground"
+                      >
+                        {t("booleanHelp")}
+                      </p>
+                    ) : null}
+                  </div>
                 )}
               />
             );

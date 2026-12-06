@@ -142,6 +142,7 @@ export function RecordAmount({
             <TextField
               id={amountId}
               label={t("record.amount.label")}
+              required
               help={
                 maxCents === undefined
                   ? t("record.amount.help")
