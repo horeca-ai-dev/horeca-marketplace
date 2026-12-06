@@ -1085,6 +1085,22 @@
       }
     }
   },
+  "adminSuppliers": {
+    "description": "Svi dobavljači na platformi. Dobavljači se ne registruju sami: Vi kreirate firmu i nalog njenog vlasnika.",
+    "create": "Kreirajte dobavljača",
+    "table": {
+      "caption": "Dobavljači",
+      "columns": {
+        "supplier": "Dobavljač",
+        "taxId": "PIB",
+        "city": "Grad",
+        "contactEmail": "Kontakt e-mail",
+        "status": "Status",
+        "created": "Kreiran"
+      },
+      "empty": "Još nema dobavljača. Prvog dodajete dugmetom „Kreirajte dobavljača”."
+    }
+  },
   "adminCategories": {
     "description": "Stablo kategorija kataloga, najviše tri nivoa. Proizvodi se nalaze samo u kategorijama bez potkategorija.",
     "add": "Dodajte kategoriju",
