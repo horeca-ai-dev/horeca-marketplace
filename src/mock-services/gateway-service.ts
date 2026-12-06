@@ -11,6 +11,11 @@
  * delays (default 0 s, 5 s, 30 s = three attempts); our platform answers non-2xx while it does not know the payment
  * yet, and the retry covers that. Every attempt is signed anew with the current time; the event id stays the same.
  *
+ * The other test cards (D15-A2; the outcome table is in `gateway-types.ts`): insufficient funds and processing error
+ * are declined at once with their `failureCode`; the 3-D Secure card only remembers that a challenge is open (a flag,
+ * not the number) until `completeChallenge`; the timeout card answers nothing final and is declined with `timeout`
+ * after PROCESSING_TIMEOUT_MS by a timer in memory — nothing waits on it, and a restart loses it with the payment.
+ *
  * Refunds (D12-B1): a succeeded payment can be refunded in parts up to its amount; each refund is made at once and
  * sends its own `refund.succeeded` event the same way.
  */
@@ -18,11 +23,14 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import type { Logger } from "@/server/logger";
 import {
   TEST_CARDS,
+  type ChallengeResult,
   type CreatePaymentInput,
   type Gateway,
   type GatewayEvent,
+  type GatewayFailureCode,
   type GatewayPayment,
   type GatewayPaymentStatus,
+  type GatewayPaymentStep,
   type GatewayRefund,
   type PayWithCardResult,
   type RefundResult,
@@ -37,6 +45,8 @@ export type GatewayOptions = {
   log: Logger;
   /** Waits before each delivery attempt of one event; the default is 0 s, 5 s, 30 s (three attempts). */
   retryDelaysMs?: readonly number[];
+  /** How long the timeout card stays without a result; PROCESSING_TIMEOUT_MS by default (tests shorten it). */
+  processingTimeoutMs?: number;
   /** Injected for tests; the global `fetch` by default. */
   fetch?: typeof fetch;
   /** Injected for tests; `Date.now` by default. */
@@ -49,10 +59,40 @@ export class IdempotencyConflict extends Error {}
 export const DEFAULT_RETRY_DELAYS_MS = [0, 5_000, 30_000] as const;
 /** One delivery attempt may take this long before it counts as failed. */
 export const CALLBACK_TIMEOUT_MS = 5_000;
+/**
+ * The timeout card: declined with `timeout` this long after the card was entered (D15-A2). Long enough for our
+ * platform's return page to show "no result yet", short enough for a demo, far below the 30-minute payment expiry.
+ */
+export const PROCESSING_TIMEOUT_MS = 10_000;
+
+/** The cards that complete the payment at once: its status and why. */
+const IMMEDIATE: Readonly<
+  Record<
+    string,
+    {
+      status: "succeeded" | "declined";
+      failureCode: GatewayFailureCode | null;
+    }
+  >
+> = {
+  [TEST_CARDS.success]: { status: "succeeded", failureCode: null },
+  [TEST_CARDS.declined]: { status: "declined", failureCode: "card_declined" },
+  [TEST_CARDS.insufficientFunds]: {
+    status: "declined",
+    failureCode: "insufficient_funds",
+  },
+  [TEST_CARDS.processingError]: {
+    status: "declined",
+    failureCode: "processing_error",
+  },
+};
 
 type StoredPayment = {
   id: string;
   status: GatewayPaymentStatus;
+  /** Meaningful while `requires_card` only. */
+  step: GatewayPaymentStep;
+  failureCode: GatewayFailureCode | null;
   input: CreatePaymentInput;
   createdAt: Date;
   completedAt: Date | null;
@@ -96,6 +136,8 @@ export function createGateway(options: GatewayOptions): Gateway {
   const fetchFn = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
   const delays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+  const processingTimeoutMs =
+    options.processingTimeoutMs ?? PROCESSING_TIMEOUT_MS;
   const base = options.publicUrl.replace(/\/+$/, "");
   let lastEvent: { event: GatewayEvent; callbackUrl: string } | null = null;
 
@@ -105,6 +147,8 @@ export function createGateway(options: GatewayOptions): Gateway {
   const view = (p: StoredPayment): GatewayPayment => ({
     id: p.id,
     status: p.status,
+    step: p.status === "requires_card" ? p.step : null,
+    failureCode: p.failureCode,
     amountCents: p.input.amountCents,
     currency: p.input.currency,
     reference: p.input.reference,
@@ -117,10 +161,19 @@ export function createGateway(options: GatewayOptions): Gateway {
     refunds: p.refunds.map((r) => ({ ...r })),
   });
 
+  /**
+   * The return URL with `?payment=&status=`: the final status, or `processing` while the timeout card's wait runs.
+   * `&reason=` only for the failures of D15-A2 — a plain declined card redirects exactly as before.
+   */
   const redirectOf = (p: StoredPayment): string => {
     const url = new URL(p.input.returnUrl);
     url.searchParams.set("payment", p.id);
-    url.searchParams.set("status", p.status);
+    url.searchParams.set(
+      "status",
+      p.status === "requires_card" ? "processing" : p.status,
+    );
+    if (p.failureCode && p.failureCode !== "card_declined")
+      url.searchParams.set("reason", p.failureCode);
     return url.toString();
   };
 
@@ -181,6 +234,41 @@ export function createGateway(options: GatewayOptions): Gateway {
     return false;
   }
 
+  /** Makes an open payment final and starts its signed callback (with its retries) without waiting for it. */
+  function complete(
+    payment: StoredPayment,
+    status: "succeeded" | "declined",
+    failureCode: GatewayFailureCode | null,
+  ) {
+    payment.status = status;
+    payment.failureCode = failureCode;
+    payment.completedAt = new Date(now());
+    const event: GatewayEvent = {
+      id: newId("evt"),
+      type: status === "succeeded" ? "payment.succeeded" : "payment.failed",
+      created: payment.completedAt.toISOString(),
+      data: {
+        paymentId: payment.id,
+        reference: payment.input.reference,
+        status,
+        failureCode,
+        amountCents: payment.input.amountCents,
+        currency: payment.input.currency,
+      },
+    };
+    lastEvent = { event, callbackUrl: payment.input.callbackUrl };
+    options.log.info(
+      { paymentId: payment.id, status, failureCode, eventId: event.id },
+      "payment completed",
+    );
+    void deliver(event, payment.input.callbackUrl);
+    return {
+      outcome: "completed" as const,
+      status,
+      redirectUrl: redirectOf(payment),
+    };
+  }
+
   return {
     createPayment(input, idempotencyKey) {
       const requestHash = hashOf(input);
@@ -192,6 +280,8 @@ export function createGateway(options: GatewayOptions): Gateway {
       const payment: StoredPayment = {
         id: newId("pay"),
         status: "requires_card",
+        step: "card",
+        failureCode: null,
         input: { ...input },
         createdAt: new Date(now()),
         completedAt: null,
@@ -221,41 +311,57 @@ export function createGateway(options: GatewayOptions): Gateway {
           status: payment.status,
           redirectUrl: redirectOf(payment),
         };
-      const card = normalizeCard(cardNumber);
-      const status =
-        card === TEST_CARDS.success
-          ? "succeeded"
-          : card === TEST_CARDS.declined
-            ? "declined"
-            : null;
-      if (!status) return { outcome: "invalid_card" };
+      // A challenge or the timeout's wait is open: the same answer again, whatever the number is.
+      if (payment.step === "three_d_secure") return { outcome: "challenge" };
+      if (payment.step === "processing")
+        return { outcome: "processing", redirectUrl: redirectOf(payment) };
 
-      payment.status = status;
-      payment.completedAt = new Date(now());
-      const event: GatewayEvent = {
-        id: newId("evt"),
-        type: status === "succeeded" ? "payment.succeeded" : "payment.failed",
-        created: payment.completedAt.toISOString(),
-        data: {
-          paymentId: payment.id,
-          reference: payment.input.reference,
-          status,
-          amountCents: payment.input.amountCents,
-          currency: payment.input.currency,
-        },
-      };
-      lastEvent = { event, callbackUrl: payment.input.callbackUrl };
-      options.log.info(
-        { paymentId: payment.id, status, eventId: event.id },
-        "payment completed",
-      );
+      const card = normalizeCard(cardNumber);
+      if (card === TEST_CARDS.threeDSecure) {
+        // Only the fact is kept — never the number.
+        payment.step = "three_d_secure";
+        options.log.info(
+          { paymentId: payment.id },
+          "3-D Secure challenge opened",
+        );
+        return { outcome: "challenge" };
+      }
+      if (card === TEST_CARDS.timeout) {
+        payment.step = "processing";
+        options.log.info(
+          { paymentId: payment.id, timeoutMs: processingTimeoutMs },
+          "payment processing: no result until the timeout",
+        );
+        // Nothing waits on this timer (the buyer is redirected at once), and it does not keep the process alive.
+        setTimeout(
+          () => complete(payment, "declined", "timeout"),
+          processingTimeoutMs,
+        ).unref();
+        return { outcome: "processing", redirectUrl: redirectOf(payment) };
+      }
+      // `Object.hasOwn`: the number is the buyer's text — "constructor" must not find anything.
+      const immediate = Object.hasOwn(IMMEDIATE, card)
+        ? IMMEDIATE[card]
+        : undefined;
+      if (!immediate) return { outcome: "invalid_card" };
       // The buyer is redirected at once; the callback (with its retries) runs on its own.
-      void deliver(event, payment.input.callbackUrl);
-      return {
-        outcome: "completed",
-        status,
-        redirectUrl: redirectOf(payment),
-      };
+      return complete(payment, immediate.status, immediate.failureCode);
+    },
+
+    completeChallenge(id, decision): ChallengeResult {
+      const payment = payments.get(id);
+      if (!payment) return { outcome: "not_found" };
+      // Completed once: the same answer again (a double submit), whatever the choice is now.
+      if (payment.status !== "requires_card")
+        return {
+          outcome: "completed",
+          status: payment.status,
+          redirectUrl: redirectOf(payment),
+        };
+      if (payment.step !== "three_d_secure") return { outcome: "no_challenge" };
+      return decision === "approve"
+        ? complete(payment, "succeeded", null)
+        : complete(payment, "declined", "authentication_failed");
     },
 
     refundPayment(paymentId, input, idempotencyKey): RefundResult {

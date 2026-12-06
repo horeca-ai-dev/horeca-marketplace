@@ -1,14 +1,19 @@
 /**
  * The mock card gateway's HOSTED CARD PAGE (D10-A3, decision 012 §6; route table in `gateway.ts`):
  *
- *   GET  /gateway/pay/{id}   the card form — or "already completed", or 404
+ *   GET  /gateway/pay/{id}   the card form — or the 3-D Secure challenge, "processing", "already completed", or 404
  *   POST /gateway/pay/{id}   the card form's submit → `payWithCard` → 303 to our platform's return page
+ *                            (the 3-D Secure card: 303 back to this page, which then shows the challenge);
+ *                            the challenge's submit (`challenge=approve|fail`) → `completeChallenge` → 303 (D15-A2)
+ *
+ * Both forms post to the SAME path: our Nginx publishes exactly `/gateway/pay/{id}` and nothing below it.
  *
  * No key: this is the buyer's browser, and the unguessable payment id is the only secret. Plain server-rendered
  * HTML, no JavaScript and no external asset. The texts are the gateway's own (it plays an EXTERNAL system, so they
  * are not in our message catalogues) — Montenegrin, like everything a user sees.
  *
- * It calls ONLY `getPayment` and `payWithCard` and has no state of its own: what it shows is what those two answer.
+ * It calls ONLY `getPayment`, `payWithCard` and `completeChallenge` and has no state of its own: what it shows is
+ * what those answer (which page a `requires_card` payment gets is its `step`).
  * The gateway knows no "expired" payment — expiry is our platform's (D15-B0).
  *
  * CARD NUMBERS ARE NEVER LOGGED OR STORED (CLAUDE.md "Security"). What guarantees it here:
@@ -24,11 +29,21 @@ import { createHash } from "node:crypto";
 import { formatMoney } from "@/lib/format";
 import type { GatewayRequest, GatewayRouteDeps } from "./gateway";
 import { escapeHtml } from "./gateway-api";
-import { TEST_CARDS, type GatewayPayment } from "./gateway-types";
+import {
+  CHALLENGE_DECISIONS,
+  TEST_CARDS,
+  type ChallengeDecision,
+  type GatewayFailureCode,
+  type GatewayPayment,
+} from "./gateway-types";
 import { html, type ApiResponse } from "./response";
 
 /** The form's one field. */
 export const CARD_FIELD = "cardNumber";
+/** The 3-D Secure challenge's field: its two buttons carry `approve` / `fail`. */
+export const CHALLENGE_FIELD = "challenge";
+/** The "processing" page reloads itself this often (no script) until the timeout card's result is there. */
+export const PROCESSING_REFRESH_SECONDS = 3;
 
 const TEXT = {
   banner: "TEST — ne unosite pravu karticu",
@@ -43,6 +58,18 @@ const TEXT = {
   testCards: "Test kartice",
   testCardSuccess: "plaćanje uspijeva",
   testCardDeclined: "kartica se odbija",
+  testCardThreeDSecure: "traži potvrdu banke (3-D Secure)",
+  testCardInsufficientFunds: "nema dovoljno sredstava",
+  testCardProcessingError: "greška u obradi",
+  testCardTimeout: "banka ne odgovara na vrijeme",
+  challengeTitle: "Potvrda banke (3-D Secure)",
+  challengeText:
+    "Banka traži da potvrdite ovo plaćanje. Ovo je testno okruženje: izaberite ishod potvrde.",
+  challengeApprove: "Potvrdite plaćanje",
+  challengeFail: "Odbijte potvrdu",
+  processingTitle: "Obrada plaćanja je u toku",
+  processingText:
+    "Banka još nije odgovorila. Stranica se sama osvježava; možete se i vratiti u prodavnicu — ishod će biti zabilježen.",
   submit: (amount: string) => `Platite ${amount}`,
   errorEmpty: "Unesite broj kartice.",
   errorUnknownCard:
@@ -51,6 +78,14 @@ const TEXT = {
   completedSucceeded:
     "Kartica je prihvaćena. Ovo plaćanje se ne može ponoviti.",
   completedDeclined: "Kartica je odbijena. Ovo plaćanje se ne može ponoviti.",
+  completedInsufficientFunds:
+    "Na kartici nema dovoljno sredstava. Ovo plaćanje se ne može ponoviti.",
+  completedAuthenticationFailed:
+    "Potvrda banke (3-D Secure) nije uspjela. Ovo plaćanje se ne može ponoviti.",
+  completedProcessingError:
+    "Došlo je do greške u obradi plaćanja. Ovo plaćanje se ne može ponoviti.",
+  completedTimeout:
+    "Banka nije odgovorila na vrijeme. Ovo plaćanje se ne može ponoviti.",
   back: "Vratite se u prodavnicu",
   notFoundTitle: "Plaćanje nije pronađeno",
   notFound:
@@ -65,7 +100,7 @@ const TEXT = {
  * layout — a narrow centred card under a bank line — is deliberately not our app's.
  */
 const CSS = `
-:root{--primary:#1f6b4a;--primary-hover:#18573c;--page:#f4f7f5;--card:#fff;--border:#d3dbd6;--fg:#16201b;--muted:#55625b;--negative-bg:#fbe5e2;--negative-text:#9e241c}
+:root{--primary:#1f6b4a;--primary-hover:#18573c;--page:#f4f7f5;--card:#fff;--border:#d3dbd6;--fg:#16201b;--muted:#55625b;--negative-bg:#fbe5e2;--negative-text:#9e241c;--secondary-hover:#eef2f0}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--fg);font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif}
 .banner{position:sticky;top:0;margin:0;padding:.625rem 1rem;background:var(--negative-bg);color:var(--negative-text);border-bottom:2px solid var(--negative-text);font-weight:700;text-align:center}
@@ -85,6 +120,8 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(-
 .error{margin:.5rem 0 0;color:var(--negative-text);font-size:.875rem;font-weight:600}
 button{display:block;width:100%;height:2.75rem;margin-top:1.25rem;border:0;border-radius:6px;background:var(--primary);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 button:hover{background:var(--primary-hover)}
+button.secondary{margin-top:.75rem;border:1px solid var(--border);background:var(--card);color:var(--fg)}
+button.secondary:hover{background:var(--secondary-hover)}
 .cards{margin:1.5rem 0 0;padding:1rem 0 0;border-top:1px solid var(--border);font-size:.875rem}
 .cards h2{margin:0 0 .25rem;font-size:.875rem}
 .cards ul{margin:0;padding:0;list-style:none;color:var(--muted)}
@@ -110,10 +147,10 @@ const PAGE_HEADERS: Record<string, string> = {
 const grouped = (card: string) => card.replace(/(.{4})(?=.)/g, "$1 ");
 
 /** Every page: the fixed banner first, then the bank line and one card. `body` is already escaped HTML. */
-function layout(title: string, body: string): string {
+function layout(title: string, body: string, refreshSeconds?: number): string {
   return `<!doctype html>
 <html lang="sr-Latn-ME"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex">${refreshSeconds ? `\n<meta http-equiv="refresh" content="${refreshSeconds}">` : ""}
 <title>${escapeHtml(title)}</title>
 <style>${CSS}</style></head>
 <body><p class="banner" role="note">${escapeHtml(TEXT.banner)}</p>
@@ -122,8 +159,36 @@ function layout(title: string, body: string): string {
 </body></html>`;
 }
 
-const page = (status: number, title: string, body: string) =>
-  html(status, layout(title, body), PAGE_HEADERS);
+const page = (
+  status: number,
+  title: string,
+  body: string,
+  refreshSeconds?: number,
+) => html(status, layout(title, body, refreshSeconds), PAGE_HEADERS);
+
+/** The payment's description and amount, as every page of an open payment shows them. `amount` is formatted. */
+const summary = (payment: GatewayPayment, amount: string) =>
+  `<dl><dt>${escapeHtml(TEXT.description)}</dt><dd>${escapeHtml(payment.description)}</dd>
+<dt>${escapeHtml(TEXT.amount)}</dt><dd class="amount">${escapeHtml(amount)}</dd></dl>`;
+
+/** The listed test cards, in the order of the outcome table (gateway-types.ts). */
+const TEST_CARD_LIST: readonly (readonly [string, string])[] = [
+  [TEST_CARDS.success, TEXT.testCardSuccess],
+  [TEST_CARDS.declined, TEXT.testCardDeclined],
+  [TEST_CARDS.threeDSecure, TEXT.testCardThreeDSecure],
+  [TEST_CARDS.insufficientFunds, TEXT.testCardInsufficientFunds],
+  [TEST_CARDS.processingError, TEXT.testCardProcessingError],
+  [TEST_CARDS.timeout, TEXT.testCardTimeout],
+];
+
+/** What the "already completed" page says for a declined payment. */
+const DECLINED_TEXT: Record<GatewayFailureCode, string> = {
+  card_declined: TEXT.completedDeclined,
+  insufficient_funds: TEXT.completedInsufficientFunds,
+  authentication_failed: TEXT.completedAuthenticationFailed,
+  processing_error: TEXT.completedProcessingError,
+  timeout: TEXT.completedTimeout,
+};
 
 const messagePage = (status: number, title: string, text: string) =>
   page(
@@ -143,8 +208,7 @@ function formPage(
   const amount = formatMoney(BigInt(payment.amountCents));
   const described = error ? "card-error card-hint" : "card-hint";
   const body = `<h1>${escapeHtml(TEXT.payTitle)}</h1>
-<dl><dt>${escapeHtml(TEXT.description)}</dt><dd>${escapeHtml(payment.description)}</dd>
-<dt>${escapeHtml(TEXT.amount)}</dt><dd class="amount">${escapeHtml(amount)}</dd></dl>
+${summary(payment, amount)}
 <form method="post" action="/gateway/pay/${escapeHtml(payment.id)}" novalidate>
 <label for="card">${escapeHtml(TEXT.cardLabel)}</label>
 <input id="card" name="${CARD_FIELD}" type="text" inputmode="numeric" autocomplete="off" maxlength="32" required autofocus aria-describedby="${described}"${error ? ' aria-invalid="true"' : ""}>
@@ -153,8 +217,7 @@ ${error ? `<p id="card-error" class="error" role="alert">${escapeHtml(error)}</p
 <button type="submit">${escapeHtml(TEXT.submit(amount))}</button>
 </form>
 <div class="cards"><h2>${escapeHtml(TEXT.testCards)}</h2><ul>
-<li><code>${grouped(TEST_CARDS.success)}</code> — ${escapeHtml(TEXT.testCardSuccess)}</li>
-<li><code>${grouped(TEST_CARDS.declined)}</code> — ${escapeHtml(TEXT.testCardDeclined)}</li>
+${TEST_CARD_LIST.map(([card, what]) => `<li><code>${grouped(card)}</code> — ${escapeHtml(what)}</li>`).join("\n")}
 </ul></div>`;
   return page(
     status,
@@ -162,6 +225,52 @@ ${error ? `<p id="card-error" class="error" role="alert">${escapeHtml(error)}</p
     body,
   );
 }
+
+/** The 3-D Secure challenge (D15-A2): one form, two buttons — which one was pressed is the `challenge` field. */
+function challengePage(status: number, payment: GatewayPayment): ApiResponse {
+  const amount = formatMoney(BigInt(payment.amountCents));
+  const [approve, fail] = CHALLENGE_DECISIONS;
+  return page(
+    status,
+    TEXT.challengeTitle,
+    `<h1>${escapeHtml(TEXT.challengeTitle)}</h1>
+${summary(payment, amount)}
+<p>${escapeHtml(TEXT.challengeText)}</p>
+<form method="post" action="/gateway/pay/${escapeHtml(payment.id)}">
+<button type="submit" name="${CHALLENGE_FIELD}" value="${approve}">${escapeHtml(TEXT.challengeApprove)}</button>
+<button type="submit" name="${CHALLENGE_FIELD}" value="${fail}" class="secondary">${escapeHtml(TEXT.challengeFail)}</button>
+</form>`,
+  );
+}
+
+/**
+ * The timeout card's wait (D15-A2): no result yet. The page reloads itself until the payment is final and then
+ * shows "already completed"; the link back says `status=processing`, like the redirect did.
+ */
+function processingPage(deps: GatewayRouteDeps, payment: GatewayPayment) {
+  // As in `completedPage`: with the wait open, `payWithCard` answers the same redirect again and changes nothing.
+  const again = deps.gateway.payWithCard(payment.id, "");
+  const link =
+    again.outcome === "processing" || again.outcome === "completed"
+      ? `<p><a href="${escapeHtml(again.redirectUrl)}">${escapeHtml(TEXT.back)}</a></p>`
+      : "";
+  return page(
+    200,
+    TEXT.processingTitle,
+    `<h1>${escapeHtml(TEXT.processingTitle)}</h1><p>${escapeHtml(TEXT.processingText)}</p>${link}`,
+    PROCESSING_REFRESH_SECONDS,
+  );
+}
+
+/** The page of a payment that is still open, by its step. */
+function openPage(deps: GatewayRouteDeps, payment: GatewayPayment) {
+  if (payment.step === "three_d_secure") return challengePage(200, payment);
+  if (payment.step === "processing") return processingPage(deps, payment);
+  return formPage(200, payment);
+}
+
+const isChallengeDecision = (value: string): value is ChallengeDecision =>
+  (CHALLENGE_DECISIONS as readonly string[]).includes(value);
 
 /** A payment that was completed before: what happened, and the way back to our platform. */
 function completedPage(deps: GatewayRouteDeps, payment: GatewayPayment) {
@@ -173,7 +282,7 @@ function completedPage(deps: GatewayRouteDeps, payment: GatewayPayment) {
   const text =
     payment.status === "succeeded"
       ? TEXT.completedSucceeded
-      : TEXT.completedDeclined;
+      : DECLINED_TEXT[payment.failureCode ?? "card_declined"];
   const link =
     again.outcome === "completed"
       ? `<p><a href="${escapeHtml(again.redirectUrl)}">${escapeHtml(TEXT.back)}</a></p>`
@@ -194,7 +303,7 @@ export async function payPage(
     const payment = deps.gateway.getPayment(id);
     if (!payment) return notFound();
     return payment.status === "requires_card"
-      ? formPage(200, payment)
+      ? openPage(deps, payment)
       : completedPage(deps, payment);
   }
 
@@ -202,15 +311,34 @@ export async function payPage(
   if (!/^application\/x-www-form-urlencoded\s*(;|$)/i.test(contentType))
     return messagePage(415, TEXT.badRequestTitle, TEXT.badRequest);
 
+  const form = new URLSearchParams(await request.readBody());
+  const here = `/gateway/pay/${id}`;
+
+  // The 3-D Secure challenge's submit (D15-A2): the field is only on that form.
+  const decision = form.get(CHALLENGE_FIELD);
+  if (decision !== null) {
+    if (!isChallengeDecision(decision))
+      return messagePage(400, TEXT.badRequestTitle, TEXT.badRequest);
+    const chosen = deps.gateway.completeChallenge(id, decision);
+    if (chosen.outcome === "not_found") return notFound();
+    // Completed now or before: the same redirect. No challenge open: back to whatever this payment's page is now.
+    return html(303, "", {
+      ...PAGE_HEADERS,
+      Location: chosen.outcome === "completed" ? chosen.redirectUrl : here,
+    });
+  }
+
   // The only place the card number exists: this variable → payWithCard. Never logged, stored or echoed.
-  const cardNumber =
-    new URLSearchParams(await request.readBody()).get(CARD_FIELD) ?? "";
+  const cardNumber = form.get(CARD_FIELD) ?? "";
   const result = deps.gateway.payWithCard(id, cardNumber);
 
   if (result.outcome === "not_found") return notFound();
-  if (result.outcome === "completed")
+  if (result.outcome === "completed" || result.outcome === "processing")
     // Now, or already before (a double submit, the back button): the same redirect, nothing happens twice.
     return html(303, "", { ...PAGE_HEADERS, Location: result.redirectUrl });
+  if (result.outcome === "challenge")
+    // Post/redirect/get: this page now shows the challenge, and a reload does not send the card form again.
+    return html(303, "", { ...PAGE_HEADERS, Location: here });
 
   const payment = deps.gateway.getPayment(id);
   if (!payment) return notFound();
