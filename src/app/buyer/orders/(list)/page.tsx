@@ -6,8 +6,8 @@
  * has its own.
  *
  * Reads in one transaction through Member B's queries only (rule 4, D10-B1): `listOrders` and, with a panel open,
- * `getOrder`. Both limit a buyer to its own organization's orders (and RLS does again); this page adds no checks of
- * its own. A malformed or another buyer's `?open=` id is NotFound → the area's 404 page (rule 6). A supplier or an
+ * `getOrder` + `getOrderPayments` (D16-A1: why the last card payment failed). All limit a buyer to its own
+ * organization's orders (and RLS does again); this page adds no checks of its own. A malformed or another buyer's `?open=` id is NotFound → the area's 404 page (rule 6). A supplier or an
  * admin never gets here: requireArea answers 404. Postgres only, never Meilisearch (rule 12).
  */
 import { redirect } from "next/navigation";
@@ -18,9 +18,11 @@ import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { formatDate } from "@/lib/format";
 import { readOrderListQuery } from "@/lib/orders/order-list-query";
+import { failedPaymentReasonOf } from "@/lib/orders/payment-return";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
 import { getOrder, listOrders } from "@/server/domain/orders";
+import { getOrderPayments } from "@/server/domain/payments";
 import { loadPage } from "@/server/http/load-page";
 import { OrderPanel } from "./order-panel";
 import { OrdersTable, type OrderRow } from "./orders-table";
@@ -47,7 +49,12 @@ export default async function BuyerOrdersPage({
   const result = await loadPage(() =>
     withTx(actor, async (tx) => ({
       page: await listOrders(tx, actor, input),
-      open: openId ? await getOrder(tx, actor, { orderId: openId }) : null,
+      open: openId
+        ? {
+            order: await getOrder(tx, actor, { orderId: openId }),
+            payments: await getOrderPayments(tx, actor, { orderId: openId }),
+          }
+        : null,
     })),
   );
   if (!result.ok) return <ForbiddenPage area="buyer" />;
@@ -83,8 +90,14 @@ export default async function BuyerOrdersPage({
         }}
       />
       {open ? (
-        <SidePanel title={open.number} rowId={open.id}>
-          <OrderPanel order={open} />
+        <SidePanel title={open.order.number} rowId={open.order.id}>
+          <OrderPanel
+            order={open.order}
+            failedReason={failedPaymentReasonOf(
+              open.order,
+              open.payments.attempts,
+            )}
+          />
         </SidePanel>
       ) : null}
     </>

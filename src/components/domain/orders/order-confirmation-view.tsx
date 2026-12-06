@@ -10,7 +10,8 @@
  *           „Pogledajte porudžbine" (secondary): the buyer's order list with this order's panel open (D10-A1).
  *           An `unpaid` order (the checkout lands here when the gateway did not answer, D11-B2) gets the sentence
  *           that the card part is not paid and „Platite" (D11-A5) as the primary; „Nastavite kupovinu" turns
- *           secondary.
+ *           secondary. When the order's last card payment failed (`failedReason`, D16-A1: `failedPaymentReasonOf`)
+ *           the sentence says why — the return page's text for that reason — and the button is „Platite ponovo".
  *
  * No sentence about a confirmation e-mail: the order e-mails are enqueued but not sent yet (jobs/email-send.ts).
  * Every amount is the contract's own (rule 7: nothing is added up here).
@@ -34,10 +35,18 @@ import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { canPayOrder } from "@/lib/orders/pay";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 import type { OrderDetail } from "@/lib/schemas/order";
+import type { CardFailureCode } from "@/lib/schemas/payment";
 
 const ORDERS_HREF = "/buyer/orders";
 
-export function OrderConfirmationView({ order }: { order: OrderDetail }) {
+export function OrderConfirmationView({
+  order,
+  failedReason = null,
+}: {
+  order: OrderDetail;
+  /** Why the newest card payment failed, if it did and the order is still unpaid. */
+  failedReason?: CardFailureCode | null;
+}) {
   const t = useTranslations();
   const placedAt = new Date(order.placedAt);
   const payable = canPayOrder(order);
@@ -86,11 +95,18 @@ export function OrderConfirmationView({ order }: { order: OrderDetail }) {
           {payable ? (
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
               <p className="text-sm">
-                {t("checkout.paymentReturn.unpaid.text", {
-                  amount: formatMoney(BigInt(order.platformGrossCents)),
-                })}
+                {t(
+                  failedReason
+                    ? `checkout.paymentReturn.declined.${failedReason}.text`
+                    : "checkout.paymentReturn.unpaid.text",
+                  { amount: formatMoney(BigInt(order.platformGrossCents)) },
+                )}
               </p>
-              <PayOrderButton orderId={order.id} fullWidth />
+              <PayOrderButton
+                orderId={order.id}
+                again={failedReason !== null}
+                fullWidth
+              />
             </div>
           ) : null}
           <Button
