@@ -81,7 +81,10 @@ export const recordAdjustmentSchema = z.strictObject({
   description: note,
 });
 
-/** A direct-mode supplier paid (part of) its commission: stored as `commission_payment` +amount. */
+/**
+ * A direct-mode supplier paid (part of) its commission: stored as `commission_payment` +amount. Refused with 409
+ * `COMMISSION_PAYMENT_EXCEEDS_DEBT` when the amount is larger than what the supplier owes at that moment (−balance).
+ */
 export const recordCommissionPaymentSchema = z.strictObject({
   supplierId,
   amountCents: positiveAmount,

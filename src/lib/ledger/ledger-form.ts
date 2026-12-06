@@ -29,8 +29,8 @@ export type AmountError =
  * what the server will refuse; exactly the limit is allowed. The page may be stale either way, so `recordPayout`'s
  * own check under its lock (409) stays the real one.
  *
- * The commission payment's dialog passes what the supplier owes as `maxCents`. That limit exists ONLY in the form:
- * `recordCommissionPayment` accepts any amount, so a stale page can still record more than is owed.
+ * The commission payment's dialog passes what the supplier owes as `maxCents`. As with the payout, the server's own
+ * check under its lock stays the real one (409 `COMMISSION_PAYMENT_EXCEEDS_DEBT`, issue #256).
  */
 export function parseLedgerAmount(
   text: string,

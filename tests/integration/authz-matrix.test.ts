@@ -590,7 +590,7 @@ const CASES: Case[] = [
     target: "context",
     call: (tx, a) =>
       recordCommissionPayment(tx, a, {
-        supplierId: ORG.supplierA,
+        supplierId: ORG.supplierB,
         amountCents: 100,
       }),
   },
@@ -881,13 +881,23 @@ beforeAll(async () => {
     .returning({ id: supplierAgreements.id });
   w.activeAB = activeContract!.id;
 
-  await owner.insert(ledgerEntries).values({
-    supplierOrgId: ORG.supplierA,
-    type: "adjustment",
-    amountCents: 10_000,
-    description: "Početno stanje (test)",
-    createdByUserId: WHO.platform.userId,
-  });
+  // A owes nothing (the platform owes it: payouts pass), B owes commission (commission payments pass, #256).
+  await owner.insert(ledgerEntries).values([
+    {
+      supplierOrgId: ORG.supplierA,
+      type: "adjustment",
+      amountCents: 10_000,
+      description: "Početno stanje (test)",
+      createdByUserId: WHO.platform.userId,
+    },
+    {
+      supplierOrgId: ORG.supplierB,
+      type: "adjustment",
+      amountCents: -500,
+      description: "Dug za proviziju (test)",
+      createdByUserId: WHO.platform.userId,
+    },
+  ]);
 
   w.importA = randomUUID();
   await owner.insert(csvImports).values({

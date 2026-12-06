@@ -527,6 +527,19 @@ describe("recording payouts, adjustments and commission payments", () => {
     ).rejects.toMatchObject({ reason: "PAYOUT_EXCEEDS_BALANCE" });
   });
 
+  it("a commission payment above what the supplier owes is refused with 409 and writes nothing", async () => {
+    expect(await sumOf(beta)).toBe(-400);
+    const error = await as(platform, (tx) =>
+      recordCommissionPayment(tx, platform, {
+        supplierId: beta,
+        amountCents: 401,
+      }),
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Conflict);
+    expect((error as Conflict).reason).toBe("COMMISSION_PAYMENT_EXCEEDS_DEBT");
+    expect(await sumOf(beta)).toBe(-400);
+  });
+
   it("a commission payment is +amount and brings the direct supplier to 0, audited", async () => {
     const { entry, balanceCents } = await as(platform, (tx) =>
       recordCommissionPayment(tx, platform, {
@@ -549,6 +562,17 @@ describe("recording payouts, adjustments and commission payments", () => {
       commissionCents: 400,
       commissionPaidCents: 400,
     });
+  });
+
+  it("a supplier that owes nothing (balance 0 or the platform owes it) cannot record a commission payment", async () => {
+    for (const supplierId of [beta, alfa]) {
+      expect(await sumOf(supplierId)).toBeGreaterThanOrEqual(0);
+      await expect(
+        as(platform, (tx) =>
+          recordCommissionPayment(tx, platform, { supplierId, amountCents: 1 }),
+        ),
+      ).rejects.toMatchObject({ reason: "COMMISSION_PAYMENT_EXCEEDS_DEBT" });
+    }
   });
 
   it("an adjustment keeps its sign and its reason, audited", async () => {

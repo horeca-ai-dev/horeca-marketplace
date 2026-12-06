@@ -143,7 +143,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `payment.payByCard` | B\* | own order | order `unpaid` (a non-cancelled `platform` sub-order, not paid yet), else 409 NOTHING_TO_PAY; an open attempt with the same amount is picked up again, never a second one (D11-B2, decided 03.12.2026) | — |
 | `payment.view` | B\*, P | `buyer_org_id`; P all | — | — |
 | `ledger.view` | So, P | supplier_org_id | — | — |
-| `ledger.recordPayout` / `.recordAdjustment` / `.recordCommissionPayment` | P | — | supplier exists (404); payout ≤ the supplier's balance, else 409 `PAYOUT_EXCEEDS_BALANCE` (D11-B1, decided 02.12.2026); adjustment: reason required, never 0 | ✓ |
+| `ledger.recordPayout` / `.recordAdjustment` / `.recordCommissionPayment` | P | — | supplier exists (404); payout ≤ the supplier's balance, else 409 `PAYOUT_EXCEEDS_BALANCE` (D11-B1, decided 02.12.2026); commission payment ≤ what the supplier owes (−balance), else 409 `COMMISSION_PAYMENT_EXCEEDS_DEBT` (#256); adjustment: reason required, never 0 | ✓ |
 | `commission.report` | P | — | — | — |
 | `settings.update` | P | — | — | ✓ |
 | `auditLog.view`, `jobs.view`, `jobs.retry` | P | — | — | — |
