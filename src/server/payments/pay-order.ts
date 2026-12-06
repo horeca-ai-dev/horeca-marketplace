@@ -14,7 +14,9 @@
  * The gateway not answering is not an error: the order stays as it is and the buyer gets `unavailable`.
  *
  * An attempt the gateway reports `declined` is left for the worker (its event marks it `failed`) and a NEW attempt
- * is started; one it reports `succeeded` means the order is paid and only the worker has not recorded it yet →
+ * is started — and so is one the gateway answers with ANOTHER payment than the one the attempt holds (the gateway lost
+ * it: mock-services keeps payments in memory, so after a restart the same Idempotency-Key opens a new payment; paid,
+ * it could never be booked, because the worker matches events by the attempt's payment id — issue 271); one it reports `succeeded` means the order is paid and only the worker has not recorded it yet →
  * 409 NOTHING_TO_PAY ("refresh"). An older open attempt with a different amount (a platform part was cancelled in the
  * meantime) is not reused; it expires with D15-B0.
  */
@@ -69,6 +71,8 @@ type Attempt = {
   idempotencyKey: string;
   amountCents: number;
   status: "created" | "pending";
+  /** The gateway's payment id the attempt holds; `null` until the gateway first answered. */
+  providerRef: string | null;
   orderNumber: string;
 };
 
@@ -100,7 +104,12 @@ export async function startCardPayment(
 ): Promise<PayOrderResult> {
   let attempt = await openAttempt(actor, orderId, { reuse: true });
   let answer = await askGateway(provider, attempt);
-  if (answer?.status === "declined") {
+  if (
+    answer?.status === "declined" ||
+    (answer &&
+      attempt.providerRef !== null &&
+      answer.id !== attempt.providerRef)
+  ) {
     attempt = await openAttempt(actor, orderId, { reuse: false });
     answer = await askGateway(provider, attempt);
   }
@@ -176,6 +185,7 @@ async function openAttempt(
           id: payments.id,
           idempotencyKey: payments.idempotencyKey,
           status: payments.status,
+          providerRef: payments.providerRef,
         })
         .from(payments)
         .where(
@@ -194,6 +204,7 @@ async function openAttempt(
           idempotencyKey: open.idempotencyKey,
           amountCents,
           status: open.status === "created" ? "created" : "pending",
+          providerRef: open.providerRef,
           orderNumber: order.number,
         };
       }
@@ -214,6 +225,7 @@ async function openAttempt(
       idempotencyKey: created!.idempotencyKey,
       amountCents,
       status: "created",
+      providerRef: null,
       orderNumber: order.number,
     };
   });
