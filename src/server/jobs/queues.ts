@@ -94,6 +94,11 @@ export const queues = {
    * processor finds the due orders itself and asks the gateway before it cancels anything.
    */
   "payment.expire": z.strictObject({}),
+  /**
+   * Rebuilds the Meilisearch product index from Postgres (mentor review D1). Scheduled by the worker every night; the
+   * payload is empty. The same work as `pnpm search:reindex`: it repairs whatever a lost sync job left behind.
+   */
+  "search.reindex": z.strictObject({}),
   "search.sync": z.union([
     z.strictObject({ productId: z.uuid() }),
     z.strictObject({ supplierOrgId: z.string().min(1).max(64) }),
@@ -114,6 +119,17 @@ export const PAYMENT_EVENT_RETRY = { retryLimit: 5, retryDelay: 30 } as const;
 
 /** pg-boss retries of one refund (D12-B1): the processor throws when the gateway does not answer or refuses. */
 export const PAYMENT_REFUND_RETRY = { retryLimit: 5, retryDelay: 60 } as const;
+
+/**
+ * pg-boss retries of one search sync (mentor review D1): Meilisearch down or restarting. 5 more tries, the wait growing
+ * from 30 s (pg-boss's backoff, at most 10 minutes); the nightly reindex repairs anything still missing after that.
+ */
+export const SEARCH_SYNC_RETRY = {
+  retryLimit: 5,
+  retryDelay: 30,
+  retryBackoff: true,
+  retryDelayMax: 600,
+} as const;
 
 /** pg-boss retries of one supplier submission: 5 more tries, a minute apart; the last one marks it `failed`. */
 export const SUPPLIER_SUBMIT_RETRY = { retryLimit: 5, retryDelay: 60 } as const;

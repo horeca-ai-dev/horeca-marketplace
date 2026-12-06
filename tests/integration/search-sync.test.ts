@@ -215,6 +215,34 @@ describe("the product services enqueue search.sync in the caller's transaction",
     ]);
     expect(await jobs("categoryId", rootId)).toEqual([{ categoryId: rootId }]);
   });
+
+  it("every search.sync job is retried 5 times with a growing wait, from 30 s up to 10 minutes (Meilisearch down)", async () => {
+    const created = await as((tx) => createProduct(tx, ownerA, input()));
+    await as((tx) =>
+      updateProduct(
+        tx,
+        ownerA,
+        created.id,
+        editable({ name: `Ponovo ${token}` }),
+      ),
+    );
+    await as((tx) => enqueueSupplierSearchSync(tx, supplierA));
+    await as((tx) => enqueueCategorySearchSync(tx, rootId));
+    const res = await owner.execute<Record<string, unknown>>(
+      sql`select retry_limit, retry_delay, retry_backoff, retry_delay_max from pgboss.job
+          where name = 'search.sync' and (data->>'productId' = ${created.id}
+            or data->>'supplierOrgId' = ${supplierA} or data->>'categoryId' = ${rootId})`,
+    );
+    expect(res.rows.length).toBeGreaterThanOrEqual(3);
+    for (const row of res.rows) {
+      expect(row).toEqual({
+        retry_limit: 5,
+        retry_delay: 30,
+        retry_backoff: true,
+        retry_delay_max: 600,
+      });
+    }
+  });
 });
 
 describe("processSearchSync: the jobs bring the index up to date", () => {

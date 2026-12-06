@@ -234,18 +234,30 @@ export async function reindexProducts(
     indexed += documents.length;
   }
 
-  const keep = new Set(visibleIds);
-  const stale: string[] = [];
+  const pruned = await pruneIndex(new Set(visibleIds), options);
+  return { indexed: indexed + pruned.indexed, removed: pruned.removed };
+}
+
+/**
+ * The last step of a reindex: every document in the index whose id is not in `keep` (the products that were visible
+ * when the reindex started) goes through `syncProducts`, which asks Postgres again. A product that was not visible
+ * then is removed; one that BECAME visible while the reindex ran (its own sync job may already have added it) stays.
+ */
+export async function pruneIndex(
+  keep: ReadonlySet<string>,
+  options: SearchOptions = {},
+): Promise<{ indexed: number; removed: number }> {
+  const index = indexOf(options);
+  const unknown: string[] = [];
   for (let offset = 0; ; offset += ID_PAGE) {
     const page = await index.getDocuments({
       fields: ["id"],
       limit: ID_PAGE,
       offset,
     });
-    for (const doc of page.results) if (!keep.has(doc.id)) stale.push(doc.id);
+    for (const doc of page.results) if (!keep.has(doc.id)) unknown.push(doc.id);
     if (page.results.length < ID_PAGE) break;
   }
-  if (stale.length > 0) await waitOk(index.deleteDocuments(stale));
-
-  return { indexed, removed: stale.length };
+  if (unknown.length === 0) return { indexed: 0, removed: 0 };
+  return syncProducts(unknown, options);
 }
