@@ -152,6 +152,24 @@ curl -s -H "Authorization: Bearer $SUPPLIER_API_KEY" -H "Content-Type: applicati
   -d '{"subOrderId":"test-1","lines":[{"sku":"GO-1001","qty":1}]}' http://127.0.0.1:4010/suppliers/demo-supplier-a/orders
 ```
 
+### Mock card gateway: test cards and outcomes
+The gateway's outcome contract (D15-A2; in code: the header of `src/mock-services/gateway-types.ts`). The hosted page lists the same cards; spaces and dashes in a number are ignored, every other number is refused ("Ovaj broj nije test kartica"). **Nothing here is real money.**
+
+| Test card | What the hosted page does | Final `status` / `failureCode` (`GET /gateway/payments/{id}`) | Signed event | Return URL: `returnUrl` + |
+|---|---|---|---|---|
+| `4242 4242 4242 4242` — success | redirects (303) at once | `succeeded` / `null` | `payment.succeeded` | `?payment={id}&status=succeeded` |
+| `4000 0000 0000 0002` — declined | redirects at once | `declined` / `card_declined` | `payment.failed` | `?payment={id}&status=declined` |
+| `4000 0000 0000 3220` — 3-D Secure | shows the challenge „Potvrda banke (3-D Secure)“ with two buttons; redirects after the choice | „Potvrdite plaćanje“: `succeeded` / `null` · „Odbijte potvrdu“: `declined` / `authentication_failed` | `payment.succeeded` or `payment.failed`, only after the choice | `…&status=succeeded` or `…&status=declined&reason=authentication_failed` |
+| `4000 0000 0000 9995` — insufficient funds | redirects at once | `declined` / `insufficient_funds` | `payment.failed` | `…&status=declined&reason=insufficient_funds` |
+| `4000 0000 0000 0119` — processing error | redirects at once | `declined` / `processing_error` | `payment.failed` | `…&status=declined&reason=processing_error` |
+| `4000 0000 0000 0044` — timeout | redirects at once, **without a result** | for 10 s `requires_card` (`step: "processing"`), then `declined` / `timeout` | `payment.failed`, 10 s after the card was entered | `…&status=processing` |
+
+- **`status` has three values** — `requires_card`, `succeeded`, `declined` — and gets no more (our gateway client refuses a value it does not know). Since D15-A2 a payment also has **`failureCode`** (`null` unless declined: `card_declined` · `insufficient_funds` · `authentication_failed` · `processing_error` · `timeout`) and **`step`** (what a `requires_card` payment waits for: `card` · `three_d_secure` · `processing`; `null` once final). `failureCode` is also in the event's `data`. Both are additive: the first two cards redirect and report exactly as before D15-A2.
+- **The return URL is an unsigned hint.** `status` there is `succeeded`, `declined` or `processing`; `reason` appears only for the four failures added by D15-A2 (a plain declined card has none). The truth is the gateway's payment, which the worker asks for when the signed event arrives.
+- **3-D Secure:** the card form answers 303 to the same `/gateway/pay/{id}`, which now shows the challenge (no event yet; the API says `requires_card`, `step: "three_d_secure"`). The choice is a form post to the same path (`challenge=approve|fail`), so Nginx publishes nothing new. An abandoned challenge stays open: the link shows it again, and our platform's 30-minute expiry ends the order's card part.
+- **Timeout:** nothing hangs — the buyer is back in our app at once and the result arrives later, as with a bank that answers late. The wait is a constant, `PROCESSING_TIMEOUT_MS` = 10 s (`gateway-service.ts`; no environment variable), run by an in-memory timer. Meanwhile `/gateway/pay/{id}` shows „Obrada plaćanja je u toku“ and reloads itself every 3 s; afterwards it shows the completed page, whose link back carries `status=declined&reason=timeout`.
+- A payment is completed **once**: a second card, a second challenge choice or a reload repeats the same redirect and sends no second event.
+
 ### Local S3 (Garage)
 Media (product images, invoice PDFs) lives in S3-compatible object storage — a single-node **Garage** container ([decision 013](docs/decisions/013-s3-compatible-storage-garage.md)). The app talks to it only through the S3 API in `src/server/storage`; only the S3 port `127.0.0.1:3900` is published (RPC and admin API stay inside the Compose network).
 1. In `.env`: `GARAGE_RPC_SECRET=$(openssl rand -hex 32)` (64 hex characters — Garage refuses to start otherwise) and any `GARAGE_ADMIN_TOKEN`.
@@ -605,7 +623,8 @@ Set by the app itself, so they are the same in local, staging and production and
 - No fiscalization (Montenegrin Tax Administration); VAT rates and PIB rules are configuration and must be verified before real use.
 - Single currency (EUR); Montenegrin UI only (English only if time allows).
 - VAT on the platform commission is not modelled.
-- The card gateway and the supplier APIs are **mocks** (test cards only; in-memory state reset on restart). 3-D Secure and the extra failure cards arrive after G3.
+- The card gateway and the supplier APIs are **mocks** (test cards only; in-memory state reset on restart). The gateway's outcomes are six fixed test cards ("Mock card gateway: test cards and outcomes"); the app-side handling and screens for the four added on D15 (3-D Secure, insufficient funds, processing error, timeout) come with D16-B1 / D16-A1 — until then the app shows them as a declined card or an unpaid order.
+- The timeout card's 10 s wait is a timer **in the memory** of `mock-services`: a restart (so a deploy) inside those 10 s loses it together with the payment, the `payment.failed` event never comes, and our payment attempt stays open ("processing") until the buyer presses „Platite ponovo“ (the restarted gateway then opens a fresh payment for the same attempt) or the app's 30-minute payment expiry cancels the card part.
 - Stock is cached every 5 minutes; a badge may be up to 5 minutes old (the checkout re-checks it).
 - Refunds happen only by cancelling a paid platform sub-order before shipping; there is no separate admin refund action.
 - Direct-mode commission is netted against platform payouts and charged at order placement — **to confirm with the mentors**.
