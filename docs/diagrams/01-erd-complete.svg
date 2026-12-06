@@ -38,8 +38,8 @@
 </g>
 <g id="clust6" class="cluster">
 <title>cluster_5</title>
-<path fill="#fdf2f2" stroke="#b03a2e" d="M3403,-64.25C3403,-64.25 3907,-64.25 3907,-64.25 3913,-64.25 3919,-70.25 3919,-76.25 3919,-76.25 3919,-858.88 3919,-858.88 3919,-864.88 3913,-870.88 3907,-870.88 3907,-870.88 3403,-870.88 3403,-870.88 3397,-870.88 3391,-864.88 3391,-858.88 3391,-858.88 3391,-76.25 3391,-76.25 3391,-70.25 3397,-64.25 3403,-64.25"/>
-<text text-anchor="start" x="3399" y="-854.58" font-family="Inter" font-weight="bold" font-size="14.00" fill="#b03a2e">Card payments (decision 012)</text>
+<path fill="#fdf2f2" stroke="#b03a2e" d="M3403,-64.25C3403,-64.25 3907,-64.25 3907,-64.25 3913,-64.25 3919,-70.25 3919,-76.25 3919,-76.25 3919,-868.25 3919,-868.25 3919,-874.25 3913,-880.25 3907,-880.25 3907,-880.25 3403,-880.25 3403,-880.25 3397,-880.25 3391,-874.25 3391,-868.25 3391,-868.25 3391,-76.25 3391,-76.25 3391,-70.25 3397,-64.25 3403,-64.25"/>
+<text text-anchor="start" x="3399" y="-863.95" font-family="Inter" font-weight="bold" font-size="14.00" fill="#b03a2e">Card payments (decision 012)</text>
 </g>
 <g id="clust7" class="cluster">
 <title>cluster_6</title>
@@ -1198,60 +1198,63 @@
 <!-- payments -->
 <g id="node25" class="node">
 <title>payments</title>
-<polygon fill="#b03a2e" stroke="none" points="3418,-803.12 3418,-821.88 3634,-821.88 3634,-803.12 3418,-803.12"/>
-<text text-anchor="start" x="3421" y="-810.38" font-family="Inter" font-weight="bold" font-size="10.00" fill="white">payments</text>
-<text text-anchor="start" x="3421" y="-790.83" font-family="Inter" font-size="9.00" fill="#b03a2e">PK</text>
-<text text-anchor="start" x="3440.5" y="-790.62" font-family="Inter" font-size="10.00">id</text>
-<text text-anchor="start" x="3528.25" y="-790.62" font-family="Inter" font-size="10.00" fill="#666666">uuid</text>
-<text text-anchor="start" x="3421" y="-772.08" font-family="Inter" font-size="9.00" fill="#1f6f43">FK</text>
-<text text-anchor="start" x="3440.5" y="-771.88" font-family="Inter" font-size="10.00">order_id</text>
-<text text-anchor="start" x="3528.25" y="-771.88" font-family="Inter" font-size="10.00" fill="#666666">uuid</text>
-<text text-anchor="start" x="3421" y="-753.33" font-family="Inter" font-size="9.00" fill="#1f6f43">FK</text>
-<text text-anchor="start" x="3440.5" y="-753.12" font-family="Inter" font-size="10.00">buyer_org_id</text>
-<text text-anchor="start" x="3528.25" y="-754.12" font-family="Inter" font-size="10.00" fill="#666666">text </text>
-<text text-anchor="start" x="3548.5" y="-754.12" font-family="Inter" font-size="10.00" fill="#1f6f43">→ organization</text>
-<text text-anchor="start" x="3421" y="-734.58" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<text text-anchor="start" x="3440.5" y="-734.38" font-family="Inter" font-size="10.00">provider</text>
-<text text-anchor="start" x="3528.25" y="-734.38" font-family="Inter" font-size="10.00" fill="#666666">text</text>
-<text text-anchor="start" x="3421" y="-715.83" font-family="Inter" font-size="9.00" fill="#5b3fa0">UQ</text>
-<text text-anchor="start" x="3440.5" y="-715.62" font-family="Inter" font-size="10.00">provider_ref</text>
-<text text-anchor="start" x="3528.25" y="-715.62" font-family="Inter" font-size="10.00" fill="#666666">text?</text>
-<text text-anchor="start" x="3421" y="-697.08" font-family="Inter" font-size="9.00" fill="#5b3fa0">UQ</text>
-<text text-anchor="start" x="3440.5" y="-696.88" font-family="Inter" font-size="10.00">idempotency_key</text>
-<text text-anchor="start" x="3528.25" y="-696.88" font-family="Inter" font-size="10.00" fill="#666666">text</text>
-<text text-anchor="start" x="3421" y="-678.33" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<text text-anchor="start" x="3440.5" y="-678.12" font-family="Inter" font-size="10.00">status</text>
-<text text-anchor="start" x="3528.25" y="-678.12" font-family="Inter" font-size="10.00" fill="#666666">enum payment_status</text>
-<text text-anchor="start" x="3421" y="-659.58" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<polygon fill="#fff7e0" stroke="none" points="3437.5,-653.12 3437.5,-671.88 3525.25,-671.88 3525.25,-653.12 3437.5,-653.12"/>
-<text text-anchor="start" x="3440.5" y="-659.38" font-family="Inter" font-size="10.00">amount_cents</text>
-<text text-anchor="start" x="3528.25" y="-659.38" font-family="Inter" font-size="10.00" fill="#666666">bigint</text>
-<text text-anchor="start" x="3421" y="-640.83" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<polygon fill="#fff7e0" stroke="none" points="3437.5,-634.38 3437.5,-653.12 3525.25,-653.12 3525.25,-634.38 3437.5,-634.38"/>
-<text text-anchor="start" x="3440.5" y="-640.62" font-family="Inter" font-size="10.00">refunded_cents</text>
-<text text-anchor="start" x="3528.25" y="-640.62" font-family="Inter" font-size="10.00" fill="#666666">bigint</text>
-<text text-anchor="start" x="3421" y="-622.08" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<text text-anchor="start" x="3440.5" y="-621.88" font-family="Inter" font-size="10.00">currency</text>
-<text text-anchor="start" x="3528.25" y="-621.88" font-family="Inter" font-size="10.00" fill="#666666">char(3)</text>
-<text text-anchor="start" x="3421" y="-603.33" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<text text-anchor="start" x="3440.5" y="-603.12" font-family="Inter" font-size="10.00">created_at</text>
-<text text-anchor="start" x="3528.25" y="-603.12" font-family="Inter" font-size="10.00" fill="#666666">timestamptz</text>
-<text text-anchor="start" x="3421" y="-584.58" font-family="Inter" font-size="9.00" fill="#999999"> </text>
-<text text-anchor="start" x="3440.5" y="-584.38" font-family="Inter" font-size="10.00">updated_at</text>
-<text text-anchor="start" x="3528.25" y="-584.38" font-family="Inter" font-size="10.00" fill="#666666">timestamptz</text>
-<polygon fill="#f2f2f2" stroke="none" points="3418,-560.88 3418,-578.12 3634,-578.12 3634,-560.88 3418,-560.88"/>
-<text text-anchor="start" x="3421" y="-567.58" font-family="Inter" font-style="italic" font-size="9.00" fill="#555555">UQ (order_id) WHERE …</text>
-<polygon fill="#f2f2f2" stroke="none" points="3418,-543.62 3418,-560.88 3634,-560.88 3634,-543.62 3418,-543.62"/>
-<text text-anchor="start" x="3421" y="-550.33" font-family="Inter" font-style="italic" font-size="9.00" fill="#555555">2 CHECK constraint(s) · RLS on</text>
-<polygon fill="none" stroke="#b03a2e" points="3417,-542.62 3417,-822.88 3635,-822.88 3635,-542.62 3417,-542.62"/>
+<polygon fill="#b03a2e" stroke="none" points="3418.38,-812.5 3418.38,-831.25 3669.62,-831.25 3669.62,-812.5 3418.38,-812.5"/>
+<text text-anchor="start" x="3421.38" y="-819.75" font-family="Inter" font-weight="bold" font-size="10.00" fill="white">payments</text>
+<text text-anchor="start" x="3421.38" y="-800.2" font-family="Inter" font-size="9.00" fill="#b03a2e">PK</text>
+<text text-anchor="start" x="3440.88" y="-800" font-family="Inter" font-size="10.00">id</text>
+<text text-anchor="start" x="3528.62" y="-800" font-family="Inter" font-size="10.00" fill="#666666">uuid</text>
+<text text-anchor="start" x="3421.38" y="-781.45" font-family="Inter" font-size="9.00" fill="#1f6f43">FK</text>
+<text text-anchor="start" x="3440.88" y="-781.25" font-family="Inter" font-size="10.00">order_id</text>
+<text text-anchor="start" x="3528.62" y="-781.25" font-family="Inter" font-size="10.00" fill="#666666">uuid</text>
+<text text-anchor="start" x="3421.38" y="-762.7" font-family="Inter" font-size="9.00" fill="#1f6f43">FK</text>
+<text text-anchor="start" x="3440.88" y="-762.5" font-family="Inter" font-size="10.00">buyer_org_id</text>
+<text text-anchor="start" x="3528.62" y="-763.5" font-family="Inter" font-size="10.00" fill="#666666">text </text>
+<text text-anchor="start" x="3548.88" y="-763.5" font-family="Inter" font-size="10.00" fill="#1f6f43">→ organization</text>
+<text text-anchor="start" x="3421.38" y="-743.95" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<text text-anchor="start" x="3440.88" y="-743.75" font-family="Inter" font-size="10.00">provider</text>
+<text text-anchor="start" x="3528.62" y="-743.75" font-family="Inter" font-size="10.00" fill="#666666">text</text>
+<text text-anchor="start" x="3421.38" y="-725.2" font-family="Inter" font-size="9.00" fill="#5b3fa0">UQ</text>
+<text text-anchor="start" x="3440.88" y="-725" font-family="Inter" font-size="10.00">provider_ref</text>
+<text text-anchor="start" x="3528.62" y="-725" font-family="Inter" font-size="10.00" fill="#666666">text?</text>
+<text text-anchor="start" x="3421.38" y="-706.45" font-family="Inter" font-size="9.00" fill="#5b3fa0">UQ</text>
+<text text-anchor="start" x="3440.88" y="-706.25" font-family="Inter" font-size="10.00">idempotency_key</text>
+<text text-anchor="start" x="3528.62" y="-706.25" font-family="Inter" font-size="10.00" fill="#666666">text</text>
+<text text-anchor="start" x="3421.38" y="-687.7" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<text text-anchor="start" x="3440.88" y="-687.5" font-family="Inter" font-size="10.00">status</text>
+<text text-anchor="start" x="3528.62" y="-687.5" font-family="Inter" font-size="10.00" fill="#666666">enum payment_status</text>
+<text text-anchor="start" x="3421.38" y="-668.95" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<polygon fill="#fff7e0" stroke="none" points="3437.88,-662.5 3437.88,-681.25 3525.62,-681.25 3525.62,-662.5 3437.88,-662.5"/>
+<text text-anchor="start" x="3440.88" y="-668.75" font-family="Inter" font-size="10.00">amount_cents</text>
+<text text-anchor="start" x="3528.62" y="-668.75" font-family="Inter" font-size="10.00" fill="#666666">bigint</text>
+<text text-anchor="start" x="3421.38" y="-650.2" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<polygon fill="#fff7e0" stroke="none" points="3437.88,-643.75 3437.88,-662.5 3525.62,-662.5 3525.62,-643.75 3437.88,-643.75"/>
+<text text-anchor="start" x="3440.88" y="-650" font-family="Inter" font-size="10.00">refunded_cents</text>
+<text text-anchor="start" x="3528.62" y="-650" font-family="Inter" font-size="10.00" fill="#666666">bigint</text>
+<text text-anchor="start" x="3421.38" y="-631.45" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<text text-anchor="start" x="3440.88" y="-631.25" font-family="Inter" font-size="10.00">currency</text>
+<text text-anchor="start" x="3528.62" y="-631.25" font-family="Inter" font-size="10.00" fill="#666666">char(3)</text>
+<text text-anchor="start" x="3421.38" y="-612.7" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<text text-anchor="start" x="3440.88" y="-612.5" font-family="Inter" font-size="10.00">failure_code</text>
+<text text-anchor="start" x="3528.62" y="-612.5" font-family="Inter" font-size="10.00" fill="#666666">enum payment_failure_code?</text>
+<text text-anchor="start" x="3421.38" y="-593.95" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<text text-anchor="start" x="3440.88" y="-593.75" font-family="Inter" font-size="10.00">created_at</text>
+<text text-anchor="start" x="3528.62" y="-593.75" font-family="Inter" font-size="10.00" fill="#666666">timestamptz</text>
+<text text-anchor="start" x="3421.38" y="-575.2" font-family="Inter" font-size="9.00" fill="#999999"> </text>
+<text text-anchor="start" x="3440.88" y="-575" font-family="Inter" font-size="10.00">updated_at</text>
+<text text-anchor="start" x="3528.62" y="-575" font-family="Inter" font-size="10.00" fill="#666666">timestamptz</text>
+<polygon fill="#f2f2f2" stroke="none" points="3418.38,-551.5 3418.38,-568.75 3669.62,-568.75 3669.62,-551.5 3418.38,-551.5"/>
+<text text-anchor="start" x="3421.38" y="-558.2" font-family="Inter" font-style="italic" font-size="9.00" fill="#555555">UQ (order_id) WHERE …</text>
+<polygon fill="#f2f2f2" stroke="none" points="3418.38,-534.25 3418.38,-551.5 3669.62,-551.5 3669.62,-534.25 3418.38,-534.25"/>
+<text text-anchor="start" x="3421.38" y="-540.95" font-family="Inter" font-style="italic" font-size="9.00" fill="#555555">3 CHECK constraint(s) · RLS on</text>
+<polygon fill="none" stroke="#b03a2e" points="3417.38,-533.25 3417.38,-832.25 3670.62,-832.25 3670.62,-533.25 3417.38,-533.25"/>
 </g>
 <!-- orders&#45;&gt;payments -->
 <g id="edge17" class="edge">
 <title>orders&#45;&gt;payments:order_id</title>
-<path fill="none" stroke="#555555" stroke-width="0.9" d="M3348.56,-972.42C3362.55,-951.77 3376.57,-931.08 3390,-911.25 3418.88,-868.6 3452.82,-818.32 3470.07,-792.76"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3350.46,-978.53 3342.18,-972.92 3343.3,-971.26 3351.58,-976.87 3350.46,-978.53"/>
-<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3345.76,-976.55 3348.56,-972.41"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3470.06,-792.78 3479.38,-787 3473.02,-788.38 3475.48,-784.74 3475.48,-784.74 3475.48,-784.74 3473.02,-788.38 3471.92,-781.97 3470.06,-792.78"/>
+<path fill="none" stroke="#555555" stroke-width="0.9" d="M3351.55,-972.68C3400.3,-902.54 3448.67,-832.97 3470.17,-802.03"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3353.66,-978.4 3345.45,-972.7 3346.59,-971.05 3354.81,-976.76 3353.66,-978.4"/>
+<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3348.99,-976.37 3351.84,-972.26"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3470.07,-802.17 3479.48,-796.53 3473.1,-797.82 3475.61,-794.21 3475.61,-794.21 3475.61,-794.21 3473.1,-797.82 3472.09,-791.39 3470.07,-802.17"/>
 </g>
 <!-- order_payments -->
 <g id="node27" class="node">
@@ -1300,10 +1303,10 @@
 <!-- orders&#45;&gt;order_payments -->
 <g id="edge14" class="edge">
 <title>orders&#45;&gt;order_payments:order_id</title>
-<path fill="none" stroke="#555555" stroke-width="0.9" d="M3356.14,-1124.9C3458,-1086.8 3589.87,-1019.48 3658,-911.25 3788.16,-704.48 3728.43,-380.48 3710.89,-300.45"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3354.3,-1130.91 3350.82,-1121.54 3352.69,-1120.84 3356.17,-1130.22 3354.3,-1130.91"/>
-<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3351.62,-1126.58 3356.31,-1124.83"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3710.9,-300.51 3713.09,-289.76 3709.74,-295.34 3708.77,-291.05 3708.77,-291.05 3708.77,-291.05 3709.74,-295.34 3704.31,-291.74 3710.9,-300.51"/>
+<path fill="none" stroke="#555555" stroke-width="0.9" d="M3356.04,-1133.07C3468.34,-1098.21 3619.38,-1031.25 3693,-911.25 3820.68,-703.14 3735.82,-378.91 3712.2,-299.92"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3353.82,-1138.98 3350.88,-1129.42 3352.79,-1128.84 3355.73,-1138.39 3353.82,-1138.98"/>
+<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3351.39,-1134.5 3356.17,-1133.02"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3712.31,-300.29 3713.69,-289.41 3710.76,-295.22 3709.48,-291.01 3709.48,-291.01 3709.48,-291.01 3710.76,-295.22 3705.09,-292.04 3712.31,-300.29"/>
 </g>
 <!-- sub_orders&#45;&gt;order_lines -->
 <g id="edge12" class="edge">
@@ -1445,18 +1448,18 @@
 <!-- payments&#45;&gt;payment_events -->
 <g id="edge16" class="edge">
 <title>payments&#45;&gt;payment_events:payment_id</title>
-<path fill="none" stroke="#555555" stroke-width="0.9" d="M3511.16,-533.95C3501.05,-433.37 3488.71,-310.5 3484.1,-264.59"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3516.52,-537.31 3506.57,-538.31 3506.37,-536.32 3516.32,-535.32 3516.52,-537.31"/>
-<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3511.64,-538.81 3511.14,-533.83"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3484.11,-264.66 3487.59,-254.26 3483.58,-259.39 3483.14,-255.01 3483.14,-255.01 3483.14,-255.01 3483.58,-259.39 3478.64,-255.16 3484.11,-264.66"/>
+<path fill="none" stroke="#555555" stroke-width="0.9" d="M3521.73,-524.61C3507.73,-425.91 3491.18,-309.14 3484.87,-264.62"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3527.21,-527.7 3517.31,-529.1 3517.03,-527.12 3526.93,-525.72 3527.21,-527.7"/>
+<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3522.4,-529.39 3521.7,-524.44"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3484.88,-264.68 3487.93,-254.15 3484.14,-259.43 3483.52,-255.08 3483.52,-255.08 3483.52,-255.08 3484.14,-259.43 3479.02,-255.41 3484.88,-264.68"/>
 </g>
 <!-- payments&#45;&gt;order_payments -->
 <g id="edge15" class="edge">
 <title>payments&#45;&gt;order_payments:payment_id</title>
-<path fill="none" stroke="#555555" stroke-width="0.9" d="M3580.02,-534.18C3623.73,-414.81 3681.03,-258.29 3700.12,-206.14"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3583.4,-539.49 3574.01,-536.06 3574.7,-534.18 3584.09,-537.62 3583.4,-539.49"/>
-<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3578.37,-538.71 3580.08,-534.02"/>
-<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3700.06,-206.32 3707.72,-198.47 3701.88,-201.34 3703.39,-197.21 3703.39,-197.21 3703.39,-197.21 3701.88,-201.34 3699.27,-195.38 3700.06,-206.32"/>
+<path fill="none" stroke="#555555" stroke-width="0.9" d="M3595.71,-524.86C3634.56,-407 3683.85,-257.46 3700.68,-206.4"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3599.29,-529.97 3589.8,-526.84 3590.42,-524.94 3599.92,-528.07 3599.29,-529.97"/>
+<polyline fill="none" stroke="#555555" stroke-width="0.9" points="3594.23,-529.36 3595.8,-524.61"/>
+<polygon fill="#555555" stroke="#555555" stroke-width="0.9" points="3700.7,-206.34 3708.11,-198.26 3702.36,-201.31 3703.74,-197.13 3703.74,-197.13 3703.74,-197.13 3702.36,-201.31 3699.56,-195.44 3700.7,-206.34"/>
 </g>
 <!-- settings -->
 <g id="node29" class="node">
