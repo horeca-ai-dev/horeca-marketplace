@@ -593,7 +593,6 @@
         "draftNote": "Atribute označene sa „obavezno za aktiviranje“ možete ostaviti prazne dok je proizvod nacrt. Bez njih ga nije moguće aktivirati.",
         "activeNote": "Proizvod je aktivan, pa atributi označeni sa „obavezno za aktiviranje“ moraju ostati popunjeni.",
         "requiredLabel": "{label} (obavezno za aktiviranje)",
-        "booleanHelp": "Polje je uvijek popunjeno: neoznačeno znači „ne“.",
         "range": "Od {min} do {max}{unit}.",
         "min": "Najmanje {min}{unit}.",
         "max": "Najviše {max}{unit}.",
