@@ -136,6 +136,7 @@ export function ForgotPasswordForm() {
           type="email"
           autoComplete="email"
           required
+          requiredMark={false}
           error={emailError}
           {...register("email")}
         />

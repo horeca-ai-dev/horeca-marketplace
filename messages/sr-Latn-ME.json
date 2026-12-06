@@ -117,7 +117,7 @@
       "city": { "label": "Grad" },
       "postalCode": { "label": "Poštanski broj", "help": "5 cifara." },
       "contactEmail": { "label": "Kontakt e-mail firme" },
-      "contactPhone": { "label": "Kontakt telefon (opciono)" },
+      "contactPhone": { "label": "Kontakt telefon (neobavezno)" },
       "newPassword": { "label": "Nova lozinka" },
       "passwordConfirm": { "label": "Ponovite novu lozinku" }
     },
@@ -250,7 +250,8 @@
     }
   },
   "common": {
-    "loading": "Učitavamo…"
+    "loading": "Učitavamo…",
+    "requiredMark": "(obavezno)"
   },
   "toast": {
     "region": "Obavještenja ({hotkey})",
@@ -334,7 +335,7 @@
       "fields": {
         "address": "Adresa",
         "vatNumber": "PDV broj",
-        "vatNumberOptional": "PDV broj (opciono)",
+        "vatNumberOptional": "PDV broj (neobavezno)",
         "contactPhone": "Kontakt telefon"
       }
     },
@@ -359,8 +360,8 @@
       "fields": {
         "label": "Naziv lokacije",
         "labelHelp": "Na primjer „Kuhinja” ili „Magacin”.",
-        "contactName": "Kontakt osoba (opciono)",
-        "contactPhone": "Kontakt telefon (opciono)",
+        "contactName": "Kontakt osoba (neobavezno)",
+        "contactPhone": "Kontakt telefon (neobavezno)",
         "makeDefault": "Postavite kao podrazumijevanu lokaciju",
         "isDefault": "Ovo je podrazumijevana lokacija. Da biste je promijenili, postavite drugu lokaciju kao podrazumijevanu."
       },
@@ -513,7 +514,7 @@
       "statusHint": "Status mijenjate na listi proizvoda.",
       "archivedNote": "Arhiviran proizvod nije moguće mijenjati. Vratite ga iz arhive na listi proizvoda, pa ga izmijenite.",
       "categoryGone": "Kategorija ovog proizvoda više nije dostupna. Izaberite drugu.",
-      "optional": "{label} (opciono)",
+      "optional": "{label} (neobavezno)",
       "summaryItem": "{label}: {message}",
       "vatOption": "{rate} %",
       "submitCreate": "Sačuvajte kao nacrt",
@@ -592,6 +593,7 @@
         "draftNote": "Atribute označene sa „obavezno za aktiviranje“ možete ostaviti prazne dok je proizvod nacrt. Bez njih ga nije moguće aktivirati.",
         "activeNote": "Proizvod je aktivan, pa atributi označeni sa „obavezno za aktiviranje“ moraju ostati popunjeni.",
         "requiredLabel": "{label} (obavezno za aktiviranje)",
+        "booleanHelp": "Polje je uvijek popunjeno: neoznačeno znači „ne“.",
         "range": "Od {min} do {max}{unit}.",
         "min": "Najmanje {min}{unit}.",
         "max": "Najviše {max}{unit}.",
@@ -1103,7 +1105,7 @@
       "companyLegend": "Firma",
       "ownerLegend": "Vlasnik naloga",
       "ownerHelp": "Ova osoba dobija nalog i postaje vlasnik firme na platformi. Na njenu e-mail adresu šaljemo link za postavljanje lozinke.",
-      "bankLegend": "Bankovni račun (opciono)",
+      "bankLegend": "Bankovni račun (neobavezno)",
       "ibanHelp": "Za isplate. Crnogorski IBAN: ME i 20 cifara, razmake možete unijeti. Vlasnik ga može unijeti i kasnije.",
       "submit": "Kreirajte dobavljača",
       "submitting": "Kreiramo dobavljača…"

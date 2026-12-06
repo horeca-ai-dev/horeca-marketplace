@@ -8,6 +8,9 @@
  * `aria-describedby`; the error sits in an `aria-live="polite"` region that is always in the page,
  * so a message that appears on blur is announced.
  *
+ * A `required` field's label ends with „(obavezno)" (FieldLabel, field.tsx); `requiredMark={false}` leaves the
+ * marker out in a form where every field is required.
+ *
  * Works with React Hook Form: spread `register("name")` into it (name, onChange, onBlur, ref).
  */
 import { useState, type ComponentProps, type ReactNode } from "react";
@@ -15,8 +18,8 @@ import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { FieldLabel } from "./field";
 
 export type TextFieldProps = Omit<ComponentProps<"input">, "id"> & {
   id: string;
@@ -24,6 +27,8 @@ export type TextFieldProps = Omit<ComponentProps<"input">, "id"> & {
   help?: string;
   /** The message to show; undefined = the field is fine. */
   error?: string;
+  /** False in a form whose fields are all required: no „(obavezno)" after the label. */
+  requiredMark?: boolean;
   /** Rendered over the end of the control (the password field's show / hide button). */
   trailing?: ReactNode;
 };
@@ -34,6 +39,8 @@ export function TextField({
   help,
   error,
   trailing,
+  required,
+  requiredMark = true,
   "aria-describedby": alsoDescribedBy,
   ...input
 }: TextFieldProps) {
@@ -47,7 +54,11 @@ export function TextField({
     .join(" ");
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+      <FieldLabel
+        htmlFor={id}
+        label={label}
+        required={required === true && requiredMark}
+      />
       {help ? (
         <p id={`${id}-help`} className="text-sm text-muted-foreground">
           {help}
@@ -56,6 +67,7 @@ export function TextField({
       <div className="relative">
         <Input
           id={id}
+          required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           {...input}
