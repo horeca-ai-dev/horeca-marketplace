@@ -401,7 +401,11 @@ export async function recordAdjustment(
   });
 }
 
-/** Records a direct-mode supplier's commission payment (`commission_payment` +amount), audited. */
+/**
+ * Records a direct-mode supplier's commission payment (`commission_payment` +amount), audited. Amount larger than
+ * what the supplier owes (−balance; nothing when the balance is not negative) → Conflict
+ * `COMMISSION_PAYMENT_EXCEEDS_DEBT`, checked under the same per-supplier lock as a payout (issue #256).
+ */
 export async function recordCommissionPayment(
   tx: Tx,
   actor: Actor,
@@ -411,6 +415,13 @@ export async function recordCommissionPayment(
   const input = parseInput(recordCommissionPaymentSchema, rawInput);
   const supplier = await loadSupplier(tx, input.supplierId);
   await lockSupplierLedger(tx, supplier.id);
+  const { balanceCents } = await totalsOf(tx, supplier.id);
+  if (input.amountCents > Math.max(0, -balanceCents)) {
+    throw new Conflict(
+      "The commission payment is larger than what the supplier owes. Reload the page and check the amount.",
+      { reason: "COMMISSION_PAYMENT_EXCEEDS_DEBT" },
+    );
+  }
   return insertPlatformEntry(tx, actor, "ledger.recordCommissionPayment", {
     supplierId: supplier.id,
     type: "commission_payment",

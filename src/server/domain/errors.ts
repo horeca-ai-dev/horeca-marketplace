@@ -82,6 +82,8 @@ export const CONFLICT_REASONS = [
    * the part still awaiting card payment (03.12.2026, #200).
    */
   "PAYOUT_EXCEEDS_BALANCE",
+  /** A commission payment larger than what the supplier owes now (−balance; issue #256). */
+  "COMMISSION_PAYMENT_EXCEEDS_DEBT",
   /** "Platite" on an order with nothing left to pay by card: already paid, no platform part, or all of it cancelled. */
   "NOTHING_TO_PAY",
   /**
