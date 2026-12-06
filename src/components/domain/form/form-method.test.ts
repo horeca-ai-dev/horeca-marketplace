@@ -24,6 +24,9 @@ vi.mock("@/server/actions/company", () => ({
   archiveLocationAction: vi.fn(),
   updateBankDetailsAction: vi.fn(),
 }));
+vi.mock("@/server/actions/suppliers", () => ({
+  createSupplierAction: vi.fn(),
+}));
 // The company forms refresh the page after saving; rendering never calls it.
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -39,6 +42,8 @@ const { ProfileForm } =
   await import("@/components/domain/company/company-profile");
 const { LocationForm } = await import("@/app/buyer/company/location-form");
 const { IbanForm } = await import("@/app/supplier/company/bank-details");
+const { CreateSupplier } =
+  await import("@/app/admin/suppliers/new/create-supplier");
 
 function render(component: ComponentType) {
   const props = {
@@ -87,6 +92,7 @@ const FORMS: [string, ComponentType][] = [
         onDone: () => {},
       }),
   ],
+  ["create supplier", CreateSupplier],
 ];
 
 describe("forms with credentials or personal data use method=post", () => {
