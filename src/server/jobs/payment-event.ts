@@ -15,7 +15,8 @@
  *      otherwise logged as an error and nothing changes;
  *   4. by the gateway's status:
  *      - `requires_card` → nothing yet;
- *      - `declined`      → the attempt is `failed` (the buyer may press "Platite" again);
+ *      - `declined`      → the attempt is `failed`, with the gateway's `failureCode` (D16-B1: insufficient funds,
+ *                          3-D Secure not passed, …) for the screens; the buyer may press "Platite" again;
  *      - `succeeded`     → the attempt is `succeeded`, the `order_payments` receipt (exactly its amount) and its
  *                          audit entry, `app.recompute_order()`; and when the order is now covered (`paid`, or
  *                          `refund_due`: part of the card order was cancelled while the buyer was paying), every
@@ -158,7 +159,12 @@ export async function applyGatewayPayment(
   if (gateway.status === "declined") {
     await tx
       .update(payments)
-      .set({ status: "failed", providerRef: gateway.id, updatedAt: sql`now()` })
+      .set({
+        status: "failed",
+        providerRef: gateway.id,
+        failureCode: gateway.failureCode,
+        updatedAt: sql`now()`,
+      })
       .where(
         and(eq(payments.id, payment.id), ne(payments.status, "succeeded")),
       );

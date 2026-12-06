@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { env } from "@/env.core";
+import { CARD_FAILURE_CODES } from "@/lib/schemas/payment";
 
 /** Rule 11: an external call in a web request waits 2–3 s at most. */
 export const GATEWAY_TIMEOUT_MS = 2_500;
@@ -48,6 +49,11 @@ const providerPaymentSchema = z.object({
   currency: z.literal("EUR"),
   reference: z.string().min(1).max(64),
   hostedUrl: z.url({ protocol: /^https?$/ }).max(2048),
+  /**
+   * Why a `declined` payment was declined (D15-A2 / D16-B1). Only a reason to show: a missing, `null` or unknown value
+   * becomes `null` instead of refusing the whole answer — the status above is what counts.
+   */
+  failureCode: z.enum(CARD_FAILURE_CODES).nullable().catch(null),
   /** What the gateway has paid back so far, and the refunds (D12-B1); a payment without refunds may omit them. */
   refundedCents: z.number().int().nonnegative().default(0),
   refunds: z.array(providerRefundSchema).max(100).default([]),

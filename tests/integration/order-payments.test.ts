@@ -6,7 +6,7 @@
  * place-order.test.ts and payment-callback.test.ts): a read test needs exact statuses, amounts and times. No sub-orders
  * or lines: the query reads only `orders` (for the scope) and `payments`.
  *
- *   buyer A  order A1: declined attempt (−2 h), then succeeded attempt with 5,00 € refunded (−1 h)
+ *   buyer A  order A1: declined attempt (−2 h, insufficient funds), then succeeded attempt with 5,00 € refunded (−1 h)
  *            order A2: no attempts (a direct-only order)
  *   buyer B  order B1: one pending attempt
  */
@@ -107,13 +107,14 @@ beforeAll(async () => {
     refundedCents,
     createdAt: at(minutesAgo),
   });
-  await owner
-    .insert(payments)
-    .values([
-      attempt(id.a1, buyerA, "succeeded", 60, 500),
-      attempt(id.a1, buyerA, "failed", 120),
-      attempt(id.b1, buyerB, "pending", 30),
-    ]);
+  await owner.insert(payments).values([
+    attempt(id.a1, buyerA, "succeeded", 60, 500),
+    {
+      ...attempt(id.a1, buyerA, "failed", 120),
+      failureCode: "insufficient_funds" as const,
+    },
+    attempt(id.b1, buyerB, "pending", 30),
+  ]);
 });
 
 afterAll(async () => {
@@ -133,15 +134,20 @@ afterAll(async () => {
 });
 
 describe("getOrderPayments", () => {
-  it("the platform reads another buyer's attempts, oldest first, with status, amount, refund and time", async () => {
+  it("the platform reads another buyer's attempts, oldest first, with status, amount, refund, reason and time", async () => {
     const { attempts } = await withTx(platform, (tx) =>
       getOrderPayments(tx, platform, { orderId: id.a1 }),
     );
     expect(
-      attempts.map((a) => [a.status, a.amountCents, a.refundedCents]),
+      attempts.map((a) => [
+        a.status,
+        a.amountCents,
+        a.refundedCents,
+        a.failureCode,
+      ]),
     ).toEqual([
-      ["failed", 1210, 0],
-      ["succeeded", 1210, 500],
+      ["failed", 1210, 0, "insufficient_funds"],
+      ["succeeded", 1210, 500, null],
     ]);
     expect(Date.parse(attempts[0]!.createdAt)).toBeLessThan(
       Date.parse(attempts[1]!.createdAt),
@@ -150,6 +156,7 @@ describe("getOrderPayments", () => {
     expect(Object.keys(attempts[0]!).sort()).toEqual([
       "amountCents",
       "createdAt",
+      "failureCode",
       "id",
       "refundedCents",
       "status",

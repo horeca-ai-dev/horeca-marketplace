@@ -51,6 +51,7 @@ export async function getOrderPayments(
       status: payments.status,
       amountCents: payments.amountCents,
       refundedCents: payments.refundedCents,
+      failureCode: payments.failureCode,
       createdAt: payments.createdAt,
     })
     .from(payments)
