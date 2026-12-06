@@ -15,6 +15,10 @@
  * a line goes back to quantity 0 (DESIGN.md → Tile). `dense` is for the catalogue tile, which is too narrow
  * for the unit next to the number (the unit stays in the field's accessible name and in the tile's price).
  *
+ * A switched-off button has its reason as text (DESIGN.md → States, "Disabled"; D16-A2). Where − can switch off
+ * (no `onRemove`) the line under the stepper ALWAYS states the minimum and the step — not only at the minimum, so
+ * nothing moves when the quantity changes; at the top it states the maximum instead.
+ *
  * Figures are proportional (DESIGN.md → Figures: the stepper is not a column of amounts).
  */
 import { useId, useState } from "react";
@@ -22,6 +26,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { formatNumber } from "@/lib/format";
 import {
   clampQuantity,
   maxQuantity,
@@ -53,6 +58,7 @@ export function QuantityStepper({
 }) {
   const t = useTranslations("catalogue.product.quantity");
   const messageId = useId();
+  const limitId = useId();
   // What is being typed; null = the field shows `value`.
   const [draft, setDraft] = useState<string | null>(null);
   const [adjusted, setAdjusted] = useState(false);
@@ -60,6 +66,17 @@ export function QuantityStepper({
   const [announced, setAnnounced] = useState("");
   const atMinimum = value <= rules.minOrderQty;
   const removes = onRemove !== undefined && atMinimum;
+  const atMaximum = value >= maxQuantity(rules);
+  // The reason of a switched-off button, as text (see the top of the file).
+  const limit = atMaximum
+    ? t("maximum", { max: formatNumber(maxQuantity(rules)), unit: unitLabel })
+    : onRemove !== undefined
+      ? null
+      : t(rules.orderStep > 1 ? "minimumStep" : "minimum", {
+          min: formatNumber(rules.minOrderQty),
+          step: formatNumber(rules.orderStep),
+          unit: unitLabel,
+        });
 
   const announce = (quantity: number) =>
     setAnnounced(t("announce", { qty: quantity, unit: unitLabel }));
@@ -92,6 +109,7 @@ export function QuantityStepper({
           size="icon"
           aria-label={removes ? t("remove") : t("decrease")}
           disabled={atMinimum && !removes}
+          aria-describedby={atMinimum && !removes ? limitId : undefined}
           onClick={() =>
             removes ? onRemove() : set(previousQuantity(value, rules))
           }
@@ -133,12 +151,19 @@ export function QuantityStepper({
           type="button"
           size="icon"
           aria-label={t("increase")}
-          disabled={value >= maxQuantity(rules)}
+          disabled={atMaximum}
+          aria-describedby={atMaximum ? limitId : undefined}
           onClick={() => set(nextQuantity(value, rules))}
         >
           <Icon icon={Plus} size={16} />
         </Button>
       </div>
+      {/* The "adjusted" message states the same limits: one line at a time, so the height stays. */}
+      {limit && !adjusted ? (
+        <p id={limitId} className="text-xs text-muted-foreground">
+          {limit}
+        </p>
+      ) : null}
       <p
         id={messageId}
         role="status"

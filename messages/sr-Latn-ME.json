@@ -1440,7 +1440,10 @@
         "increase": "Povećajte količinu",
         "remove": "Uklonite iz korpe",
         "announce": "Količina: {qty} {unit}",
-        "adjusted": "Količinu smo uskladili: najmanje {min}, u koracima od {step}."
+        "adjusted": "Količinu smo uskladili: najmanje {min}, u koracima od {step}.",
+        "minimum": "Najmanja količina: {min} {unit}.",
+        "minimumStep": "Najmanja količina: {min} {unit}, u koracima od {step}.",
+        "maximum": "Najveća količina: {max} {unit}."
       },
       "add": "Dodajte u korpu",
       "description": "Opis",
@@ -1473,6 +1476,7 @@
       "remove": "Uklonite",
       "removeLabel": "Uklonite iz korpe: {name}",
       "removing": "Uklanjamo iz korpe…",
+      "removed": "Proizvod je uklonjen iz korpe.",
       "priceChanged": "Cijena je promijenjena. Ranije: {old}."
     },
     "group": {

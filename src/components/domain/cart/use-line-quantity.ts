@@ -9,14 +9,21 @@
  * one has answered, so the server always ends on the last quantity the buyer chose. When the server refuses
  * (the quantity rule, the product is gone), the stepper goes back to the stored quantity and `error` says why.
  * A change still waiting when the control disappears (the buyer moved to another page) is sent then.
+ *
+ * A REMOVAL that the server accepted is confirmed with a toast (D16-A2): the line and its controls are gone by
+ * then, so nothing else on the page says what happened. The text does not name the product — a sentence around
+ * a name would need its grammatical gender.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { CartErrorKey } from "@/lib/cart/errors";
+import { notify } from "@/components/domain/toaster";
 import { useCart } from "./cart-context";
 
 const SEND_AFTER_MS = 400;
 
 export function useLineQuantity(productId: string) {
+  const t = useTranslations("cart.line");
   const { quantityOf, setQuantity, remove } = useCart();
   const stored = quantityOf(productId);
   const [draft, setDraft] = useState<number | null>(null);
@@ -28,8 +35,11 @@ export function useLineQuantity(productId: string) {
   const sending = useRef(false);
   // The newest write functions, for the send that happens after a later render or on unmount.
   const write = useRef({ setQuantity, remove });
+  // The toast's text, for the same late send.
+  const removedText = useRef(t("removed"));
   useEffect(() => {
     write.current = { setQuantity, remove };
+    removedText.current = t("removed");
   });
 
   const send = useCallback(async () => {
@@ -50,6 +60,7 @@ export function useLineQuantity(productId: string) {
     wanted.current = null;
     setDraft(null);
     setError(failure);
+    if (target === 0 && !failure) notify.success(removedText.current);
   }, [productId]);
 
   const want = useCallback(
