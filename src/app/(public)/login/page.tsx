@@ -9,6 +9,7 @@ import { getTranslations } from "next-intl/server";
 import { destinationFor } from "@/lib/auth/destination";
 import { resolveSession } from "@/server/auth/actor";
 import { LoginForm } from "./login-form";
+import { TEXT_LINK } from "@/components/domain/text-link";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const state = await resolveSession();
@@ -38,12 +39,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       ) : null}
       <LoginForm />
       <div className="flex flex-col gap-2 text-sm">
-        <Link href="/forgot-password" className="text-primary underline">
+        <Link href="/forgot-password" className={TEXT_LINK}>
           {t("login.forgotPassword")}
         </Link>
         <p className="text-muted-foreground">
           {t("login.noAccount")}{" "}
-          <Link href="/register" className="text-primary underline">
+          <Link href="/register" className={TEXT_LINK}>
             {t("login.registerLink")}
           </Link>
         </p>

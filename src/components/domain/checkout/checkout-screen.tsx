@@ -70,6 +70,7 @@ import { formatMoney, formatNumber } from "@/lib/format";
 import type { CheckoutLine, CheckoutView } from "@/lib/schemas/checkout";
 import { cn } from "@/lib/utils";
 import { placeOrderAction } from "@/server/actions/checkout";
+import { TEXT_LINK } from "@/components/domain/text-link";
 
 /** A delivery location as the checkout needs it (the page maps it from the domain's record). */
 export type CheckoutLocation = {
@@ -88,8 +89,7 @@ const NEW_LOCATION_HREF = "/buyer/company?open=new";
  * summary: it may wrap onto a second line instead of running over the button's edges.
  */
 const SUBMIT = "mt-4 h-auto min-h-(--control-h) w-full py-2 whitespace-normal";
-const TEXT_LINK =
-  "rounded-md text-sm text-primary underline underline-offset-4";
+const LOCATION_LINK = cn(TEXT_LINK, "text-sm");
 
 /** The fresh stock answer as a stock badge; enough stock shows no badge. */
 const STOCK_BADGE = {
@@ -443,7 +443,7 @@ export function CheckoutScreen({
                 {location.addressLine}, {location.postalCode} {location.city}
               </p>
               <p>
-                <Link href={COMPANY_HREF} className={TEXT_LINK}>
+                <Link href={COMPANY_HREF} className={LOCATION_LINK}>
                   {t("checkout.location.manage")}
                 </Link>
               </p>
@@ -455,7 +455,7 @@ export function CheckoutScreen({
               </p>
               <p className="text-sm">{t("checkout.location.none")}</p>
               <p>
-                <Link href={NEW_LOCATION_HREF} className={TEXT_LINK}>
+                <Link href={NEW_LOCATION_HREF} className={LOCATION_LINK}>
                   {t("checkout.location.add")}
                 </Link>
               </p>

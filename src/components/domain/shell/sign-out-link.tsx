@@ -7,6 +7,8 @@
  */
 import { useTranslations } from "next-intl";
 import { useSignOut } from "./use-sign-out";
+import { TEXT_LINK } from "@/components/domain/text-link";
+import { cn } from "@/lib/utils";
 
 export function SignOutLink() {
   const t = useTranslations("shell");
@@ -17,7 +19,7 @@ export function SignOutLink() {
         type="button"
         disabled={status === "pending"}
         onClick={() => void signOut()}
-        className="self-start text-sm text-primary underline disabled:opacity-50"
+        className={cn(TEXT_LINK, "self-start text-sm disabled:opacity-50")}
       >
         {status === "pending" ? t("loggingOut") : t("logout")}
       </button>
