@@ -151,6 +151,7 @@ const gatewayPayment = (
   currency: "EUR",
   reference,
   hostedUrl: `http://127.0.0.1/gateway/pay/${id}`,
+  failureCode: null,
   refundedCents: 0,
   refunds: [],
 });

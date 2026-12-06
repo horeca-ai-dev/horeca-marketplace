@@ -62,6 +62,7 @@ import {
   type CreatePaymentRequest,
   type PaymentProvider,
 } from "@/server/payments/gateway-client";
+import { getOrderPayments } from "@/server/domain/payments";
 import { payOrder } from "@/server/payments/pay-order";
 
 const ownerPool = new Pool({ connectionString: env.DATABASE_MIGRATE_URL });
@@ -2164,6 +2165,193 @@ describe("payment events: the worker asks the gateway and books what it says", (
       vi.stubEnv("PAYMENT_GATEWAY_URL", `${urlOf(mock)}/gateway`);
     }
     expect(gateway.getPayment(gatewayId)!.refunds).toEqual([]);
+  });
+});
+
+// ───────────────────────── the gateway's other test cards (D16-B1; the cards: D15-A2) ─────────────────────────
+
+describe("the gateway's other test cards: 3-D Secure, insufficient funds, processing error, timeout", () => {
+  const paymentsOf = (orderId: string) =>
+    owner
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId))
+      .orderBy(payments.createdAt);
+  const statusOf = async (orderId: string) =>
+    (
+      await owner
+        .select({ s: orders.paymentStatus })
+        .from(orders)
+        .where(eq(orders.id, orderId))
+    )[0]!.s;
+  /** What the order screens read (payment.view): the buyer's own attempts with their reasons. */
+  const attemptsSeenBy = async (orderId: string) =>
+    (
+      await withTx(aOwner, (tx) => getOrderPayments(tx, aOwner, { orderId }))
+    ).attempts.map((a) => [a.status, a.failureCode]);
+  /** An order of buyer A with Alfa by card; the checkout already sent the buyer to the gateway (`deps`). */
+  const cardOrder = async (deps = {}) => {
+    await fill(aMember, [["AL-1", 2]]);
+    return placed(
+      await placeOrder(
+        aMember,
+        confirm(await getCheckout(aMember), { [alfa]: "platform" }),
+        deps,
+      ),
+    );
+  };
+  const newEventId = () => `evt_test${randomBytes(6).toString("hex")}`;
+
+  it("insufficient funds, a processing error, a plain declined card: the attempt `failed` WITH the gateway's reason, the buyer reads it, „Platite ponovo“ starts a new attempt", async () => {
+    for (const [card, reason] of [
+      [TEST_CARDS.insufficientFunds, "insufficient_funds"],
+      [TEST_CARDS.processingError, "processing_error"],
+      [TEST_CARDS.declined, "card_declined"],
+    ] as const) {
+      const order = await cardOrder();
+      const [attempt] = await paymentsOf(order.id);
+      expect(gateway.payWithCard(attempt!.providerRef!, card)).toMatchObject({
+        outcome: "completed",
+        status: "declined",
+      });
+      expect(
+        await processPaymentEvent({
+          eventId: newEventId(),
+          paymentId: attempt!.providerRef!,
+        }),
+      ).toBe("failed");
+      expect(await attemptsSeenBy(order.id)).toEqual([["failed", reason]]);
+      expect(await statusOf(order.id)).toBe("unpaid");
+
+      await payOrder(aOwner, { orderId: order.id });
+      expect(await attemptsSeenBy(order.id)).toEqual([
+        ["failed", reason],
+        ["pending", null],
+      ]);
+    }
+  });
+
+  it("3-D Secure approved: while the challenge is open nothing is booked and „Platite“ answers the SAME page; after the approval the order is paid", async () => {
+    const order = await cardOrder();
+    const [attempt] = await paymentsOf(order.id);
+    const gatewayId = attempt!.providerRef!;
+    expect(gateway.payWithCard(gatewayId, TEST_CARDS.threeDSecure)).toEqual({
+      outcome: "challenge",
+    });
+
+    // An event now (a replay; the gateway itself sends none yet) changes nothing.
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("waiting");
+    // The buyer closed the bank's page and pressed „Platite“ again: back to the same challenge, no second attempt.
+    expect(await payOrder(aOwner, { orderId: order.id })).toEqual({
+      status: "redirect",
+      redirectUrl: gateway.getPayment(gatewayId)!.hostedUrl,
+    });
+    expect(await attemptsSeenBy(order.id)).toEqual([["pending", null]]);
+
+    expect(gateway.completeChallenge(gatewayId, "approve")).toMatchObject({
+      outcome: "completed",
+      status: "succeeded",
+    });
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("succeeded");
+    expect(await attemptsSeenBy(order.id)).toEqual([["succeeded", null]]);
+    expect(await statusOf(order.id)).toBe("paid");
+  });
+
+  it("3-D Secure not passed: the attempt `failed` with `authentication_failed`, nothing booked", async () => {
+    const order = await cardOrder();
+    const [attempt] = await paymentsOf(order.id);
+    const gatewayId = attempt!.providerRef!;
+    gateway.payWithCard(gatewayId, TEST_CARDS.threeDSecure);
+    expect(gateway.completeChallenge(gatewayId, "fail")).toMatchObject({
+      outcome: "completed",
+      status: "declined",
+    });
+    expect(
+      await processPaymentEvent({
+        eventId: newEventId(),
+        paymentId: gatewayId,
+      }),
+    ).toBe("failed");
+    expect(await attemptsSeenBy(order.id)).toEqual([
+      ["failed", "authentication_failed"],
+    ]);
+    expect(await statusOf(order.id)).toBe("unpaid");
+  });
+
+  it("timeout: while the bank has not answered, „Platite“ picks up the SAME attempt (never a second payment) and an event waits; then `failed` with `timeout`", async () => {
+    // The gateway's timer shortened (10 s in the real one); the same gateway code otherwise.
+    const slowBank = createGateway({
+      publicUrl: "http://gateway.test",
+      webhookSecret: "w".repeat(32),
+      log: silent,
+      processingTimeoutMs: 200,
+      fetch: async () => new Response(null, { status: 200 }),
+    });
+    const viaSlowBank: PaymentProvider = {
+      ...httpPaymentProvider,
+      createPayment: async (request, key) =>
+        slowBank.createPayment({ ...request, currency: "EUR" }, key),
+      getPayment: async (id) => slowBank.getPayment(id) ?? null,
+    };
+    const order = await cardOrder({ provider: viaSlowBank });
+    const [attempt] = await paymentsOf(order.id);
+    const gatewayId = attempt!.providerRef!;
+    expect(slowBank.payWithCard(gatewayId, TEST_CARDS.timeout)).toMatchObject({
+      outcome: "processing",
+    });
+
+    expect(
+      await payOrder(aOwner, { orderId: order.id }, { provider: viaSlowBank }),
+    ).toEqual({
+      status: "redirect",
+      redirectUrl: slowBank.getPayment(gatewayId)!.hostedUrl,
+    });
+    expect(
+      await processPaymentEvent(
+        { eventId: newEventId(), paymentId: gatewayId },
+        { provider: viaSlowBank },
+      ),
+    ).toBe("waiting");
+    expect(await attemptsSeenBy(order.id)).toEqual([["pending", null]]);
+
+    // The bank's answer comes later: the gateway declines the payment with `timeout` and sends payment.failed.
+    await vi.waitFor(
+      () => expect(slowBank.getPayment(gatewayId)!.status).toBe("declined"),
+      { timeout: 3_000, interval: 50 },
+    );
+    expect(
+      await processPaymentEvent(
+        { eventId: newEventId(), paymentId: gatewayId },
+        { provider: viaSlowBank },
+      ),
+    ).toBe("failed");
+    expect(await attemptsSeenBy(order.id)).toEqual([["failed", "timeout"]]);
+    expect(await statusOf(order.id)).toBe("unpaid");
+  });
+
+  it("a reason belongs to a failed attempt only (CHECK in the database)", async () => {
+    const order = await cardOrder();
+    const [attempt] = await paymentsOf(order.id);
+    await expect(
+      owner
+        .update(payments)
+        .set({ failureCode: "timeout" })
+        .where(eq(payments.id, attempt!.id)),
+    ).rejects.toMatchObject({
+      cause: expect.objectContaining({
+        constraint: "payments_failure_code_failed_only",
+      }),
+    });
   });
 });
 

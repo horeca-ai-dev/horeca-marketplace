@@ -450,6 +450,15 @@ export const paymentStatus = pgEnum("payment_status", [
   "expired",
 ]);
 
+/** Why the gateway declined a payment (D16-B1, migration 0011) — the same list as `CARD_FAILURE_CODES`. */
+export const paymentFailureCode = pgEnum("payment_failure_code", [
+  "card_declined",
+  "insufficient_funds",
+  "authentication_failed",
+  "processing_error",
+  "timeout",
+]);
+
 /**
  * One card payment attempt for the platform part of an order. The buyer inserts it as `created` and, after the
  * gateway answered, marks it `pending` (the only update the web login may do); everything after that —
@@ -474,6 +483,8 @@ export const payments = pgTable(
     /** Total refunded so far (Σ refund events); bumped by the worker. */
     refundedCents: cents("refunded_cents").notNull().default(0),
     currency: char("currency", { length: 3 }).notNull().default("EUR"),
+    /** Why the gateway declined it (D16-B1); only on a `failed` attempt, NULL when the gateway gave no known reason. */
+    failureCode: paymentFailureCode("failure_code"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -487,6 +498,10 @@ export const payments = pgTable(
       "payments_refunded",
       sql`${t.refundedCents} BETWEEN 0 AND ${t.amountCents}
           AND (${t.refundedCents} = 0 OR ${t.status} = 'succeeded')`,
+    ),
+    check(
+      "payments_failure_code_failed_only",
+      sql`${t.failureCode} IS NULL OR ${t.status} = 'failed'`,
     ),
   ],
 );

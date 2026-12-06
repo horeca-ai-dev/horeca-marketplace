@@ -50,6 +50,25 @@ export const PAYMENT_STATUSES = [
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /**
+ * Why the gateway declined a card payment (D16-B1; the gateway's outcome contract: README → "Mock card gateway: test
+ * cards and outcomes"). Kept on a `failed` attempt as `failureCode`:
+ *   card_declined          the card was declined (the plain declined test card)
+ *   insufficient_funds     not enough money on the card
+ *   authentication_failed  the buyer did not pass the bank's 3-D Secure confirmation
+ *   processing_error       the bank could not process the payment
+ *   timeout                the bank did not answer in time
+ * `null` on a failed attempt: the gateway gave no reason we know (or the attempt failed before D16-B1).
+ */
+export const CARD_FAILURE_CODES = [
+  "card_declined",
+  "insufficient_funds",
+  "authentication_failed",
+  "processing_error",
+  "timeout",
+] as const;
+export type CardFailureCode = (typeof CARD_FAILURE_CODES)[number];
+
+/**
  * The card payment attempts of one order (matrix: payment.view — the buyer its own orders, the platform all). Read by
  * the admin's order panel (D13-A2). Another buyer's, an unknown or a malformed order → 404; an order without any
  * attempt (direct only, or not paid yet) → an empty list.
@@ -66,6 +85,8 @@ export type OrderPaymentAttempt = {
   amountCents: number;
   /** Σ refunds of this attempt so far (only a `succeeded` attempt can have any). */
   refundedCents: number;
+  /** Why the gateway declined it — only on a `failed` attempt, and `null` when the gateway gave no known reason. */
+  failureCode: CardFailureCode | null;
   /** When the attempt was started. */
   createdAt: string;
 };

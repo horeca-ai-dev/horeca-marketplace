@@ -130,6 +130,35 @@ describe("httpPaymentProvider.getPayment (the worker, D11-B2d)", () => {
     }
   });
 
+  it("reads why a payment was declined (D16-B1); a missing, null or unknown reason is null — the payment still counts", async () => {
+    const declined = { ...payment, status: "declined", step: null };
+    for (const code of [
+      "card_declined",
+      "insufficient_funds",
+      "authentication_failed",
+      "processing_error",
+      "timeout",
+    ]) {
+      vi.stubGlobal("fetch", answer(200, { ...declined, failureCode: code }));
+      expect(await httpPaymentProvider.getPayment("pay_abc")).toMatchObject({
+        status: "declined",
+        failureCode: code,
+      });
+    }
+    for (const body of [
+      declined,
+      { ...declined, failureCode: null },
+      { ...declined, failureCode: "stolen_card" },
+      { ...declined, failureCode: 42 },
+    ]) {
+      vi.stubGlobal("fetch", answer(200, body));
+      expect(await httpPaymentProvider.getPayment("pay_abc")).toMatchObject({
+        status: "declined",
+        failureCode: null,
+      });
+    }
+  });
+
   it("an id is one path segment: anything else is encoded, never a path of its own", async () => {
     vi.stubEnv("PAYMENT_GATEWAY_URL", "http://gateway.test/gateway");
     const fetch = answer(404, {});

@@ -3,6 +3,8 @@
  * real database in tests/integration/order-payments.test.ts.
  */
 import { describe, expect, it } from "vitest";
+import { CARD_FAILURE_CODES } from "@/lib/schemas/payment";
+import { paymentFailureCode } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import { NotFound } from "./errors";
 import { getOrderPayments } from "./payments";
@@ -34,5 +36,11 @@ describe("getOrderPayments: refused before the database", () => {
         buyerOrgId: "org-b",
       } as never),
     ).rejects.toBeInstanceOf(NotFound);
+  });
+});
+
+describe("payments.failure_code (D16-B1)", () => {
+  it("the database enum and the contract list the same reasons, in the same order", () => {
+    expect(paymentFailureCode.enumValues).toEqual([...CARD_FAILURE_CODES]);
   });
 });
