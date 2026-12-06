@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { CartLineControls, RemoveGoneLine } from "./cart-line-controls";
 import { CheckoutLink } from "./checkout-link";
 import { ModeOptions } from "./mode-options";
+import { TEXT_LINK_QUIET } from "@/components/domain/text-link";
 
 /** The page's two columns; the skeleton (loading.tsx) uses the same classes. */
 export const CART_LAYOUT =
@@ -107,7 +108,7 @@ function Line({
             <p>
               <Link
                 href={productHref(line.productId)}
-                className="rounded-md underline-offset-4 hover:underline"
+                className={TEXT_LINK_QUIET}
               >
                 {line.name}
               </Link>

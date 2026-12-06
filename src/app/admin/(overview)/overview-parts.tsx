@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { OVERVIEW_ROWS } from "@/lib/admin/overview";
 import { cn } from "@/lib/utils";
+import { TEXT_LINK } from "@/components/domain/text-link";
 
 /**
  * The DataTable's column steps, on the frame's own width (container queries). Repeated here because data-table.tsx
@@ -38,9 +39,8 @@ const SECTION = "mb-8";
 const LEAD = "mt-1 text-sm text-muted-foreground";
 const FOOT = "mt-3 text-sm";
 
-/** A text link in the page flow (the checkout's link style). */
-export const OVERVIEW_LINK =
-  "rounded-md text-primary underline underline-offset-4";
+/** A text link in the page flow. */
+export const OVERVIEW_LINK = TEXT_LINK;
 /** The link in a row's first cell (the DataTable's title link). */
 export const OVERVIEW_ROW_LINK =
   "rounded-md font-medium text-foreground underline-offset-4 hover:underline";

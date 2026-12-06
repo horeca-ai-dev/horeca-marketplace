@@ -32,6 +32,8 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordInput,
 } from "@/lib/schemas/password-reset";
+import { TEXT_LINK } from "@/components/domain/text-link";
+import { cn } from "@/lib/utils";
 
 export function ForgotPasswordForm() {
   const t = useTranslations();
@@ -92,7 +94,7 @@ export function ForgotPasswordForm() {
         </p>
         <button
           type="button"
-          className="self-start text-sm text-primary underline"
+          className={cn(TEXT_LINK, "self-start text-sm")}
           onClick={() => {
             reset();
             setSentTo(null);

@@ -10,6 +10,7 @@
  *   <ErrorSummary focusRequest={summary.focusRequest} title=… message=… items=… />
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TEXT_LINK_QUIET } from "@/components/domain/text-link";
 
 export type ErrorSummaryItem = { id: string; text: string };
 
@@ -61,7 +62,8 @@ export function ErrorSummary({
             <li key={item.id}>
               <a
                 href={`#${item.id}`}
-                className="underline"
+                // The summary's own (error) colour.
+                className={TEXT_LINK_QUIET}
                 onClick={(event) => {
                   // A plain #link only scrolls; the user should land IN the field.
                   event.preventDefault();

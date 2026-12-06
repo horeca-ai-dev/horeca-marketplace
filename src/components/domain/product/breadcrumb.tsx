@@ -9,9 +9,10 @@ import {
   CATALOGUE_HREF,
   catalogueCategoryHref,
 } from "@/lib/products/catalogue-href";
+import { TEXT_LINK_QUIET } from "@/components/domain/text-link";
+import { cn } from "@/lib/utils";
 
-const link =
-  "rounded-md text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+const link = cn(TEXT_LINK_QUIET, "text-muted-foreground hover:text-foreground");
 
 export function Breadcrumb({ path }: { path: { id: string; name: string }[] }) {
   const t = useTranslations("catalogue.product");

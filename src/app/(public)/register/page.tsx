@@ -11,6 +11,7 @@ import { env } from "@/env";
 import { destinationFor } from "@/lib/auth/destination";
 import { resolveSession } from "@/server/auth/actor";
 import { RegisterForm } from "./register-form";
+import { TEXT_LINK } from "@/components/domain/text-link";
 
 export default async function RegisterPage() {
   // First, so the page is dynamic before configuration is read (see resolveSession).
@@ -21,7 +22,7 @@ export default async function RegisterPage() {
   const loginLink = (
     <p className="text-sm text-muted-foreground">
       {t("register.haveAccount")}{" "}
-      <Link href="/login" className="text-primary underline">
+      <Link href="/login" className={TEXT_LINK}>
         {t("register.loginLink")}
       </Link>
     </p>

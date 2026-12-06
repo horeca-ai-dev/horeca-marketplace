@@ -30,6 +30,8 @@ import {
   resetPasswordSchema,
   type ResetPasswordInput,
 } from "@/lib/schemas/password-reset";
+import { TEXT_LINK } from "@/components/domain/text-link";
+import { cn } from "@/lib/utils";
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const t = useTranslations();
@@ -100,10 +102,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         ]}
       />
       {formError === "auth.errors.form.invalidResetLink" ? (
-        <Link
-          href="/forgot-password"
-          className="text-sm text-primary underline"
-        >
+        <Link href="/forgot-password" className={cn(TEXT_LINK, "text-sm")}>
           {t("auth.resetPassword.requestNewLink")}
         </Link>
       ) : null}

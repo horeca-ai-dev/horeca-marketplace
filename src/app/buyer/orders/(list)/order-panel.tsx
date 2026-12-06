@@ -35,6 +35,7 @@ import { invoicePath } from "@/lib/orders/invoice-path";
 import { canPayOrder } from "@/lib/orders/pay";
 import { machineStateOf } from "@/lib/orders/sub-order-actions";
 import type { OrderDetail } from "@/lib/schemas/order";
+import { TEXT_LINK } from "@/components/domain/text-link";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
 const SECTION = "flex flex-col gap-3 border-t border-border pt-4";
@@ -82,7 +83,7 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
                 href={invoicePath(order.id)}
                 target="_blank"
                 rel="noopener"
-                className="text-primary underline underline-offset-4"
+                className={TEXT_LINK}
               >
                 {p("proformaDownload", { number: order.proforma.number })}
               </a>

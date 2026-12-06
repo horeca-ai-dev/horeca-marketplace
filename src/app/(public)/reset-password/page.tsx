@@ -10,6 +10,8 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ResetPasswordForm } from "./reset-password-form";
+import { TEXT_LINK } from "@/components/domain/text-link";
+import { cn } from "@/lib/utils";
 
 export default async function ResetPasswordPage({
   searchParams,
@@ -22,13 +24,10 @@ export default async function ResetPasswordPage({
       <div className="flex flex-col gap-4">
         <h1 className="text-2xl">{t("resetPassword.invalidLinkTitle")}</h1>
         <p className="text-sm">{t("resetPassword.invalidLink")}</p>
-        <Link
-          href="/forgot-password"
-          className="text-sm text-primary underline"
-        >
+        <Link href="/forgot-password" className={cn(TEXT_LINK, "text-sm")}>
           {t("resetPassword.requestNewLink")}
         </Link>
-        <Link href="/login" className="text-sm text-primary underline">
+        <Link href="/login" className={cn(TEXT_LINK, "text-sm")}>
           {t("backToLogin")}
         </Link>
       </div>
@@ -44,7 +43,7 @@ export default async function ResetPasswordPage({
         </p>
       </div>
       <ResetPasswordForm token={token} />
-      <Link href="/login" className="text-sm text-primary underline">
+      <Link href="/login" className={cn(TEXT_LINK, "text-sm")}>
         {t("backToLogin")}
       </Link>
     </div>

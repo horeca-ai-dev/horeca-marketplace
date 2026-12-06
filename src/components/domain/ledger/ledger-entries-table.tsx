@@ -38,6 +38,7 @@ import {
   type LedgerView,
 } from "@/lib/ledger/ledger-view";
 import type { LedgerEntry } from "@/lib/schemas/ledger";
+import { TEXT_LINK_QUIET } from "@/components/domain/text-link";
 
 export type LedgerRow = LedgerEntry & {
   /** Already formatted on the server (DD.MM.YYYY). */
@@ -108,10 +109,7 @@ export function LedgerEntriesTable({
         const { subOrderId, subOrderNumber, reference } = row.original;
         if (subOrderId && linksSubOrders)
           return (
-            <Link
-              href={subOrderHref(subOrderId)}
-              className="rounded-md underline-offset-4 hover:underline"
-            >
+            <Link href={subOrderHref(subOrderId)} className={TEXT_LINK_QUIET}>
               {subOrderNumber ?? reference}
             </Link>
           );
