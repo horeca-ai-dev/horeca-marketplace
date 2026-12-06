@@ -673,6 +673,7 @@
         "help": "Kolone šablona zavise od kategorije."
       },
       "template": "Preuzmite šablon",
+      "templateNeedsCategory": "Šablon možete preuzeti kada izaberete kategoriju.",
       "prompt": "Prevucite CSV fajl ovdje ili ga izaberite sa uređaja.",
       "choose": "Izaberite fajl",
       "limits": "Jedan CSV fajl u UTF-8 kodiranju, do {mb} MB i {rows, number} redova.",

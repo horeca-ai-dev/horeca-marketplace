@@ -154,10 +154,22 @@ export function ImportUpload({
             </a>
           </Button>
         ) : (
-          // Same place and size before a category is chosen; the dropzone's hint says why.
-          <Button variant="secondary" disabled>
-            {t("imports.new.template")}
-          </Button>
+          // Same place and size before a category is chosen; the line under the row says why (D16-A2).
+          <>
+            <Button
+              variant="secondary"
+              disabled
+              aria-describedby={`${fieldId}-template-reason`}
+            >
+              {t("imports.new.template")}
+            </Button>
+            <p
+              id={`${fieldId}-template-reason`}
+              className="-mt-2 basis-full text-sm text-muted-foreground"
+            >
+              {t("imports.new.templateNeedsCategory")}
+            </p>
+          </>
         )}
       </div>
 
