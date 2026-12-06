@@ -9,7 +9,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createLogger } from "@/server/logger";
 import type { GatewayRequest, GatewayRouteDeps } from "./gateway";
 import { handleGateway } from "./gateway";
-import { CARD_FIELD } from "./gateway-page";
+import {
+  CARD_FIELD,
+  CHALLENGE_FIELD,
+  PROCESSING_REFRESH_SECONDS,
+} from "./gateway-page";
 import { createGateway } from "./gateway-service";
 import { TEST_CARDS, type CreatePaymentInput } from "./gateway-types";
 import { createMockServer } from "./http";
@@ -30,7 +34,7 @@ const input: CreatePaymentInput = {
 };
 
 /** A gateway whose callbacks are answered 200 by a stub, with everything it logs kept in `logs`. */
-function setup() {
+function setup(processingTimeoutMs?: number) {
   const logs: string[] = [];
   const log = createLogger({
     level: "trace",
@@ -47,6 +51,7 @@ function setup() {
     webhookSecret: "s".repeat(40),
     log,
     retryDelaysMs: [0],
+    processingTimeoutMs,
     fetch: fetchFn as unknown as typeof fetch,
   });
   const deps: GatewayRouteDeps = { gateway, apiKey: "gateway-key" };
@@ -75,6 +80,15 @@ const post = (
     card === null ? "" : new URLSearchParams({ [CARD_FIELD]: card }).toString(),
 });
 
+/** The 3-D Secure challenge's submit: the pressed button's value. */
+const choose = (id: string, decision: string): GatewayRequest => ({
+  method: "POST",
+  pathname: `/gateway/pay/${id}`,
+  headers: { "content-type": "application/x-www-form-urlencoded" },
+  readBody: async () =>
+    new URLSearchParams({ [CHALLENGE_FIELD]: decision }).toString(),
+});
+
 const text = (body: unknown) => String(body);
 
 describe("GET /gateway/pay/{id}", () => {
@@ -96,6 +110,20 @@ describe("GET /gateway/pay/{id}", () => {
     expect(page).toContain('autocomplete="off"');
     expect(page).toContain("4242 4242 4242 4242");
     expect(page).toContain("4000 0000 0000 0002");
+    // D15-A2: the four other cards, each with what it does.
+    expect(page).toContain(
+      "<li><code>4000 0000 0000 3220</code> — traži potvrdu banke (3-D Secure)</li>",
+    );
+    expect(page).toContain(
+      "<li><code>4000 0000 0000 9995</code> — nema dovoljno sredstava</li>",
+    );
+    expect(page).toContain(
+      "<li><code>4000 0000 0000 0119</code> — greška u obradi</li>",
+    );
+    expect(page).toContain(
+      "<li><code>4000 0000 0000 0044</code> — banka ne odgovara na vrijeme</li>",
+    );
+    expect(page).not.toContain("http-equiv");
     expect(page).not.toMatch(/<input[^>]*aria-invalid/);
     // No script, no external asset.
     expect(page).not.toMatch(/<script|<link|<img|src=|url\(/i);
@@ -266,6 +294,200 @@ describe("POST /gateway/pay/{id}", () => {
   });
 });
 
+describe("the test cards of D15-A2 on the hosted page", () => {
+  it.each([
+    [
+      "insufficientFunds",
+      "insufficient_funds",
+      "Na kartici nema dovoljno sredstava.",
+    ],
+    [
+      "processingError",
+      "processing_error",
+      "Došlo je do greške u obradi plaćanja.",
+    ],
+  ] as const)(
+    "%s: 303 to the return URL with status=declined&reason=%s; the page then says why",
+    async (card, reason, sentence) => {
+      const { deps, gateway, create } = setup();
+      const payment = create();
+      const back = `${input.returnUrl}?payment=${payment.id}&status=declined&reason=${reason}`;
+      const res = await handleGateway(deps, post(payment.id, TEST_CARDS[card]));
+      expect([res.status, res.headers?.Location]).toEqual([303, back]);
+      expect(gateway.getPayment(payment.id)).toMatchObject({
+        status: "declined",
+        failureCode: reason,
+      });
+
+      const done = text((await handleGateway(deps, get(payment.id))).body);
+      expect(done).toContain("Plaćanje je već završeno");
+      expect(done).toContain(sentence);
+      expect(done).not.toContain("<form");
+      expect(done).toContain(`href="${back.replace(/&/g, "&amp;")}"`);
+    },
+  );
+
+  it("3-D Secure: the card redirects (303) to this page, which shows the challenge instead of the card form", async () => {
+    const { deps, gateway, create, fetchFn } = setup();
+    const payment = create();
+    const res = await handleGateway(
+      deps,
+      post(payment.id, TEST_CARDS.threeDSecure),
+    );
+    expect([res.status, res.headers?.Location, res.body]).toEqual([
+      303,
+      `/gateway/pay/${payment.id}`,
+      "",
+    ]);
+    expect(gateway.getPayment(payment.id)?.step).toBe("three_d_secure");
+
+    const shown = await handleGateway(deps, get(payment.id));
+    const page = text(shown.body);
+    expect(shown.status).toBe(200);
+    expect(page).toContain(BANNER);
+    expect(page).toContain("<h1>Potvrda banke (3-D Secure)</h1>");
+    expect(page).toContain("Porudžbina ORD-2026-000123");
+    expect(page).toContain("1.234,56");
+    expect(page).toContain(
+      `<form method="post" action="/gateway/pay/${payment.id}">`,
+    );
+    expect(page).toContain(
+      '<button type="submit" name="challenge" value="approve">Potvrdite plaćanje</button>',
+    );
+    expect(page).toContain(
+      '<button type="submit" name="challenge" value="fail" class="secondary">Odbijte potvrdu</button>',
+    );
+    // No card field, no card list, no script, nothing external; the same strict policy.
+    expect(page).not.toContain("<input");
+    expect(page).not.toContain("4242");
+    expect(page).not.toMatch(/<script|<link|<img|src=|url\(| style="/i);
+    expect(shown.headers?.["Content-Security-Policy"]).toMatch(
+      /^default-src 'none'; style-src 'sha256-/,
+    );
+    // A card form sent again (another tab, the back button) lands on the challenge too; nothing was sent yet.
+    const stale = await handleGateway(
+      deps,
+      post(payment.id, TEST_CARDS.success),
+    );
+    expect([stale.status, stale.headers?.Location]).toEqual([
+      303,
+      `/gateway/pay/${payment.id}`,
+    ]);
+    expect(gateway.getPayment(payment.id)?.status).toBe("requires_card");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["approve", "succeeded", "", "Kartica je prihvaćena."],
+    [
+      "fail",
+      "declined",
+      "&reason=authentication_failed",
+      "Potvrda banke (3-D Secure) nije uspjela.",
+    ],
+  ] as const)(
+    "3-D Secure %s: 303 to the return URL with status=%s; a second choice is the same redirect and no second event",
+    async (decision, status, reason, sentence) => {
+      const { deps, gateway, create, fetchFn } = setup();
+      const payment = create();
+      await handleGateway(deps, post(payment.id, TEST_CARDS.threeDSecure));
+      const back = `${input.returnUrl}?payment=${payment.id}&status=${status}${reason}`;
+
+      const res = await handleGateway(deps, choose(payment.id, decision));
+      expect([res.status, res.headers?.Location, res.body]).toEqual([
+        303,
+        back,
+        "",
+      ]);
+      expect(gateway.getPayment(payment.id)).toMatchObject({
+        status,
+        step: null,
+      });
+      for (const again of ["approve", "fail"]) {
+        const twice = await handleGateway(deps, choose(payment.id, again));
+        expect([twice.status, twice.headers?.Location]).toEqual([303, back]);
+      }
+      await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(1));
+
+      const done = text((await handleGateway(deps, get(payment.id))).body);
+      expect(done).toContain(sentence);
+      expect(done).not.toContain("<form");
+    },
+  );
+
+  it("a challenge choice that is not approve / fail is refused (400); one without an open challenge goes back to the card form", async () => {
+    const { deps, gateway, create } = setup();
+    const open = create();
+    await handleGateway(deps, post(open.id, TEST_CARDS.threeDSecure));
+    for (const bad of ["", "yes", "APPROVE"]) {
+      const res = await handleGateway(deps, choose(open.id, bad));
+      expect(res.status).toBe(400);
+      expect(text(res.body)).toContain("Zahtjev nije ispravan");
+    }
+    expect(gateway.getPayment(open.id)?.step).toBe("three_d_secure");
+
+    const noChallenge = create();
+    const res = await handleGateway(deps, choose(noChallenge.id, "approve"));
+    expect([res.status, res.headers?.Location]).toEqual([
+      303,
+      `/gateway/pay/${noChallenge.id}`,
+    ]);
+    expect(gateway.getPayment(noChallenge.id)).toMatchObject({
+      status: "requires_card",
+      step: "card",
+    });
+    expect(
+      (await handleGateway(deps, choose("pay_unknown", "approve"))).status,
+    ).toBe(404);
+  });
+
+  it("timeout: 303 back at once with status=processing; the page waits (it reloads itself) and then says what happened", async () => {
+    const { deps, gateway, create, fetchFn } = setup(40);
+    const payment = create();
+    const back = `${input.returnUrl}?payment=${payment.id}&status=processing`;
+    const res = await handleGateway(deps, post(payment.id, TEST_CARDS.timeout));
+    expect([res.status, res.headers?.Location, res.body]).toEqual([
+      303,
+      back,
+      "",
+    ]);
+
+    const waiting = await handleGateway(deps, get(payment.id));
+    const page = text(waiting.body);
+    expect(waiting.status).toBe(200);
+    expect(page).toContain(BANNER);
+    expect(page).toContain("<h1>Obrada plaćanja je u toku</h1>");
+    expect(page).toContain(
+      `<meta http-equiv="refresh" content="${PROCESSING_REFRESH_SECONDS}">`,
+    );
+    expect(page).toContain(`href="${back.replace(/&/g, "&amp;")}"`);
+    expect(page).not.toMatch(/<form|<input|<script/);
+    // Looking, and a card form sent again, change nothing: the same redirect, no event.
+    const again = await handleGateway(
+      deps,
+      post(payment.id, TEST_CARDS.success),
+    );
+    expect([again.status, again.headers?.Location]).toEqual([303, back]);
+    expect(gateway.getPayment(payment.id)).toMatchObject({
+      status: "requires_card",
+      step: "processing",
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    await vi.waitFor(() =>
+      expect(gateway.getPayment(payment.id)?.status).toBe("declined"),
+    );
+    const done = text((await handleGateway(deps, get(payment.id))).body);
+    expect(done).toContain("Plaćanje je već završeno");
+    expect(done).toContain("Banka nije odgovorila na vrijeme.");
+    expect(done).not.toContain("http-equiv");
+    expect(done).toContain(
+      `href="${input.returnUrl}?payment=${payment.id}&amp;status=declined&amp;reason=timeout"`,
+    );
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe("on the real server: no card number in any log line", () => {
   const { deps, create, logs, log } = setup();
   const server = createMockServer({
@@ -314,17 +536,36 @@ describe("on the real server: no card number in any log line", () => {
     );
     expect(viaQuery.status).toBe(200);
     expect((await submit("pay_unknown", TEST_CARDS.success)).status).toBe(404);
+    // D15-A2: every other card, and the 3-D Secure choice.
+    for (const card of [
+      TEST_CARDS.insufficientFunds,
+      TEST_CARDS.processingError,
+      TEST_CARDS.timeout,
+    ]) {
+      expect((await submit(create().id, card)).status).toBe(303);
+    }
+    const challenged = create();
+    expect((await submit(challenged.id, "4000 0000 0000 3220")).status).toBe(
+      303,
+    );
+    const chosen = await fetch(`${base}/gateway/pay/${challenged.id}`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ [CHALLENGE_FIELD]: "approve" }),
+      redirect: "manual",
+    });
+    expect([chosen.status, chosen.headers.get("location")]).toEqual([
+      303,
+      `${input.returnUrl}?payment=${challenged.id}&status=succeeded`,
+    ]);
 
     const written = logs.join("");
     // The requests and the completions were logged …
     expect(written).toContain(`"path":"/gateway/pay/${paid.id}"`);
     expect(written).toContain("payment completed");
+    expect(written).toContain("3-D Secure challenge opened");
     // … without any number, in any spelling, and without the field's name.
-    for (const card of [
-      TEST_CARDS.success,
-      TEST_CARDS.declined,
-      UNKNOWN_CARD,
-    ]) {
+    for (const card of [...Object.values(TEST_CARDS), UNKNOWN_CARD]) {
       const digits = card.replace(/\D/g, "");
       const spaced = digits.replace(/(.{4})(?=.)/g, "$1 ");
       for (const spelling of [

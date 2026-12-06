@@ -91,11 +91,16 @@ describe("createPaymentSchema", () => {
     }
   });
 
-  it("the two documented test cards", () => {
+  it("the documented test cards: the two of D10 unchanged, the four of D15-A2", () => {
     expect(TEST_CARDS).toEqual({
       success: "4242424242424242",
       declined: "4000000000000002",
+      threeDSecure: "4000000000003220",
+      insufficientFunds: "4000000000009995",
+      processingError: "4000000000000119",
+      timeout: "4000000000000044",
     });
+    expect(new Set(Object.values(TEST_CARDS)).size).toBe(6);
   });
 });
 

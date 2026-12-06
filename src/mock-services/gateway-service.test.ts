@@ -10,6 +10,7 @@ import {
   createGateway,
   DEFAULT_RETRY_DELAYS_MS,
   IdempotencyConflict,
+  PROCESSING_TIMEOUT_MS,
   signatureHeader,
   type GatewayOptions,
 } from "./gateway-service";
@@ -87,6 +88,8 @@ describe("payments", () => {
     const payment = gateway.createPayment(input, "key-1");
     expect(payment).toMatchObject({
       status: "requires_card",
+      step: "card",
+      failureCode: null,
       amountCents: 5055,
       currency: "EUR",
       reference: "our-payment-1",
@@ -132,6 +135,8 @@ describe("payWithCard", () => {
     });
     expect(gateway.getPayment(id)).toMatchObject({
       status: "succeeded",
+      step: null,
+      failureCode: null,
       completedAt: expect.any(String),
     });
   });
@@ -180,6 +185,7 @@ describe("the signed callback", () => {
         paymentId: id,
         reference: "our-payment-1",
         status: "succeeded",
+        failureCode: null,
         amountCents: 5055,
         currency: "EUR",
       },
@@ -200,7 +206,17 @@ describe("the signed callback", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(JSON.parse(sent[0]!.body)).toMatchObject({
       type: "payment.failed",
-      data: { status: "declined" },
+      data: { status: "declined", failureCode: "card_declined" },
+    });
+    // The redirect of the plain declined card is what it was before D15-A2: no `reason`.
+    const again = gateway.payWithCard(id, "") as { redirectUrl: string };
+    expect(again.redirectUrl).toBe(
+      `${input.returnUrl}&payment=${id}&status=declined`,
+    );
+    expect(gateway.getPayment(id)).toMatchObject({
+      status: "declined",
+      step: null,
+      failureCode: "card_declined",
     });
   });
 
@@ -228,6 +244,204 @@ describe("the signed callback", () => {
 
   it("the default schedule is three attempts: now, after 5 s, after 30 s", () => {
     expect(DEFAULT_RETRY_DELAYS_MS).toEqual([0, 5_000, 30_000]);
+  });
+});
+
+describe("the test cards of D15-A2", () => {
+  const paramsOf = (result: unknown) =>
+    Object.fromEntries(
+      new URL((result as { redirectUrl: string }).redirectUrl).searchParams,
+    );
+
+  it.each([
+    ["insufficientFunds", "insufficient_funds"],
+    ["processingError", "processing_error"],
+  ] as const)(
+    "%s: declined at once with failureCode %s — in the payment, the event and the return URL's reason",
+    async (card, failureCode) => {
+      const { gateway, sent } = setup();
+      const { id } = gateway.createPayment(input, "k");
+      const result = gateway.payWithCard(id, TEST_CARDS[card]);
+      expect(result).toMatchObject({
+        outcome: "completed",
+        status: "declined",
+      });
+      expect(paramsOf(result)).toEqual({
+        from: "checkout",
+        payment: id,
+        status: "declined",
+        reason: failureCode,
+      });
+      expect(gateway.getPayment(id)).toMatchObject({
+        status: "declined",
+        step: null,
+        failureCode,
+        completedAt: expect.any(String),
+      });
+      await vi.waitFor(() => expect(sent).toHaveLength(1));
+      expect(JSON.parse(sent[0]!.body)).toMatchObject({
+        type: "payment.failed",
+        data: { paymentId: id, status: "declined", failureCode },
+      });
+      expect(verify(sent[0]!).valid).toBe(true);
+    },
+  );
+
+  it("3-D Secure: the card only opens the challenge — no event, still requires_card — and stays open whatever is typed next", async () => {
+    const { gateway, fetchFn } = setup();
+    const { id } = gateway.createPayment(input, "k");
+    expect(gateway.payWithCard(id, "4000 0000 0000 3220")).toEqual({
+      outcome: "challenge",
+    });
+    expect(gateway.getPayment(id)).toMatchObject({
+      status: "requires_card",
+      step: "three_d_secure",
+      failureCode: null,
+      completedAt: null,
+    });
+    for (const card of [TEST_CARDS.success, TEST_CARDS.declined, ""]) {
+      expect(gateway.payWithCard(id, card)).toEqual({ outcome: "challenge" });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(gateway.getPayment(id)!.status).toBe("requires_card");
+  });
+
+  it("3-D Secure approved: succeeded, payment.succeeded, the same return URL as the success card", async () => {
+    const { gateway, sent } = setup();
+    const { id } = gateway.createPayment(input, "k");
+    gateway.payWithCard(id, TEST_CARDS.threeDSecure);
+    const result = gateway.completeChallenge(id, "approve");
+    expect(result).toMatchObject({ outcome: "completed", status: "succeeded" });
+    expect(paramsOf(result)).toEqual({
+      from: "checkout",
+      payment: id,
+      status: "succeeded",
+    });
+    expect(gateway.getPayment(id)).toMatchObject({
+      status: "succeeded",
+      step: null,
+      failureCode: null,
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(JSON.parse(sent[0]!.body)).toMatchObject({
+      type: "payment.succeeded",
+      data: { paymentId: id, status: "succeeded", failureCode: null },
+    });
+    // A second choice (a double submit) is the same answer and no second event.
+    expect(gateway.completeChallenge(id, "fail")).toEqual(result);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("3-D Secure failed: declined with authentication_failed", async () => {
+    const { gateway, sent } = setup();
+    const { id } = gateway.createPayment(input, "k");
+    gateway.payWithCard(id, TEST_CARDS.threeDSecure);
+    const result = gateway.completeChallenge(id, "fail");
+    expect(result).toMatchObject({ outcome: "completed", status: "declined" });
+    expect(paramsOf(result)).toMatchObject({
+      status: "declined",
+      reason: "authentication_failed",
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(JSON.parse(sent[0]!.body)).toMatchObject({
+      type: "payment.failed",
+      data: { status: "declined", failureCode: "authentication_failed" },
+    });
+  });
+
+  it("completeChallenge without an open challenge changes nothing", () => {
+    const { gateway } = setup();
+    const { id } = gateway.createPayment(input, "k");
+    expect(gateway.completeChallenge(id, "approve")).toEqual({
+      outcome: "no_challenge",
+    });
+    expect(gateway.getPayment(id)).toMatchObject({
+      status: "requires_card",
+      step: "card",
+    });
+    expect(gateway.completeChallenge("pay_unknown", "approve")).toEqual({
+      outcome: "not_found",
+    });
+  });
+
+  it("timeout: back at once with status=processing and no event; declined with `timeout` when the wait is over", async () => {
+    vi.useFakeTimers();
+    try {
+      const { gateway, sent } = setup();
+      const { id } = gateway.createPayment(input, "k");
+      const result = gateway.payWithCard(id, TEST_CARDS.timeout);
+      expect(result.outcome).toBe("processing");
+      expect(paramsOf(result)).toEqual({
+        from: "checkout",
+        payment: id,
+        status: "processing",
+      });
+      // The same answer again, whatever the number; a challenge choice does nothing.
+      expect(gateway.payWithCard(id, TEST_CARDS.success)).toEqual(result);
+      expect(gateway.completeChallenge(id, "approve")).toEqual({
+        outcome: "no_challenge",
+      });
+
+      await vi.advanceTimersByTimeAsync(PROCESSING_TIMEOUT_MS - 1);
+      expect(gateway.getPayment(id)).toMatchObject({
+        status: "requires_card",
+        step: "processing",
+        failureCode: null,
+        completedAt: null,
+      });
+      expect(sent).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(gateway.getPayment(id)).toMatchObject({
+        status: "declined",
+        step: null,
+        failureCode: "timeout",
+        completedAt: expect.any(String),
+      });
+      expect(sent).toHaveLength(1);
+      expect(JSON.parse(sent[0]!.body)).toMatchObject({
+        type: "payment.failed",
+        data: { paymentId: id, status: "declined", failureCode: "timeout" },
+      });
+      // Final now: the link back from the hosted page says so; exactly one event.
+      expect(paramsOf(gateway.payWithCard(id, ""))).toMatchObject({
+        status: "declined",
+        reason: "timeout",
+      });
+      await vi.advanceTimersByTimeAsync(PROCESSING_TIMEOUT_MS);
+      expect(sent).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the wait is 10 s by default and does not keep the process alive", () => {
+    expect(PROCESSING_TIMEOUT_MS).toBe(10_000);
+    const unref = vi.fn();
+    const spy = vi
+      .spyOn(globalThis, "setTimeout")
+      .mockReturnValue({ unref } as unknown as NodeJS.Timeout);
+    try {
+      const { gateway } = setup();
+      const { id } = gateway.createPayment(input, "k");
+      gateway.payWithCard(id, TEST_CARDS.timeout);
+      expect(spy).toHaveBeenCalledWith(expect.any(Function), 10_000);
+      expect(unref).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("a number that only looks like a key of the card table is an unknown card", () => {
+    const { gateway } = setup();
+    const { id } = gateway.createPayment(input, "k");
+    for (const text of ["constructor", "toString", "__proto__"]) {
+      expect(gateway.payWithCard(id, text)).toEqual({
+        outcome: "invalid_card",
+      });
+    }
   });
 });
 
