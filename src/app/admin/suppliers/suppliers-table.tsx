@@ -1,0 +1,82 @@
+"use client";
+
+/**
+ * The admin's supplier list (D16-A0; matrix: supplier.list — the platform only).
+ *
+ * - Compact rows (admin screen), by legal name (`listSuppliers`' fixed order — no sortable columns), paged in the
+ *   URL; the footer's page links replace the history entry (DESIGN.md).
+ * - Rows are not links and open nothing: the table shows everything the read answers. A supplier's money is on the
+ *   commission screen.
+ * - As the table narrows, "Grad" goes first (`low`), then the contact e-mail (`medium`). Stacked rows (< 768 px):
+ *   the name, then tax ID and status.
+ * - No button here: the view's one green button ("Kreirajte dobavljača") is in the page header.
+ */
+import { useTranslations } from "next-intl";
+import { dataTableColumns } from "@/components/domain/data-table/columns";
+import { DataTable } from "@/components/domain/data-table/data-table";
+import { EmptyState } from "@/components/domain/empty-state";
+import { StatusBadge } from "@/components/domain/status-badge/status-badge";
+import type { SupplierListRow } from "@/lib/schemas/supplier";
+
+/** A row as the table shows it: `created` is the date, already formatted by the page. */
+export type SupplierRowView = SupplierListRow & { created: string };
+
+export function SuppliersTable({
+  rows,
+  pagination,
+}: {
+  rows: SupplierRowView[];
+  pagination: { page: number; pageSize: number; total: number };
+}) {
+  const t = useTranslations("adminSuppliers.table");
+
+  const col = dataTableColumns<SupplierRowView>();
+  const columns = col.columns([
+    col.accessor("legalName", {
+      header: t("columns.supplier"),
+      meta: { mobile: "title" },
+    }),
+    col.accessor("taxId", {
+      header: t("columns.taxId"),
+      cell: ({ getValue }) => (
+        <span className="tabular-nums">{getValue()}</span>
+      ),
+      meta: { mobile: "meta" },
+    }),
+    col.accessor("city", {
+      header: t("columns.city"),
+      meta: { mobile: "hidden", priority: "low" },
+    }),
+    col.accessor("contactEmail", {
+      header: t("columns.contactEmail"),
+      meta: { mobile: "hidden", priority: "medium" },
+    }),
+    col.accessor("status", {
+      header: t("columns.status"),
+      cell: ({ getValue }) => (
+        <StatusBadge entity="supplier" status={getValue()} />
+      ),
+      meta: { mobile: "meta" },
+    }),
+    col.accessor("created", {
+      header: t("columns.created"),
+      cell: ({ getValue }) => (
+        <span className="tabular-nums">{getValue()}</span>
+      ),
+      meta: { mobile: "hidden" },
+    }),
+  ]);
+
+  return (
+    <DataTable
+      caption={t("caption")}
+      columns={columns}
+      data={rows}
+      getRowId={(row) => row.supplierId}
+      rowLabel={(row) => row.legalName}
+      density="compact"
+      empty={<EmptyState message={t("empty")} />}
+      pagination={pagination}
+    />
+  );
+}
