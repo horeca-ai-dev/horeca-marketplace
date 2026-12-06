@@ -260,6 +260,11 @@ Source: [`docs/decisions/012-purchase-modes-payments-stock.md`](../decisions/012
 - Until D16 the seed creates the demo suppliers directly as `approved` (D3-B1).
 - The admin creates organization + `org_profiles` (`approved`) + `supplier_profiles` + owner user through a Better Auth **server API that does not start a session** (test: the admin stays logged in as the admin). Organization / member rows are inserted the same way as in registration (§2 · D2-B2).
 - A set-password link with a longer lifetime goes to Mailpit **and is shown once to the admin**. Audit entry: supplier created.
+- **Decided 06.12.2026 (Marko, issue #268) — built as:** `createSupplier` (`src/server/domain/suppliers.ts`, matrix `supplier.create`, P) does everything in ONE transaction as the platform actor: the user row (e-mail in lower case, no password, no `account` row) is **inserted directly**, like `organization` and `member` at registration, instead of through a Better Auth API call. A Better Auth call commits the user on its own: a failed company step would leave a user whose e-mail blocks the admin's next try, and from a Server Action its cookie handling could touch the admin's session. Inserting the row starts no session by construction (tested: the admin's sessions unchanged, the owner has none).
+  - The set-password link is a Better Auth **reset token** (`verification`, `reset-password:<token>`, Better Auth's `generateId(24)`), valid **7 days** (`SET_PASSWORD_LINK_DAYS`; a normal reset: one hour). Better Auth's reset creates the credential account on first use and hashes the password. An expired link: the owner uses "Zaboravili ste lozinku?".
+  - Owner e-mail taken → 409 `EMAIL_TAKEN`; supplier tax ID taken → 409 `TAX_ID_TAKEN`; IBAN optional (the owner can add it). Slug `supplier-<org id>` (its code at the stock / order API; mock-services answers any code).
+  - E-mail `supplier-invite` (`id` = the owner's user id): the worker reads the newest unexpired token, like password-reset. The audit entry holds neither the token nor the IBAN.
+  - Company profile updates with audit entries already existed (D5-B4, `orgProfile.update`); unchanged.
 
 ### D9-B1 · checkout
 - Stock check per supplier **in the request, before the transaction** (2–3 s timeout). API down → that supplier group cannot be ordered; the others can.
