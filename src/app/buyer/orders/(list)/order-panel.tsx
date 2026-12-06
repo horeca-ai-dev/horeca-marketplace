@@ -14,7 +14,9 @@
  * a sub-order without events gets none.
  *
  * While the order is `unpaid` (`canPayOrder`) it also holds „Platite" (D11-A5) under the facts — the panel's one
- * primary button; the list page has no other.
+ * primary button; the list page has no other. When the order's last card payment failed (`failedReason`, D16-A1:
+ * `failedPaymentReasonOf`) a sentence above it says why — the return page's text for that reason — and the button
+ * is „Platite ponovo".
  *
  * No "use client": the page renders it on the server as the SidePanel's children (the button is a client component).
  */
@@ -29,12 +31,13 @@ import { StepperTimeline } from "@/components/domain/orders/stepper-timeline";
 import { SubOrderActions } from "@/components/domain/orders/sub-order-actions";
 import { SubOrderCard } from "@/components/domain/orders/sub-order-card";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { orderPaymentBadgeOf } from "@/lib/orders/confirmation";
 import { invoicePath } from "@/lib/orders/invoice-path";
 import { canPayOrder } from "@/lib/orders/pay";
 import { machineStateOf } from "@/lib/orders/sub-order-actions";
 import type { OrderDetail } from "@/lib/schemas/order";
+import type { CardFailureCode } from "@/lib/schemas/payment";
 import { TEXT_LINK } from "@/components/domain/text-link";
 
 const FACT_ROW = "flex flex-wrap items-center gap-x-2 gap-y-1";
@@ -49,8 +52,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function OrderPanel({ order }: { order: OrderDetail }) {
+export function OrderPanel({
+  order,
+  failedReason = null,
+}: {
+  order: OrderDetail;
+  /** Why the newest card payment failed, if it did and the order is still unpaid. */
+  failedReason?: CardFailureCode | null;
+}) {
   const p = useTranslations("buyerOrders.panel");
+  const declined = useTranslations("checkout.paymentReturn.declined");
   const timeline = useTranslations("subOrderTimeline");
   const placedAt = new Date(order.placedAt);
   const payment = orderPaymentBadgeOf(order);
@@ -95,7 +106,18 @@ export function OrderPanel({ order }: { order: OrderDetail }) {
           </Fact>
         ) : null}
       </dl>
-      {canPayOrder(order) ? <PayOrderButton orderId={order.id} /> : null}
+      {canPayOrder(order) ? (
+        <div data-slot="order-pay" className="flex flex-col gap-3">
+          {failedReason ? (
+            <p>
+              {declined(`${failedReason}.text`, {
+                amount: formatMoney(BigInt(order.platformGrossCents)),
+              })}
+            </p>
+          ) : null}
+          <PayOrderButton orderId={order.id} again={failedReason !== null} />
+        </div>
+      ) : null}
 
       <section aria-labelledby="order-sub-orders" className={SECTION}>
         <h3 id="order-sub-orders" className="text-base font-medium">
