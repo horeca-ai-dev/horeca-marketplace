@@ -1098,7 +1098,36 @@
         "status": "Status",
         "created": "Kreiran"
       },
-      "empty": "Još nema dobavljača. Prvog dodajete dugmetom „Kreirajte dobavljača”."
+      "empty": "Još nema dobavljača. Prvog dodajete dugmetom „Kreirajte dobavljača“."
+    },
+    "new": {
+      "title": "Novi dobavljač",
+      "description": "Dobavljač je aktivan čim ga kreirate. Vlasnik naloga sam postavlja lozinku preko linka koji Vi vidite jednom, odmah poslije kreiranja.",
+      "back": "Nazad na dobavljače",
+      "companyLegend": "Firma",
+      "ownerLegend": "Vlasnik naloga",
+      "ownerHelp": "Ova osoba dobija nalog i postaje vlasnik firme na platformi. Na njenu e-mail adresu šaljemo link za postavljanje lozinke.",
+      "bankLegend": "Bankovni račun (opciono)",
+      "ibanHelp": "Za isplate. Crnogorski IBAN: ME i 20 cifara, razmake možete unijeti. Vlasnik ga može unijeti i kasnije.",
+      "submit": "Kreirajte dobavljača",
+      "submitting": "Kreiramo dobavljača…"
+    },
+    "errors": {
+      "emailTaken": "Nalog sa ovom e-mail adresom već postoji. Unesite drugu adresu.",
+      "taxIdTaken": "Dobavljač sa ovim PIB-om već postoji."
+    },
+    "created": {
+      "title": "Dobavljač je kreiran",
+      "summary": "{company} je aktivan dobavljač. Vlasnik naloga: {email}.",
+      "warning": "Ovaj link vidite samo sada. Kada napustite ili osvježite ovu stranicu, više ga nije moguće prikazati.",
+      "linkLabel": "Link za postavljanje lozinke",
+      "handOver": "Predajte ga vlasniku naloga. Ko ima link, može postaviti lozinku ovog naloga.",
+      "copy": "Kopirajte link",
+      "copied": "Link je kopiran.",
+      "copyFailed": "Kopiranje nije uspjelo. Link je označen: kopirajte ga ručno.",
+      "validity": "Link važi do {date} i može se iskoristiti samo jednom.",
+      "emailed": "Isti link je poslat i na {email}.",
+      "expiredHint": "Ako istekne, vlasnik na stranici za prijavu bira „Zaboravili ste lozinku?“."
     }
   },
   "adminCategories": {
