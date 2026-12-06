@@ -17,7 +17,13 @@ import { queues, type Payload, type QueueName } from "./queues";
 /** Options callers may set. `db` is always the transaction, so it is not offered. */
 export type EnqueueOptions = Pick<
   SendOptions,
-  "startAfter" | "singletonKey" | "retryLimit" | "retryDelay" | "priority"
+  | "startAfter"
+  | "singletonKey"
+  | "retryLimit"
+  | "retryDelay"
+  | "retryBackoff"
+  | "retryDelayMax"
+  | "priority"
 >;
 
 /** Returns the job id, or null when a job with the same `singletonKey` is already waiting. */

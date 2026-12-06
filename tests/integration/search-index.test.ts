@@ -15,6 +15,7 @@ import * as schema from "@/server/db/schema";
 import { searchClient, waitOk } from "@/server/search/client";
 import type { ProductDocument } from "@/server/search/document";
 import {
+  pruneIndex,
   reindexProducts,
   syncProducts,
   type SearchOptions,
@@ -248,6 +249,24 @@ describe("visibility: only active products of approved suppliers are in the inde
     await reindexProducts(options);
     const all = await index().search("", { limit: 1000 });
     expect(all.hits.map((h) => h.id)).not.toContain(ghost);
+  });
+
+  it("the reindex's last step asks Postgres before removing: a product that became visible while it ran stays, a ghost goes", async () => {
+    const ghost = randomUUID();
+    await waitOk(
+      index().addDocuments([{ id: ghost } as ProductDocument], {
+        primaryKey: "id",
+      }),
+    );
+    expect(labelsOf(await found(""))).toContain("cooler");
+    // What the reindex read at its start, without the cooler: as if it was activated (and synced) just after that.
+    const keep = new Set(Object.values(ids).filter((id) => id !== ids.cooler));
+    await pruneIndex(keep, options);
+    const all = (await index().search("", { limit: 1000 })).hits.map(
+      (h) => h.id,
+    );
+    expect(all).toContain(ids.cooler);
+    expect(all).not.toContain(ghost);
   });
 });
 

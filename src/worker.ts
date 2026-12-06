@@ -23,6 +23,10 @@ import {
   PAYMENT_EXPIRE_CRON,
   processPaymentExpire,
 } from "@/server/jobs/payment-expire";
+import {
+  processSearchReindex,
+  SEARCH_REINDEX_CRON,
+} from "@/server/jobs/search-reindex";
 import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
 import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
@@ -30,7 +34,9 @@ import {
   parseSearchSyncBatch,
   processSearchSync,
 } from "@/server/jobs/search-sync";
+import { APP_TIME_ZONE } from "@/i18n/config";
 import { getLogger } from "@/server/logger";
+import { ensureProductIndexSettings } from "@/server/search/sync";
 
 const log = getLogger("worker");
 
@@ -65,6 +71,14 @@ async function handle<Q extends QueueName>(
 
 async function main() {
   await boss.start();
+
+  // The search index settings at start (mentor review D1), so a fresh or restarted Meilisearch has its filters before
+  // the first search. Not awaited: a Meilisearch that is down must not stop the worker — the first sync job tries again.
+  ensureProductIndexSettings().then(
+    () => log.info("search index settings applied"),
+    (err: unknown) =>
+      log.warn({ err }, "search index settings not applied at start"),
+  );
 
   await handle("email.send", (data) => processEmailSend(data));
 
@@ -124,6 +138,18 @@ async function main() {
     PAYMENT_EXPIRE_CRON,
     {},
     { retryLimit: 0 },
+  );
+
+  // The whole search index rebuilt from Postgres every night at 03:00 Montenegro time (mentor review D1): repairs a
+  // sync job that failed for good. Two retries 10 minutes apart if Meilisearch is down just then.
+  await handle("search.reindex", () =>
+    processSearchReindex().then(() => undefined),
+  );
+  await boss.schedule(
+    "search.reindex",
+    SEARCH_REINDEX_CRON,
+    {},
+    { tz: APP_TIME_ZONE, retryLimit: 2, retryDelay: 600 },
   );
 
   log.info("started");
