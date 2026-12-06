@@ -18,7 +18,8 @@ import * as schema from "@/server/db/schema";
 import { ensureDemoUser } from "@/server/db/seed/demo";
 import { closeEmail } from "@/server/email/send";
 import { stopWebBoss } from "@/server/jobs/boss";
-import { passwordResetLink, processEmailSend } from "@/server/jobs/email-send";
+import { passwordResetLink } from "@/server/auth/reset-link";
+import { processEmailSend } from "@/server/jobs/email-send";
 
 const { user, session, account, verification } = schema;
 

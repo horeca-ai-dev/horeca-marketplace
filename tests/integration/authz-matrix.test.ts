@@ -53,6 +53,7 @@ import {
   reactivateCategory,
   renameCategory,
 } from "@/server/domain/categories";
+import { createSupplier } from "@/server/domain/suppliers";
 import {
   addCartItem,
   getCart,
@@ -393,6 +394,25 @@ const CASES: Case[] = [
     action: "category.view",
     target: "context",
     call: (tx, a) => listCategoryTree(tx, a),
+  },
+  {
+    action: "supplier.create",
+    target: "context",
+    call: (tx, a) =>
+      createSupplier(tx, a, {
+        company: {
+          legalName: `Novi dobavljač ${unique()}`,
+          taxId: String(randomInt(10_000_000, 99_999_999)),
+          addressLine: "Obala 1",
+          city: "Bar",
+          postalCode: "85000",
+          contactEmail: `novi-${unique()}@example.test`,
+        },
+        owner: {
+          name: "Novi vlasnik",
+          email: `vlasnik-${unique()}@example.test`,
+        },
+      }),
   },
   {
     action: "category.create",

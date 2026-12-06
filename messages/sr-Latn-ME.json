@@ -1658,6 +1658,17 @@
       "validity": "Link važi jedan sat i može se iskoristiti samo jednom.",
       "ignore": "Ako niste Vi tražili promjenu lozinke, slobodno zanemarite ovu poruku. Vaša lozinka ostaje ista."
     },
+    "supplierInvite": {
+      "subject": "Vaš nalog dobavljača na HoReCa Marketplace-u",
+      "preview": "Postavite lozinku i prijavite se kao dobavljač.",
+      "greeting": "Zdravo, {name},",
+      "intro": "platforma HoReCa Marketplace je otvorila nalog za firmu {company}. Vi ste vlasnik naloga firme.",
+      "action": "Da biste se prijavili, prvo postavite svoju lozinku:",
+      "button": "Postavite lozinku",
+      "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
+      "validity": "Link važi {days} dana i može se iskoristiti samo jednom. Ako istekne, na stranici za prijavu izaberite „Zaboravili ste lozinku?“.",
+      "loginHint": "Poslije toga se prijavljujete sa adresom {email}."
+    },
     "agreement": {
       "greeting": "Poštovani,",
       "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",

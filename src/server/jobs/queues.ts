@@ -31,6 +31,8 @@ export const queues = {
       "agreement-decided",
       // D12-B1 part 4: `id` = the status change (sub_order_events.id).
       "sub-order-status-changed",
+      // D16-B0: `id` = the new supplier owner's user id (the set-password link is read from `verification`).
+      "supplier-invite",
     ]),
     id: z.string().min(1).max(64),
   }),
