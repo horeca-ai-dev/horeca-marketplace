@@ -19,6 +19,10 @@ import { processImageResize } from "@/server/jobs/image-resize";
 import { processInvoiceRender } from "@/server/jobs/invoice-render";
 import { processPaymentEvent } from "@/server/jobs/payment-event";
 import { processPaymentRefund } from "@/server/jobs/payment-refund";
+import {
+  PAYMENT_EXPIRE_CRON,
+  processPaymentExpire,
+} from "@/server/jobs/payment-expire";
 import { processStockSync, STOCK_SYNC_CRON } from "@/server/jobs/stock-sync";
 import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
 import { queues, type Payload, type QueueName } from "@/server/jobs/queues";
@@ -109,6 +113,18 @@ async function main() {
   // it. No retries: the next tick is at most 5 minutes away.
   await handle("stock.sync", () => processStockSync().then(() => undefined));
   await boss.schedule("stock.sync", STOCK_SYNC_CRON, {}, { retryLimit: 0 });
+
+  // Card parts not paid in time (D15-B0): every 5 minutes; asks the gateway before it cancels. No retries: the next
+  // tick is at most 5 minutes away, and an order whose gateway did not answer simply waits for it.
+  await handle("payment.expire", () =>
+    processPaymentExpire().then(() => undefined),
+  );
+  await boss.schedule(
+    "payment.expire",
+    PAYMENT_EXPIRE_CRON,
+    {},
+    { retryLimit: 0 },
+  );
 
   log.info("started");
 }

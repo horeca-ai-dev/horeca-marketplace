@@ -132,6 +132,19 @@ async function applyGatewayState(
     .returning({ id: paymentEvents.id });
   if (!event) return "duplicate";
 
+  return applyGatewayPayment(tx, payment, gateway);
+}
+
+/**
+ * Steps 3–4 of the header: acts on the gateway's payment as it is now, for our attempt `payment`. Used after an event's
+ * dedupe, and by the payment expiry (D15-B0), which asks the gateway before it cancels anything — so a late success is
+ * booked the same way whichever finds it first (the unique receipt per payment stops a second booking).
+ */
+export async function applyGatewayPayment(
+  tx: Tx,
+  payment: typeof payments.$inferSelect,
+  gateway: ProviderPayment,
+): Promise<Exclude<PaymentEventOutcome, "unknown_payment" | "duplicate">> {
   if (
     (payment.providerRef !== null && payment.providerRef !== gateway.id) ||
     payment.amountCents !== gateway.amountCents ||

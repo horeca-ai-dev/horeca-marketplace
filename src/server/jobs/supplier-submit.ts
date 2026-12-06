@@ -88,8 +88,14 @@ async function rejectAndCancel(subOrderId: string): Promise<boolean> {
   });
 }
 
-/** The status e-mail of the system's cancellation and, if card money is now owed back, the refund job. */
-async function afterSystemCancel(tx: Tx, subOrderId: string): Promise<void> {
+/**
+ * The status e-mail of the system's cancellation and, if card money is now owed back, the refund job. Also used by the
+ * payment expiry (D15-B0) after its own `system_cancel_sub_order`.
+ */
+export async function afterSystemCancel(
+  tx: Tx,
+  subOrderId: string,
+): Promise<void> {
   const [event] = await tx
     .select({ id: subOrderEvents.id })
     .from(subOrderEvents)
