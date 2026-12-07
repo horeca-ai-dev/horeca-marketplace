@@ -1,7 +1,8 @@
 /**
  * Health report for /api/health (D2-A4, README → Operations).
  *
- * Gates deploys on PostgreSQL + migration version ONLY. Meilisearch, Mailpit (SMTP), Garage (media storage,
+ * Gates deploys on PostgreSQL + migration version ONLY (database unreachable, or migrations behind this image →
+ * "down"; a database AHEAD of the image — a rollback past a migration — is only "degraded"). Meilisearch, Mailpit (SMTP), Garage (media storage,
  * decision 013), the worker and mock-services (supplier stock API + card gateway) are reported as "degraded",
  * never blocking: search, e-mail, images, stock and card payments can be down for a minute without the app
  * being broken, and a deploy must not stall on them (Garage is also "degraded" on a fresh environment until
@@ -159,15 +160,21 @@ export async function checkMockServices(): Promise<Optional> {
 }
 
 /**
- * The report's one word. "down" (→ 503, the deploy stops) ONLY for the database or the migration version; every
- * other check that is not "ok" makes it "degraded" (→ 200).
+ * The report's one word. "down" (→ 503, the deploy stops) ONLY when the database is unreachable or its migrations
+ * are behind this image (or cannot be read); every other check that is not "ok" makes it "degraded" (→ 200).
+ *
+ * A database AHEAD of the image is "degraded", not "down" (MR-A5): that is what a rollback past a migration looks
+ * like, and the rollback must pass the deploy gate. It says "this image started", not "this image fits the newer
+ * schema" — README → Rollback.
  */
 export function overallStatus(
   checks: HealthReport["checks"],
 ): HealthReport["status"] {
   const { database, migrations, ...optional } = checks;
-  if (database !== "ok" || migrations !== "ok") return "down";
-  return Object.values(optional).some((state) => state !== "ok")
+  if (database !== "ok") return "down";
+  if (migrations !== "ok" && migrations !== "ahead") return "down";
+  return migrations === "ahead" ||
+    Object.values(optional).some((state) => state !== "ok")
     ? "degraded"
     : "ok";
 }
