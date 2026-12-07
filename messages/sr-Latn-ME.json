@@ -1489,8 +1489,7 @@
       "label": "Način kupovine — {name}",
       "platform": {
         "title": "Platite odmah karticom",
-        "consequence": "{amount} naplaćujemo sa Vaše kartice čim potvrdite porudžbinu.",
-        "unavailable": "Plaćanje karticom još nije dostupno."
+        "consequence": "{amount} naplaćujemo sa Vaše kartice čim potvrdite porudžbinu."
       },
       "direct": {
         "title": "Dobavljač Vam fakturiše direktno",
@@ -1534,7 +1533,6 @@
     "group": {
       "unknown": "Dostupnost nepoznata: dobavljač trenutno ne odgovara na provjeru stanja. Ovu grupu sada ne možete poručiti i ona ostaje u korpi. Ostale grupe možete poručiti.",
       "outOfStock": "Dobavljač nema dovoljno na stanju za označene stavke. Smanjite količinu ili uklonite stavku u korpi. Do tada ova grupa ostaje u korpi.",
-      "cardUnavailable": "Plaćanje karticom još nije dostupno, a sa ovim dobavljačem nemate aktivan ugovor za direktnu kupovinu. Ova grupa se sada ne poručuje i ostaje u korpi.",
       "retry": "Provjerite ponovo",
       "retrying": "Provjeravamo…"
     },
@@ -1556,7 +1554,6 @@
       "card": "Naplaćujemo sa Vaše kartice sada",
       "direct": "Fakturišu Vam dobavljači",
       "gross": "Ukupno sa PDV-om",
-      "cardSoon": "Plaćanje karticom još nije dostupno.",
       "left": "{count, plural, one {# grupa ostaje u korpi i nije} few {# grupe ostaju u korpi i nisu} other {# grupa ostaje u korpi i nije}} dio ove porudžbine.",
       "submit": "Potvrdite porudžbinu ({count, plural, one {# dobavljač} few {# dobavljača} other {# dobavljača}})",
       "submitting": "Šaljemo…",
