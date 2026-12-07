@@ -6,6 +6,9 @@
 # so the arguments arrive in $SSH_ORIGINAL_COMMAND. Run by hand (as deploy) they come as arguments:
 #
 #   staging <sha>          pull → migrate → up web + worker (+ mock-services) → wait for /api/health → prune images
+#                          If /api/health does not answer 200 in time, the PREVIOUS version (the SHA in
+#                          deployed-sha) is started again — web, worker, mock-services; no migrate — and the
+#                          script exits 1. deployed-sha changes only after a passed gate. (All three actions.)
 #   staging-reset <sha>    the same, after `down --volumes`: DELETES all staging data (database,
 #                          search index, Garage with its bucket AND key). The Postgres init script runs
 #                          only on an EMPTY volume, so this is also how changed database passwords take
@@ -14,7 +17,8 @@
 #   production <sha>       pull → Postgres up → PRE-DEPLOY pg_dump (newest 5 kept) → migrate → up
 #                          web + worker → wait for /api/health → prune. Never a reset. A failed dump stops
 #                          the deploy before anything changes. Rollback = the same with the previous SHA
-#                          (README → Deployment & releases → Rollback).
+#                          (README → Deployment & releases → Rollback): its image finds the database AHEAD
+#                          of it, which /api/health reports as "degraded" (200), so the gate passes.
 #
 # <sha> = the full 40-character commit SHA = the image tag CI pushed to GHCR.
 # Files: /opt/horeca/deploy/{compose.yml,postgres/init/,garage/garage.toml} (copied from the repo's deploy/ by hand),
@@ -74,15 +78,63 @@ flock --wait 600 9 || refuse "another $env deploy is still running"
 exec > >(tee -a "$env_dir/deploy.log") 2>&1
 trap 'log "FAILED: $env $sha (line $LINENO)"' ERR
 
+# The version that is running now (the last deploy that passed the gate); "none" on the first deploy.
+# Read before anything changes: the health gate falls back to it, the production dump is named after it.
+previous_sha="none"
+if [[ -r $env_dir/deployed-sha ]]; then
+  previous_sha="$(head -c 40 "$env_dir/deployed-sha")"
+  [[ $previous_sha =~ ^[0-9a-f]{40}$ ]] || previous_sha="unknown"
+fi
+readonly previous_sha
+
+# image_tag is $sha for the whole deploy; only the fallback after a failed health gate changes it.
+image_tag="$sha"
 compose() {
-  IMAGE_TAG="$sha" docker compose \
+  IMAGE_TAG="$image_tag" docker compose \
     --project-name "horeca-$env" \
     --env-file "$env_file" \
     --file "$DEPLOY_DIR/compose.yml" \
     "$@"
 }
 
-log "START: $env $sha (reset=$reset, pre-deploy dump=$predeploy_dump)"
+# wait_for_health <seconds> → 0 as soon as /api/health answers 200 (the body is then in $health_body).
+health_url="http://127.0.0.1:$web_port/api/health" # WEB_PORT: staging 3101, production 3102
+health_body=""
+wait_for_health() {
+  local deadline=$((SECONDS + $1))
+  until health_body="$(curl --fail --silent --show-error --max-time 5 "$health_url" 2>/dev/null)"; do
+    ((SECONDS < deadline)) || return 1
+    sleep 3
+  done
+}
+
+# After a failed health gate: put the previous version's app containers back (no migrate, no reset — the
+# database stays as the failed deploy left it; a previous image that finds it AHEAD reports "degraded").
+# Never fails the script by itself: the caller exits 1 whatever happens here.
+start_previous() {
+  if [[ ! $previous_sha =~ ^[0-9a-f]{40}$ ]]; then
+    log "fallback: no previous version recorded ($previous_sha) — nothing to start again"
+    return 0
+  fi
+  if [[ $previous_sha == "$sha" ]]; then
+    log "fallback: the previous version is this same SHA — nothing else to start"
+    return 0
+  fi
+  log "fallback: starting the previous version $previous_sha again (web, worker, mock-services)"
+  [[ $reset == false ]] || log "fallback: this was a reset — the previous version starts on the EMPTY, re-migrated database"
+  image_tag="$previous_sha"
+  if ! compose up --detach web worker mock-services; then
+    log "fallback: could NOT start $previous_sha — $env is down, act by hand"
+    return 0
+  fi
+  if wait_for_health "$HEALTH_TIMEOUT_S"; then
+    log "fallback: $previous_sha is serving again. health: $health_body"
+  else
+    log "fallback: $previous_sha started but /api/health is not 200 — check $env by hand"
+  fi
+}
+
+log "START: $env $sha (previous=$previous_sha, reset=$reset, pre-deploy dump=$predeploy_dump)"
 
 # ── 3. Pull first: a missing image fails here, before anything is stopped ───────────────────────
 compose --profile migrate pull --quiet
@@ -107,11 +159,6 @@ compose up --detach --wait postgres
 # volume was empty a moment ago, so this dumps an empty database — harmless.
 if [[ $predeploy_dump == true ]]; then
   dump_dir="/var/backups/horeca/$env/pre-deploy"
-  previous_sha="none"
-  if [[ -r $env_dir/deployed-sha ]]; then
-    previous_sha="$(head -c 40 "$env_dir/deployed-sha")"
-    [[ $previous_sha =~ ^[0-9a-f]{40}$ ]] || previous_sha="unknown"
-  fi
   dump_file="$dump_dir/db-$(date -u +%Y%m%dT%H%M%SZ)-was-${previous_sha:0:12}.dump"
   log "pre-deploy pg_dump → $dump_file"
   (
@@ -143,22 +190,22 @@ fi
 # ── 6. New app containers ──────────────────────────────────────────────────────────────────────
 compose up --detach --remove-orphans web worker
 
-# ── 7. Health gate: 200 = Postgres + migration version OK ("degraded" still passes) ─────────────
-health_url="http://127.0.0.1:$web_port/api/health" # WEB_PORT: staging 3101, production 3102
+# ── 7. Health gate: 200 = Postgres reachable + migrations not behind this image ─────────────────
+# "degraded" still passes (optional services, or a database AHEAD of the image after a rollback). On a
+# failure the previous version is started again and the deploy exits 1; deployed-sha is written ONLY
+# after a passed gate, so it always names the last version that was good.
 log "waiting for $health_url (max ${HEALTH_TIMEOUT_S}s)"
-deadline=$((SECONDS + HEALTH_TIMEOUT_S))
-until body="$(curl --fail --silent --show-error --max-time 5 "$health_url" 2>/dev/null)"; do
-  if ((SECONDS >= deadline)); then
-    log "health check did not return 200 within ${HEALTH_TIMEOUT_S}s. Last response:"
-    curl --silent --max-time 5 "$health_url" || echo "(no response)"
-    echo
-    compose ps
-    compose logs --tail 40 web
-    exit 1
-  fi
-  sleep 3
-done
-log "health: $body"
+if ! wait_for_health "$HEALTH_TIMEOUT_S"; then
+  log "health check did not return 200 within ${HEALTH_TIMEOUT_S}s. Last response:"
+  curl --silent --max-time 5 "$health_url" || echo "(no response)"
+  echo
+  compose ps || true
+  compose logs --tail 40 web || true
+  start_previous
+  log "FAILED: $env $sha (health gate; deployed-sha stays $previous_sha)"
+  exit 1
+fi
+log "health: $health_body"
 printf '%s\n' "$sha" >"$env_dir/deployed-sha"
 
 # ── 8. Prune: keep the newest $KEEP_IMAGES SHA-tagged images (both environments share them) ─────
