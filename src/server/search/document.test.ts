@@ -142,6 +142,7 @@ describe("productIndexSettings", () => {
       "category_ancestor_ids",
       "supplier_org_id",
       "price_cents",
+      "sku",
       "attr_capacity_l",
       "attr_finish",
     ]);
@@ -162,5 +163,16 @@ describe("productIndexSettings", () => {
     expect(settings.displayedAttributes).toEqual(["id"]);
     expect(settings.searchableAttributes).toContain("search_dj");
     expect(settings.filterableAttributes).not.toContain("stock"); // no stock filter in the MVP
+  });
+
+  it("ranks by the sort right after the words (MR-D2), the other rules in Meilisearch's order", () => {
+    expect(productIndexSettings([]).rankingRules).toEqual([
+      "words",
+      "sort",
+      "typo",
+      "proximity",
+      "attribute",
+      "exactness",
+    ]);
   });
 });

@@ -88,6 +88,27 @@ export function filterExpression(
 }
 
 /**
+ * Does the search text look like a product code — a SKU's characters only (letters, digits, `. _ - /`, no spaces),
+ * with at least one letter AND one digit: "GO-1007", "rf150". Digits alone (a GTIN, a size) and words are searched
+ * as text. Such a query is first tried as an exact SKU (`skuFilter`), then with every word required (MR-D2): Meilisearch
+ * splits "GO-1007" into "GO" and "1007" and, by default, drops the last words until something matches — so "GO-1007"
+ * found every "GO-" product.
+ */
+export function looksLikeSku(q: string | undefined): q is string {
+  return (
+    q !== undefined &&
+    /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(q) &&
+    /[A-Za-z]/.test(q) &&
+    /[0-9]/.test(q)
+  );
+}
+
+/** Exactly this SKU (Meilisearch compares filter strings case-insensitively: "go-1007" finds "GO-1007"). */
+export function skuFilter(sku: string): string {
+  return `sku = ${quote(sku)}`;
+}
+
+/**
  * The Meilisearch `sort`. `undefined` = rank by relevance to the query; without a query relevance means nothing, so it
  * falls back to newest first. `dir` is ascending when left out, except for `newest` (descending).
  */

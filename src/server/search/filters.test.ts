@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   filterExpression,
   filterGroups,
+  looksLikeSku,
   quote,
+  skuFilter,
   sortExpression,
 } from "./filters";
 
@@ -87,5 +89,35 @@ describe("sortExpression", () => {
       "created_at:desc",
     ]);
     expect(sortExpression("newest", "asc", false)).toEqual(["created_at:asc"]);
+  });
+});
+
+describe("looksLikeSku / skuFilter (MR-D2)", () => {
+  it("a code has a SKU's characters only, with a letter and a digit", () => {
+    for (const q of ["GO-1007", "go-1007", "RF150", "A4", "x_1.2/3"]) {
+      expect(looksLikeSku(q), q).toBe(true);
+    }
+  });
+
+  it("words, digits alone, spaces and other characters are searched as text", () => {
+    for (const q of [
+      undefined,
+      "",
+      "frižider",
+      "GO",
+      "1007",
+      "3838123456789",
+      "GO 1007",
+      "čaša-2",
+      "-GO1",
+      `G${"1".repeat(64)}`,
+    ]) {
+      expect(looksLikeSku(q), String(q)).toBe(false);
+    }
+  });
+
+  it("filters on the quoted SKU", () => {
+    expect(skuFilter("GO-1007")).toBe('sku = "GO-1007"');
+    expect(skuFilter('a"b')).toBe('sku = "a\\"b"');
   });
 });

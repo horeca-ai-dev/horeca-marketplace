@@ -6,7 +6,8 @@
  *      shape is a Validation error.
  *   2. Meilisearch, OUTSIDE any transaction (rule 11): one multi-search — the page of ids with its facets, plus one
  *      query per active filter group that counts that group's facet WITHOUT its own choice (ticking "Supplier A" must
- *      not make "Supplier B" show 0).
+ *      not make "Supplier B" show 0). A query that looks like a code ("GO-1007", `looksLikeSku`) asks for exactly that
+ *      SKU first and, only when no SKU is equal, searches again with every word required (MR-D2).
  *   3. Postgres again, as the actor: the cards for those ids, in Meilisearch's order. RLS decides once more, so a hit
  *      that is no longer visible (a change the index has not caught up with yet) is simply left out.
  *
@@ -45,6 +46,8 @@ import { attributeField, PRODUCTS_INDEX } from "./document";
 import {
   filterExpression,
   filterGroups,
+  looksLikeSku,
+  skuFilter,
   sortExpression,
   type FilterGroup,
   type ResolvedAttributeFilter,
@@ -104,23 +107,6 @@ export async function searchProducts(
     attributeField(d.key),
   );
 
-  const queries: MultiSearchQuery[] = [
-    {
-      indexUid,
-      q: filters.q ?? "",
-      filter: filterExpression(groups),
-      sort: sortExpression(filters.sort, filters.dir, Boolean(filters.q)),
-      page: filters.page,
-      hitsPerPage: filters.pageSize,
-      attributesToRetrieve: ["id"],
-      facets: [
-        "category_ancestor_ids",
-        "supplier_org_id",
-        "price_cents",
-        ...attributeFields,
-      ],
-    },
-  ];
   // One extra count per active group, without its own choice.
   const extra: { group: FilterGroup; facet: string }[] = [];
   if (groups.suppliers)
@@ -129,20 +115,54 @@ export async function searchProducts(
   for (const key of Object.keys(groups.attributes)) {
     extra.push({ group: `attr:${key}`, facet: attributeField(key) });
   }
-  for (const { group, facet } of extra) {
-    queries.push({
+
+  // A query that looks like a code: first exactly that SKU, then — when no SKU is equal — every word required.
+  const codeLike = looksLikeSku(filters.q);
+  const queriesFor = (exactSku: string | undefined): MultiSearchQuery[] => {
+    const text = {
       indexUid,
       q: filters.q ?? "",
-      filter: filterExpression(groups, group),
-      limit: 0,
-      facets: [facet],
-    });
-  }
+      ...(codeLike ? { matchingStrategy: "all" as const } : {}),
+    };
+    const filter = (except?: FilterGroup) => [
+      ...filterExpression(groups, except),
+      ...(exactSku === undefined ? [] : [skuFilter(exactSku)]),
+    ];
+    return [
+      {
+        ...text,
+        filter: filter(),
+        sort: sortExpression(filters.sort, filters.dir, Boolean(filters.q)),
+        page: filters.page,
+        hitsPerPage: filters.pageSize,
+        attributesToRetrieve: ["id"],
+        facets: [
+          "category_ancestor_ids",
+          "supplier_org_id",
+          "price_cents",
+          ...attributeFields,
+        ],
+      },
+      ...extra.map(({ group, facet }) => ({
+        ...text,
+        filter: filter(group),
+        limit: 0,
+        facets: [facet],
+      })),
+    ];
+  };
+  const multiSearch = async (queries: MultiSearchQuery[]) =>
+    (
+      await searchClient().multiSearch<
+        { queries: MultiSearchQuery[] },
+        { id: string }
+      >({ queries })
+    ).results;
 
-  const { results } = await searchClient().multiSearch<
-    { queries: MultiSearchQuery[] },
-    { id: string }
-  >({ queries });
+  let results = await multiSearch(queriesFor(codeLike ? filters.q : undefined));
+  if (codeLike && (results[0]!.totalHits ?? 0) === 0) {
+    results = await multiSearch(queriesFor(undefined));
+  }
   const main = results[0]!;
   const countsFor = (facet: string): SearchResponse => {
     const i = extra.findIndex((e) => e.facet === facet);
