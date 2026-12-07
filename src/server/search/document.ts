@@ -9,6 +9,9 @@
  * But Montenegrin keyboards without đ type "dj", and "hladjenje" → "hladenje" is only a typo match (none for short
  * words: "djak" never found "Đak"). So a document whose text has an đ also carries that text with đ → dj
  * (`search_dj`). The query needs no change.
+ *
+ * Sorting by name needs no folded copy: Meilisearch compares the normalised value, so „Čaša" sorts between „Bar" and
+ * „Frižider" (checked in tests/integration/search-products.test.ts; mentor review MR-D2 assumed byte order).
  */
 import type { StockBadge } from "@/lib/schemas/search";
 
@@ -151,6 +154,8 @@ export function productIndexSettings(
       "category_ancestor_ids",
       "supplier_org_id",
       "price_cents",
+      // Only for a query that looks like a code: "GO-1007" → exactly that SKU (`skuFilter`).
+      "sku",
       ...keys((d) => d.filterable),
     ],
     sortableAttributes: [
@@ -158,6 +163,18 @@ export function productIndexSettings(
       "name",
       "created_at",
       ...keys((d) => d.sortable),
+    ],
+    // `sort` right after `words` (MR-D2): with search text, "price ascending" orders every product that matches the
+    // words by price. Meilisearch's default puts `sort` after typo / proximity / attribute, so it only sorted inside
+    // groups of equal relevance and a cheap product matched in the description came after dear ones matched in the
+    // name. Without a sort the order is the default one.
+    rankingRules: [
+      "words",
+      "sort",
+      "typo",
+      "proximity",
+      "attribute",
+      "exactness",
     ],
     // Results are re-read from Postgres: the index hands out ids only.
     displayedAttributes: ["id"],

@@ -199,6 +199,8 @@ beforeAll(async () => {
   await add("p3", {
     supplierOrgId: supplierB,
     name: `Zamrzivač ${token}`,
+    // "frižider" only in the description: matched, but less relevant than p1 / p2 (name) — MR-D2's sort test.
+    description: "Kombinacija: frižider gore, zamrzivač dolje.",
     basePriceCents: 50_000,
     attributes: { [cap]: 200, [fin]: "matte", [nf]: true },
   });
@@ -213,6 +215,8 @@ beforeAll(async () => {
   await add("p7", {
     supplierOrgId: supplierB,
     name: `Vitrina ${token}`,
+    // Starts like p1's SKU: "Q-…-p1" must still find p1 only (an exact SKU, not a prefix of the last word).
+    sku: `Q-${run}-p17`,
     basePriceCents: 75_000,
     attributes: { [cap]: 250, [fin]: "brushed", [nf]: false },
   });
@@ -532,8 +536,29 @@ describe("sort and pages", () => {
       "p4",
       "p7",
     ]);
-    // Names: "Bar…", "Frižider…", "Vitrina…", "Zamrzivač…", "Čaša…" — Meilisearch orders by the folded name.
+    // Names: "Bar…", "Čaša…", "Frižider…", "Vitrina…", "Zamrzivač…" — Meilisearch orders by the folded name.
     expect(await order("name")).toEqual(["p2", "p4", "p1", "p7", "p3"]);
+  });
+
+  // MR-D2: `sort` right after `words`. Before, a sort only ordered products of EQUAL relevance, so with search text
+  // the match in p3's description came after the name matches whatever the price.
+  it("with search text, price and name sort every product that matches the words", async () => {
+    const order = async (
+      q: string,
+      sort: SearchProductsInput["sort"],
+      dir?: "asc" | "desc",
+    ) => labels((await search({ categoryId: cat.root, q, sort, dir })).items);
+    // p1 „Frižider za hlađenje" 1 000 €, p2 „Bar frižider" 2 000 €, p3 „Zamrzivač" (description) 500 €.
+    expect(await order("frižider", "relevance")).toEqual(["p1", "p2", "p3"]);
+    expect(await order("frižider", "price")).toEqual(["p3", "p1", "p2"]);
+    expect(await order("frižider", "price", "desc")).toEqual([
+      "p2",
+      "p1",
+      "p3",
+    ]);
+    expect(await order("frižider", "name")).toEqual(["p2", "p1", "p3"]);
+    // Every product matches the token, at a different place in its name: „Čaša" still between „Bar" and „Frižider".
+    expect(await order(token, "name")).toEqual(["p2", "p4", "p1", "p7", "p3"]);
   });
 
   it("pages", async () => {
@@ -547,6 +572,31 @@ describe("sort and pages", () => {
     expect([page2.total, page2.page, page2.pageSize]).toEqual([5, 2, 2]);
     expect(
       (await search({ categoryId: cat.root, page: 9, pageSize: 2 })).items,
+    ).toEqual([]);
+  });
+});
+
+describe("a query that looks like a code (MR-D2)", () => {
+  it("finds exactly that SKU, in any letter case — not every SKU that starts the same", async () => {
+    const sku = `Q-${run}-p1`;
+    expect(
+      labels((await search({ categoryId: cat.root, q: sku })).items),
+    ).toEqual(["p1"]);
+    expect(
+      labels(
+        (await search({ categoryId: cat.root, q: sku.toLowerCase() })).items,
+      ),
+    ).toEqual(["p1"]);
+  });
+
+  it("no SKU is equal: every word of the code must match", async () => {
+    // Part of p2's SKU: no exact SKU, but both words are in p2's SKU only.
+    expect(
+      labels((await search({ categoryId: cat.root, q: `${run}-p2` })).items),
+    ).toEqual(["p2"]);
+    // Before, Meilisearch dropped "p9" and returned every product of this run.
+    expect(
+      (await search({ categoryId: cat.root, q: `Q-${run}-p9` })).items,
     ).toEqual([]);
   });
 });
