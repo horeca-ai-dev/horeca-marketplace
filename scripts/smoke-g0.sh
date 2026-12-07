@@ -10,8 +10,9 @@
 #
 # Checks (PASS/FAIL each; exit 1 if any fails):
 #   1 /api/health → 200, status "ok". "degraded" = FAIL, with ONE exception: when search, mail, storage
-#     and the worker are all "ok" (so only mock-services is not), it is a WARN — mock-services is
-#     recreated by every deploy and must never block one (CLAUDE.md → Health)
+#     and the worker are all "ok", it is a WARN. Then only mock-services is not ok (it is recreated by
+#     every deploy and must never block one — CLAUDE.md → Health), or the database is ahead of the image
+#     (a rollback past a migration, README → Rollback), or both
 #   2 sign-up  (/api/auth/sign-up/email, Origin = base URL) → 200
 #   3 sign-in  (/api/auth/sign-in/email, trusted Origin) → 200 + session cookie
 #   4 /complete-setup with the cookie → 200 and its title: the page renders only for a signed-in user WITHOUT
@@ -64,7 +65,7 @@ if [[ $code == 200 ]] && grep -q '"status":"ok"' "$body"; then
 elif [[ $code == 200 ]] && grep -q '"status":"degraded"' "$body" &&
   grep -q '"search":"ok"' "$body" && grep -q '"mail":"ok"' "$body" &&
   grep -q '"storage":"ok"' "$body" && grep -q '"worker":"ok"' "$body"; then
-  warn "1 /api/health → 200 degraded, mock-services only (not blocking): $(snippet)"
+  warn "1 /api/health → 200 degraded, only mock-services or migrations ahead (not blocking): $(snippet)"
 else
   fail "1 /api/health → $code $(snippet)"
 fi
