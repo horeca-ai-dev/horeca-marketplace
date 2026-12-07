@@ -70,6 +70,8 @@ src/
     email/          # sendEmail() adapter (SMTP) + React Email templates
     storage/        # put / get / delete / head / list via the S3 API (the only place that touches media)
   lib/              # Zod schemas shared by UI & domain, format.ts (money / date / time for display), auth-client.ts
+                    # browser code ("use client", src/lib) imports from @/server only Server Actions, types and the
+                    # browser-safe modules — lint rules in eslint-local-rules.mjs (MR-B2)
   env.core.ts       # the ONLY place that reads process.env (Zod, assertEnv); plain-Node code imports this
   env.ts            # server-only re-export of env.core — Next.js code (src/app, src/components) imports this
   worker.ts         # worker entry point

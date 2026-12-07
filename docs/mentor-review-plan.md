@@ -82,12 +82,12 @@ tracker for the programme's tasks; these items are ticked **here**.
   `src/server/domain/agreements.ts`, guarded by the trigger `app.supplier_agreements_guard`. Move them onto a pure
   table (from, event, role) → to with a test for every legal and illegal pair; the trigger stays as the second layer.
   *Done when* every contract state change goes through that one function and its tests cover every pair.
-- [ ] **MR-B2** (B · 2h · Medium) **Client code cannot pull in server code.** `import "server-only"` in the entry
+- [x] **MR-B2** (B · 2h · Medium) **Client code cannot pull in server code.** `import "server-only"` in the entry
   files of `src/server/db`, `src/server/storage`, `src/server/search`; an ESLint rule that a Client Component imports
   only types from `@/server/*` (Server Actions excepted). Fix what it finds (e.g. `src/lib/checkout/selection.ts`
   imports `sumAmounts` from `server/domain/money` into a client screen; `IMAGE_WIDTHS`). Renaming the colliding
   names (`load-page.ts`, `actor.ts`, `CATEGORY_PARAM`) is left out. Tell Member A — his client files may move an import.
-  *Done when* a value import from `src/server` in a Client Component fails `pnpm lint`.
+  *Done when* a value import from `src/server` in a Client Component fails `pnpm lint`. *Done (issue 293), another way than written above (decided 07.12): two local ESLint rules in `eslint-local-rules.mjs` — a `"use client"` file imports only Server Actions and types from `@/server`; `src/lib` the same, except five pure modules (`money`, `errors`, `attributes`, `product-status`, `storage/keys`), which may import only zod, `@/lib/*` and each other. **No `server-only`** in the db / storage / search entry files: it throws outside Next.js, where the worker, migrate, seed and Vitest run. Nothing moved to `src/shared`; today's code broke neither rule, so `selection.ts` keeps its `sumAmounts` import.*
 - [ ] **MR-D3** (B · 0.5h · Low) **Close the index-sync gaps.** Mostly done: the reindex re-checks stale documents
   through `syncProducts` (#267) and category activity is part of visibility (D14-A3 writes). Verify both with a test
   if one is missing; there is no supplier suspend service in the MVP, so nothing calls the supplier sync — say so in
