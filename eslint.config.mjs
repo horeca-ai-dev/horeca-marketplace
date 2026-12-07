@@ -83,6 +83,26 @@ const eslintConfig = defineConfig([
     },
   },
 
+  // Rules that need the types (mentor review MR-C1): a switch over a union must handle every member or have a
+  // `default` (a new status or error code then fails lint where nobody handles it), and a promise must be awaited,
+  // returned or explicitly `void`ed. Only src/: type information makes linting slower.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        "error",
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+      "@typescript-eslint/no-floating-promises": "error",
+    },
+  },
+
   // The domain layer is framework-free (CLAUDE.md rule 1).
   {
     files: ["src/server/domain/**"],

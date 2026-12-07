@@ -63,6 +63,7 @@ describe("STATUS_MAP", () => {
     it(`${entity}: every shown value has a known tone and a catalogue text`, () => {
       for (const value of values) {
         const entry = map[value];
+        if (entry === undefined) throw new Error(`no entry for ${value}`);
         if ("hidden" in entry) continue;
         expect(TONES).toContain(entry.tone);
         expect(catalogue[entity]?.[value], `status.${entity}.${value}`).toEqual(

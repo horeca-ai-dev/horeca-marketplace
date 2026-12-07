@@ -836,7 +836,9 @@ beforeAll(async () => {
   const orderIds = statuses.map(() => randomUUID());
   const subIds = statuses.map(() => randomUUID());
   w.orderA = orderIds[0]!;
-  [w.subPending, w.subConfirmed, w.subShipped] = subIds;
+  w.subPending = subIds[0]!;
+  w.subConfirmed = subIds[1]!;
+  w.subShipped = subIds[2]!;
   await owner.insert(orders).values(
     statuses.map((_, i) => ({
       id: orderIds[i]!,

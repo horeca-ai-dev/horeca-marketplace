@@ -206,10 +206,12 @@ export function FormPrimitives() {
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Način kupovine</legend>
         <RadioGroup defaultValue="platform">
-          {[
-            ["platform", "Platite odmah karticom"],
-            ["direct", "Dobavljač Vam fakturiše direktno"],
-          ].map(([value, label]) => (
+          {(
+            [
+              ["platform", "Platite odmah karticom"],
+              ["direct", "Dobavljač Vam fakturiše direktno"],
+            ] as const
+          ).map(([value, label]) => (
             <label
               key={value}
               className="flex min-h-(--control-h) items-center gap-3 text-base"

@@ -176,7 +176,9 @@ describe("password reset: from the request to the new password", () => {
     answer = { status: res.status, body: await res.json() };
     expect(answer.status).toBe(200);
 
-    [token] = await resetTokens(userId);
+    const tokens = await resetTokens(userId);
+    expect(tokens).toHaveLength(1);
+    token = tokens[0]!;
     expect(token).toMatch(/^[A-Za-z0-9]{24}$/);
 
     const jobs = await queuedJobs(userId);

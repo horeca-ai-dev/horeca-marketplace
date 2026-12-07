@@ -732,7 +732,9 @@ describe("order e-mails: what the email.send processor sends", () => {
         }),
       ),
     );
-    [platformSub, directSub] = order.subOrders;
+    expect(order.subOrders).toHaveLength(2);
+    platformSub = order.subOrders[0]!;
+    directSub = order.subOrders[1]!;
   });
 
   afterAll(async () => {

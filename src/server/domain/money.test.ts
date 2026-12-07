@@ -148,7 +148,6 @@ const lineArb = fc.record({
 describe("money properties", () => {
   it("roundDiv is half-up: |n/d − r| ≤ 1/2, and an exact half rounds up", () => {
     fc.assert(
-      // BigInt(…) instead of literals: tsconfig targets ES2017.
       fc.property(
         fc.bigInt({ min: BigInt(0), max: BigInt(10) ** BigInt(15) }),
         fc.bigInt({ min: BigInt(1), max: BigInt(10) ** BigInt(6) }),
