@@ -32,7 +32,8 @@ export function StatusBadge<E extends StatusEntity>({
 }) {
   const t = useTranslations("status");
   const entry = (STATUS_MAP[entity] as Record<string, StatusEntry>)[status];
-  if ("hidden" in entry) return null;
+  // undefined: a status the map does not know — status-map.test.ts proves there is none.
+  if (entry === undefined || "hidden" in entry) return null;
   // The key is built from typed parts; status-map.test.ts proves every combination exists.
   const key = `${entity}.${status}` as Parameters<typeof t>[0];
   return (

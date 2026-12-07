@@ -13,7 +13,7 @@
 export type Cents = number;
 export type BasisPoints = number;
 
-// BigInt(…) instead of literals like 10_000n: tsconfig targets ES2017, where BigInt literals are not allowed.
+// BigInt(…) calls date from the ES2017 target (no literals like 10_000n then); ES2022 allows literals, these stay.
 const ZERO = BigInt(0);
 const TWO = BigInt(2);
 const BPS = BigInt(10_000);

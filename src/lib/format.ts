@@ -7,7 +7,7 @@
  */
 import { APP_LOCALE, APP_TIME_ZONE } from "@/i18n/config";
 
-// BigInt(…) instead of literals like 100n: tsconfig targets ES2017, where BigInt literals are not allowed.
+// BigInt(…) calls date from the ES2017 target (no literals like 100n then); ES2022 allows literals, these stay.
 const ZERO = BigInt(0);
 const HUNDRED = BigInt(100);
 
