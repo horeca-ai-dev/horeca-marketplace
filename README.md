@@ -336,7 +336,9 @@ Local hooks can be skipped; CI re-runs every check and is what protects `main`.
 flowchart LR
   PR[PR opened / updated] --> CI["CI checks<br/>lint · format · typecheck · commitlint<br/>gitleaks · audit · unit · integration<br/>RLS SQL tests · migration check · build"]
   CI --> REV[Author rebase-merges<br/>once CI is green]
-  REV --> IMG[Build image once<br/>tag = SHA → GHCR]
+  REV --> MAIN["CI again on main<br/>(the merged commit)"]
+  MAIN -->|green| IMG[Build image once<br/>tag = SHA → GHCR]
+  MAIN -->|red or cancelled| STOP[No deploy]
   IMG --> STG[Staging: migrate → restart<br/>→ health → E2E smoke]
   STG --> APR{Manual approval}
   APR --> PROD[Production: pg_dump → migrate<br/>→ restart → health]
@@ -358,6 +360,14 @@ flowchart LR
 
   No media volume: media lives in the environment's Garage, reached over the S3 API (decision 013). The image has no `curl`: a Compose healthcheck uses `node -e "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"`. Run containers with `init: true` so signals reach Node.
   `--build-arg INSTALL_CHROMIUM=0` skips the Chromium download (fonts stay) for local builds on a network that blocks `storage.googleapis.com` — that image cannot render PDFs; CI and the release image always use the default `1`.
+- **Deploy trigger (MR-A1):** the Deploy workflow never runs on `push`. It starts when the **CI workflow finishes on `main`** (`workflow_run`, `branches: [main]`) and its `build` job — which every other job needs — runs only if that CI run **succeeded**, was started by a **push** to `main` and belongs to this repository. A commit whose CI is red or cancelled is not built and not deployed. What follows from that:
+  - A deploy starts only when CI is done, so staging gets a merge about one CI run (≈ 10 min) later than before.
+  - CI runs of pull requests start no Deploy run (the `branches` filter). A red or cancelled CI run on `main` leaves a **skipped** Deploy run in the Actions list — that is the gate working.
+  - CI on `main` cancels its older run when a new push arrives, so of two merges close together only the second is deployed (it contains the first).
+  - The workflow file always comes from `main`, but checkout, image tag, deploy and release tag use the commit CI tested (`workflow_run.head_sha`, `DEPLOY_SHA` in the workflow). Each run is named after that commit's subject and CI run number, and its summary links the CI run.
+  - **Re-running a CI run of `main` deploys its commit again** when it ends green: the way out of a flaky red CI — and, for an old run, a redeploy of that old commit to staging (with a production approval request). Do not re-run old `main` CI runs without meaning that.
+  - **Manual override:** Actions → Deploy → **Run workflow** on `main` (`workflow_dispatch`) deploys the head of `main` **without waiting for CI**. Use it only when CI is known green for that commit or cannot run; other branches build an image but never deploy.
+  - The trigger names the CI workflow by its `name: CI` — renaming it stops every deploy without an error.
 - **Migrations** run as a one-off `migrate` container using Drizzle's runtime migrator.
 - **Deploy** over SSH as the dedicated `deploy` user running `deploy.sh <env> <sha>`. The server is reachable only through Tailscale, so the deploy job first joins the tailnet with the official **Tailscale GitHub Action** (`tailscale/github-action@v4`) using **Tailscale federated identity (workload identity federation)** — no long-lived Tailscale secret. The workflow sets `permissions: id-token: write` and passes `oauth-client-id`, `audience` and `tags: tag:ci`. The federated credential trusts only GitHub jobs whose subject matches `repo:horeca-ai-dev@360824986/horeca-marketplace@1470667672:environment:*` (the deploy jobs in the `staging` / `production` Environments). The tailnet grant allows `tag:ci` only `tcp:22` on the server's Tailscale IP. GitHub stores the SSH key (secret) and `TS_OAUTH_CLIENT_ID` + `TS_AUDIENCE` (identifiers, not sensitive) per Environment.
 - **E2E on staging:** a smoke test after every deploy; the full suite before each gate. Playwright runs from GitHub against the staging URL; basic-auth credentials are a GitHub Environment secret; tests create unique data per run.
@@ -367,7 +377,7 @@ flowchart LR
 
 ### Flow
 - `main` is the only long-lived branch. There are no staging/prod branches.
-- Every merge to `main` builds one Docker image (tagged with the commit SHA) and deploys it to **staging** automatically.
+- Every merge to `main` whose **CI on `main` is green** builds one Docker image (tagged with the commit SHA) and deploys it to **staging** automatically (CI/CD → Deploy trigger).
 - **Production** deploys the same image after manual approval. Required reviewers: both team members.
 
 ### Approving a production deploy
@@ -391,14 +401,14 @@ flowchart LR
 
 ### Rollback (manual)
 - Every production deploy takes a `pg_dump` first (`/var/backups/horeca/production/pre-deploy/db-<UTC>-was-<previous SHA, 12>.dump`, newest 5 kept) — before the migration; a failed dump stops the deploy.
-- If production is broken after a deploy, **re-run the deploy with the previous SHA**: Actions → the Deploy run of the previous release (Releases page → its commit) → **Re-run jobs** → `deploy production` (asks for approval again; smoke runs after it; no tag is created for an older SHA). Without GitHub: from a machine on the tailnet with the deploy key, `ssh deploy@<server> "production <previous sha>"`.
+- If production is broken after a deploy, **re-run the deploy with the previous SHA**: Actions → the Deploy run of the previous release (Releases page → its commit) → **Re-run jobs** → `deploy production` (a re-run keeps that run's commit; asks for approval again; smoke runs after it; no tag is created for an older SHA). Without GitHub: from a machine on the tailnet with the deploy key, `ssh deploy@<server> "production <previous sha>"`.
 - If a **migration broke data**, the old image will refuse to start (`/api/health` 503: migrations ahead). Then, as an admin on the server: stop web + worker (`docker compose -p horeca-production stop web worker`), check the dump with `deploy/restore-test.sh <dump>`, restore it into the production database (`pg_restore --clean --if-exists --single-transaction --exit-on-error -U postgres -d horeca` via `docker compose exec -T postgres`, dump on stdin), then redeploy the SHA named in the dump's file name. Data written after the dump is lost — say so before doing it. *(This in-place restore is not rehearsed; the restore test covers a fresh throwaway database.)*
 - The health check gates deploys on Postgres + migration version only; Meilisearch, Mailpit, Garage, the worker and mock-services are reported as degraded, not blocking. The staging smoke test fails on "degraded" unless only mock-services is not ok (then a warning); the production smoke test only warns.
 
 ### Deploy files (staging since D3, production since D5-A1)
 | File | Installed on the server as | What it does |
 |---|---|---|
-| `.github/workflows/deploy.yml` | — | push to `main` → build + push `ghcr.io/horeca-ai-dev/horeca-marketplace:<sha>` → join the tailnet → `ssh deploy@… "staging <sha>"` → `scripts/smoke-g0.sh` → **approval** (Environment `production`) → `ssh deploy@… "production <sha>"` → `scripts/smoke-production.sh` → `scripts/next-version.sh` → tag + GitHub Release |
+| `.github/workflows/deploy.yml` | — | CI green on a push to `main` (`workflow_run`; or a manual `workflow_dispatch`) → build + push `ghcr.io/horeca-ai-dev/horeca-marketplace:<sha>` → join the tailnet → `ssh deploy@… "staging <sha>"` → `scripts/smoke-g0.sh` → **approval** (Environment `production`) → `ssh deploy@… "production <sha>"` → `scripts/smoke-production.sh` → `scripts/next-version.sh` → tag + GitHub Release |
 | `deploy/deploy.sh` | `/opt/horeca/bin/deploy.sh` (root, 755) | the forced command of the deploy key: `staging <sha>` = pull → Postgres up (waits) → Meilisearch, Mailpit, Garage, mock-services up (never waited for) → migrate (one-off) → `up` web + worker → wait ≤ 90 s for `/api/health` 200 → prune images (keep 5 SHAs); `staging-reset <sha>` = the same after `down --volumes` (**deletes all staging data**, Garage's bucket and key included — run the Garage setup again afterwards, see below; the Postgres init script runs only on an empty volume, so this is also how changed DB passwords take effect; no seed entry yet → staging starts empty); `production <sha>` = pull → Postgres up → **pre-deploy `pg_dump`** → the same steps (never a reset; `staging-reset` stays staging-only). Log: `/opt/horeca/<env>/deploy.log`; current SHA: `/opt/horeca/<env>/deployed-sha` |
 | `deploy/compose.yml` + `deploy/postgres/init/` + `deploy/garage/garage.toml` | `/opt/horeca/deploy/` (same relative paths) | one Compose file for both environments; project `horeca-<APP_ENV>` (`horeca-staging` / `horeca-production`); values from `/opt/horeca/<env>/.env`. Services: web, worker, Postgres, Meilisearch, Mailpit, Garage (`dxflrs/garage:v2.5.0`, no ports, 128m, volumes `garage-meta` / `garage-data`); one-offs `migrate` (profile `migrate`) and `media-backup` (`rclone/rclone:1.75.2`, profile `backup`) |
 | `scripts/garage-setup.sh` | `/opt/horeca/bin/garage-setup.sh` (root, 755) | once per environment (and after every `staging-reset`): Garage layout, bucket `horeca-media`, app key with read/write on it — prints `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` **once**; safe to repeat |
