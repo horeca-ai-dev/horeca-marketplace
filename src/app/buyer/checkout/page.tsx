@@ -20,7 +20,6 @@ import { CheckoutScreen } from "@/components/domain/checkout/checkout-screen";
 import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { CART_HREF } from "@/lib/cart/href";
-import { CARD_CHECKOUT_ENABLED } from "@/lib/checkout/selection";
 import { requireArea } from "@/server/auth/guard";
 import { getCheckout } from "@/server/checkout/checkout";
 import { withTx } from "@/server/db/tx";
@@ -57,7 +56,6 @@ export default async function CheckoutPage() {
             postalCode: l.postalCode,
             isDefault: l.isDefault,
           }))}
-          cardEnabled={CARD_CHECKOUT_ENABLED}
         />
       </Suspense>
     </>
