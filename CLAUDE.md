@@ -130,7 +130,7 @@ messages/           # next-intl catalogues: sr-Latn-ME.json (complete), en.json 
 
 ## Git and process
 - Trunk-based. Branches `type/issue-short-desc` (`feat/14-csv-import`); types: feat, fix, refactor, test, docs, chore, ci, infra.
-- **Conventional Commits** (enforced by commitlint locally and in CI). Small commits. **Rebase-and-merge** (no squash) so both members' commits stay on `main`. Add `Co-authored-by:` when helping on the other's branch.
+- **Conventional Commits** (enforced by commitlint locally and in CI): the scope comes from the list in `commitlint.config.mjs` (or none; a new area adds its scope there), and every commit has a footer line `Refs <ID>` — a TASKS ID, a mentor-review `MR-` ID or `issue N` (never `#N`); only `chore(deps)` is exempt. Small commits. **Rebase-and-merge** (no squash) so both members' commits stay on `main`. Add `Co-authored-by:` when helping on the other's branch.
 - **One PR per feature slice** (2–3 per person per day), aim < 400 changed lines (excluding generated migrations and lockfiles). No required approval: CI must be green, then the **author merges**. The other member reads merged PRs daily ("do I understand what this does and why?"); Claude Code reviews when wanted. Branches need not be up to date with `main`. No force-push to `main`.
 - Fill in the PR template checklist honestly.
 - Significant decision → ADR in `docs/decisions/NNN-title.md` with rejected alternatives.
