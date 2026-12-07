@@ -1,4 +1,11 @@
-# Deploy (D3-A1) — every push to main: build ONE image → deploy it to staging → G0 smoke test.
+# Deploy (D3-A1, MR-A1) — after CI passed on a push to main: build ONE image → deploy it to staging →
+# G0 smoke test → approval → production.
+#
+# Trigger: `workflow_run` of the CI workflow (ci.yml, `name: CI`), never `push` — so a commit whose CI is
+# red, cancelled or still running does not reach staging. A workflow_run run always uses THIS file from
+# main, and its github.sha is the head of main at that moment, NOT the commit CI tested: every job uses
+# env.DEPLOY_SHA (workflow_run.head_sha) for the checkout, the image tag, the deploy and the release tag.
+# `workflow_dispatch` is the manual override: it deploys the head of main WITHOUT waiting for CI.
 #
 #   build           buildx (GitHub Actions cache) → ghcr.io/horeca-ai-dev/horeca-marketplace:<sha>
 #   deploy-staging  Environment "staging": join the tailnet (Tailscale federated identity, no secret)
@@ -10,15 +17,23 @@
 #   smoke-production   fresh runner, public DNS → scripts/smoke-production.sh (read-only: no test data)
 #   release         scripts/next-version.sh → tag vX.Y.Z on the deployed SHA + GitHub Release
 #
-# The PR's CI (ci.yml) has already passed before anything reaches main. Every action is pinned to a
-# full commit SHA (tag in the comment), each release at least two weeks old when chosen.
+# Every action is pinned to a full commit SHA (tag in the comment), each release at least two weeks old
+# when chosen.
 # Secrets (GitHub → Settings → Environments → staging / production): README → Deployment → "GitHub setup".
 # Rollback: re-run deploy-production of the run that built the previous SHA (README → Rollback).
 name: Deploy
 
+# The Actions list shows what is deployed and which CI run it followed.
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+  && format('Deploy: {0} (CI #{1})', github.event.workflow_run.display_title, github.event.workflow_run.run_number)
+  || 'Deploy (manual)' }}
+
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: [CI] # the `name:` in ci.yml — renaming CI silently stops every deploy
+    types: [completed]
+    branches: [main] # CI runs of pull-request branches start no Deploy run at all
   workflow_dispatch:
 
 permissions:
@@ -26,6 +41,8 @@ permissions:
 
 env:
   IMAGE: ghcr.io/horeca-ai-dev/horeca-marketplace
+  # Resolved once: the commit CI tested, or the head of the chosen branch on a manual run.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
   build:
@@ -35,9 +52,34 @@ jobs:
     permissions:
       contents: read
       packages: write # push to GHCR with GITHUB_TOKEN
+    # The gate (second layer after `branches:` above — that filter also matches a fork's branch named
+    # main): only a SUCCESSFUL CI run, started by a PUSH to main of THIS repository. Every other job
+    # needs this one, so when it is skipped the whole run is skipped.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     steps:
+      - name: Say which CI run this deploy follows
+        env:
+          CI_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CI_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        run: |
+          # shellcheck disable=SC2016 # the backticks are Markdown, not a command substitution
+          {
+            printf 'Commit `%s` (`%s`)\n\n' "${DEPLOY_SHA:0:7}" "$DEPLOY_SHA"
+            if [[ -n $CI_RUN_URL ]]; then
+              printf 'Follows [CI #%s](%s), which passed on this commit.\n' "$CI_RUN_NUMBER" "$CI_RUN_URL"
+            else
+              printf 'Manual run (workflow_dispatch) of `%s` — not gated on CI.\n' "$GITHUB_REF_NAME"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }} # the commit CI tested, not the head of main
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -55,7 +97,7 @@ jobs:
           push: true
           build-args: |
             INSTALL_CHROMIUM=1
-          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -80,6 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }} # the commit CI tested, not the head of main
           persist-credentials: false
 
       - name: Join the tailnet
@@ -94,7 +137,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ env.DEPLOY_SHA }}
         run: |
           umask 077
           mkdir -p ~/.ssh
@@ -130,6 +173,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }} # the commit CI tested, not the head of main
           persist-credentials: false
 
       - name: G0 smoke test (through both proxies)
@@ -161,6 +205,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }} # the commit CI tested, not the head of main
           persist-credentials: false
 
       - name: Join the tailnet
@@ -177,7 +222,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ env.DEPLOY_SHA }}
         run: |
           umask 077
           mkdir -p ~/.ssh
@@ -207,6 +252,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }} # the commit CI tested, not the head of main
           persist-credentials: false
 
       - name: Production smoke test (through both proxies)
@@ -224,6 +270,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.DEPLOY_SHA }} # the commit CI tested, not the head of main
           persist-credentials: false
           fetch-depth: 0 # full history and all tags for next-version.sh
 
@@ -231,7 +278,7 @@ jobs:
       - name: Next version
         id: version
         env:
-          SHA: ${{ github.sha }}
+          SHA: ${{ env.DEPLOY_SHA }}
         run: scripts/next-version.sh "$SHA" >> "$GITHUB_OUTPUT"
 
       # The tag is created through the REST API with the workflow token (gh reads GH_TOKEN), so the
@@ -242,7 +289,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           BASE: ${{ steps.version.outputs.base }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ env.DEPLOY_SHA }}
         run: |
           range="$SHA"
           if [[ -n $BASE ]]; then range="$BASE..$SHA"; fi
