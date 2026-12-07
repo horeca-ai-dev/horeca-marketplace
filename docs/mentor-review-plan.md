@@ -42,12 +42,12 @@ tracker for the programme's tasks; these items are ticked **here**.
   `CARD_CHECKOUT_ENABLED = true` in `src/lib/checkout/selection.ts` (read by `src/app/buyer/checkout/page.tsx` and
   `selection.test.ts`). Delete it and the `cardEnabled` prop path, and update the comment on modes in
   `src/lib/schemas/checkout.ts`. *Done when* `grep CARD_CHECKOUT_ENABLED` finds nothing and checkout is unchanged.
-- [ ] **MR-C1** (B · 3–4h · Medium) **Stricter TypeScript.** `tsconfig.json`: `target` ES2017 → ES2022; add
+- [x] **MR-C1** (B · 3–4h · Medium) **Stricter TypeScript.** `tsconfig.json`: `target` ES2017 → ES2022; add
   `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`
   (if it is too noisy — the review counts ~45 `!` in `create-order.ts` alone — land the others first and this one in
   its own PR). Type-aware ESLint for `src` with `@typescript-eslint/switch-exhaustiveness-check` and
   `@typescript-eslint/no-floating-promises`. Existing `BigInt(0)` calls stay (no mass rewrite). Check `pnpm build`
-  and `pnpm build:entries` too. *Done when* `pnpm typecheck` passes and a missing `switch` case fails `pnpm lint`.
+  and `pnpm build:entries` too. *Done when* `pnpm typecheck` passes and a missing `switch` case fails `pnpm lint`. *Done (issue 284): all four flags and ES2022 in one PR — only `noUncheckedIndexedAccess` found anything (11 places, 8 of them in tests), fixed with real checks; `switch-exhaustiveness-check` counts a `default` as handled (`considerDefaultExhaustiveForUnions`), so only a switch without one fails; `no-floating-promises` found nothing. Lint ~42 s → ~71 s.*
 - [ ] **MR-F1** (B · 0.5h · Medium) **commitlint knows our scopes and wants a reference.** `commitlint.config.mjs`
   extends only `config-conventional`. Add a fixed `scope-enum` (the scopes in `git log` today, merged where two mean
   the same: `invoice`/`invoices`, `spec`/`specification`, `form`/`forms`, `csv`/`csv-import`/`import`) and require a
