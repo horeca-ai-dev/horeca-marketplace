@@ -6,9 +6,6 @@
  *   left    one card per supplier group — a future sub-order: its lines with the supplier's FRESH stock answer,
  *           the group's net / VAT / gross and the purchase mode (the cart's radio options, same `?direct=`).
  *           A group that cannot be ordered now says why and stays in the cart; the others are ordered.
- *           While card payment is off (`cardEnabled`, until D11-B2): the card option is switched off with
- *           its reason, a contract group is direct — the address's `?direct=` is rewritten to say so
- *           (replaceState, no history entry) — and a group without a contract shows one reason, no radios.
  *   right   the delivery location and the summary: net, VAT, "charged to your card now" / "invoiced by
  *           suppliers", the total, and the page's ONE solid green button.
  *
@@ -61,7 +58,6 @@ import {
 } from "@/lib/checkout/errors";
 import { orderConfirmationHref, withDirectChoice } from "@/lib/checkout/href";
 import {
-  forcedDirectParam,
   orderDraftOf,
   selectCheckout,
   type SelectedGroup,
@@ -136,11 +132,9 @@ function Line({ line }: { line: CheckoutLine }) {
 function Group({
   selected,
   activeSupplierIds,
-  cardEnabled,
 }: {
   selected: SelectedGroup;
   activeSupplierIds: readonly string[];
-  cardEnabled: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -162,9 +156,7 @@ function Group({
           <p className="text-sm font-medium">
             {state === "stock_unknown"
               ? t("checkout.group.unknown")
-              : state === "out_of_stock"
-                ? t("checkout.group.outOfStock")
-                : t("checkout.group.cardUnavailable")}
+              : t("checkout.group.outOfStock")}
           </p>
           {state === "stock_unknown" ? (
             <Button
@@ -198,19 +190,15 @@ function Group({
         }}
         className="mt-3 ml-auto max-w-xs"
       />
-      {/* No mode to choose: card payment is off and there is no contract — the reason above says so. */}
-      {state === "card_unavailable" ? null : (
-        <div className="mt-4">
-          <ModeOptions
-            supplierOrgId={group.supplierOrgId}
-            supplierName={group.supplierName}
-            agreement={group.agreement}
-            grossCents={group.grossCents}
-            activeSupplierIds={activeSupplierIds}
-            cardEnabled={cardEnabled}
-          />
-        </div>
-      )}
+      <div className="mt-4">
+        <ModeOptions
+          supplierOrgId={group.supplierOrgId}
+          supplierName={group.supplierName}
+          agreement={group.agreement}
+          grossCents={group.grossCents}
+          activeSupplierIds={activeSupplierIds}
+        />
+      </div>
     </section>
   );
 }
@@ -291,13 +279,10 @@ function SummaryRow({
 export function CheckoutScreen({
   view: serverView,
   locations,
-  cardEnabled,
 }: {
   view: CheckoutView;
   /** The buyer's active delivery locations, the default first. */
   locations: readonly CheckoutLocation[];
-  /** Whether card groups can be ordered (the payment integration exists). */
-  cardEnabled: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -325,23 +310,11 @@ export function CheckoutScreen({
   const busy = useRef(false);
   const attempt = useRef<Attempt | null>(null);
 
-  const selection = selectCheckout(view, readDirectChoice(direct), cardEnabled);
+  const selection = selectCheckout(view, readDirectChoice(direct));
   const draft = location ? orderDraftOf(selection, location.id) : null;
   const activeSupplierIds = view.groups
     .filter((group) => group.agreement.status === "active")
     .map((group) => group.supplierOrgId);
-  const cardKeptOut = selection.groups.some(
-    (g) => g.state === "card_unavailable",
-  );
-
-  // Card payment is off: the address must not keep saying "card" for a group that is ordered directly.
-  const forcedDirect = forcedDirectParam(view, direct, cardEnabled);
-  useEffect(() => {
-    if (forcedDirect === null) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set(DIRECT_PARAM, forcedDirect);
-    window.history.replaceState(null, "", url);
-  }, [forcedDirect]);
 
   async function submit() {
     if (busy.current || !draft) return;
@@ -407,7 +380,6 @@ export function CheckoutScreen({
             key={selected.group.supplierOrgId}
             selected={selected}
             activeSupplierIds={activeSupplierIds}
-            cardEnabled={cardEnabled}
           />
         ))}
       </div>
@@ -488,11 +460,6 @@ export function CheckoutScreen({
             strong
           />
         </dl>
-        {cardKeptOut ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {t("checkout.summary.cardSoon")}
-          </p>
-        ) : null}
         {selection.leftCount > 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
             {t("checkout.summary.left", { count: selection.leftCount })}
