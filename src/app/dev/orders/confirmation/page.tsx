@@ -5,7 +5,7 @@
  *
  * The same `OrderConfirmationView` the real route draws, inside a plain frame (no buyer shell). Two samples:
  *   ?sample=mixed   (default) direct + platform + a cancelled platform sub-order
- *   ?sample=direct  one direct sub-order — the only kind of order the checkout can place while card payment is off
+ *   ?sample=direct  one direct sub-order — an order with nothing to pay by card (no pro-forma)
  *
  * The real route never imports the sample (src/lib/orders/testing/), only this page and the unit tests do.
  */

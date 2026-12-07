@@ -5,7 +5,8 @@
  *
  * The checkout is the cart's supplier groups, each becoming ONE sub-order with its own purchase mode:
  *   `direct`   — only under an ACTIVE contract with that supplier; the supplier invoices the buyer, nothing is paid here;
- *   `platform` — the buyer pays the platform by card (the gateway redirect comes with D11-B2).
+ *   `platform` — the buyer pays the platform by card: once the order is placed, the screen sends the buyer to the
+ *                gateway's hosted card page (`paymentRedirectUrl`).
  * Before ordering, every supplier is asked for its stock (2–3 s): a group whose supplier did not answer, or whose stock
  * is short, cannot be ordered — the other groups can. The buyer orders some or all of the orderable groups; the lines
  * of the groups not ordered stay in the cart.
@@ -182,9 +183,8 @@ export type PlacedOrder = {
   /** What the suppliers invoice directly: Σ of the `direct` sub-orders. */
   directGrossCents: number;
   /**
-   * Where to send the buyer to pay the platform part (the mock gateway's hosted page). Always `null` until D11-B2b;
-   * afterwards `null` also when nothing is due or the gateway did not answer — the order page then offers "Platite"
-   * (`payOrder`, `src/lib/schemas/payment.ts`).
+   * Where to send the buyer to pay the platform part (the mock gateway's hosted page). `null` when nothing is due or
+   * the gateway did not answer — the order page then offers "Platite" (`payOrder`, `src/lib/schemas/payment.ts`).
    */
   paymentRedirectUrl: string | null;
 };
