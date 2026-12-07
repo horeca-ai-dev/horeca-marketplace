@@ -24,7 +24,7 @@ tracker for the programme's tasks; these items are ticked **here**.
 
 ## Phase 1 — open Wave 1 items (Tue 08.12 – Wed 09.12)
 
-- [ ] **MR-A1** (A · 1.5h · High) **Deploy only after CI passed on that commit.** `.github/workflows/deploy.yml`
+- [x] **MR-A1** (A · 1.5h · High) **Deploy only after CI passed on that commit.** `.github/workflows/deploy.yml`
   runs on `push` to `main`, in parallel with CI, so a commit with red CI can reach staging. Trigger it on
   `workflow_run` of the `CI` workflow (`conclusion == success`, event `push`, branch `main`) plus
   `workflow_dispatch`; check out `workflow_run.head_sha` instead of `github.sha`; keep `concurrency` with
