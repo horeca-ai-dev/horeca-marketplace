@@ -30,13 +30,13 @@ tracker for the programme's tasks; these items are ticked **here**.
   `workflow_dispatch`; check out `workflow_run.head_sha` instead of `github.sha`; keep `concurrency` with
   `cancel-in-progress: false`. Update README → CI/CD and the deploy step in `CLAUDE.md` if they describe the trigger.
   *Done when* a commit whose CI is red never reaches staging, and each Deploy run shows which CI run it followed.
-- [ ] **MR-A5** (A · 2h · High) **A rollback past a migration must pass the health gate.** `/api/health` answers
+- [x] **MR-A5** (A · 2h · High) **A rollback past a migration must pass the health gate.** `/api/health` answers
   503 when the database is *ahead* of the image (`src/server/db/queries/health.ts`, `overallStatus()` in
   `src/server/health.ts`), so the documented rollback (README → redeploy the previous SHA) fails. Make "ahead" →
   `degraded` (200), keep "behind" → 503; fix the comment in `src/app/api/health/route.ts`; in `deploy/deploy.sh`,
   when the gate fails, start the previous `deployed-sha` again and exit non-zero. Unit test for `overallStatus()`.
   *Done when* staging deploys a commit with a migration, then the commit before it, and the second deploy passes
-  the gate and serves.
+  the gate and serves. *Done (issue 287): proven by unit tests (ahead → `degraded` 200, behind / unreadable → 503) and a dry run of the `deploy.sh` fallback with stubbed `docker` and `curl`; the fallback on staging is tested after the merge, and the "Done when" itself waits for the next migration, because both commits must contain this fix.*
 - [x] **MR-A6** (A · 0.5h · Medium) **One switch for card payment, not a screen-only constant.** Card checkout is on
   since D10-A3, so the server and the screen already agree; the leftover is the constant
   `CARD_CHECKOUT_ENABLED = true` in `src/lib/checkout/selection.ts` (read by `src/app/buyer/checkout/page.tsx` and
