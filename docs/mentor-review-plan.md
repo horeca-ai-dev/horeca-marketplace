@@ -69,13 +69,13 @@ tracker for the programme's tasks; these items are ticked **here**.
 
 ## Phase 2 — safe Wave 2 items (Thu 10.12 – Fri 11.12, before the G4 freeze)
 
-- [ ] **MR-D2** (B · 3h · Medium) **Sorting a buyer will notice.** With search text, "price ascending" only sorts
+- [x] **MR-D2** (B · 3h · Medium) **Sorting a buyer will notice.** With search text, "price ascending" only sorts
   inside relevance groups; strings sort by byte, so Č, Ć, Š, Ž come after Z
   (`tests/integration/search-products.test.ts` expects „Čaša" last); "GO-1007" returns every "GO-" product. Set the
   ranking rules with `sort` right after `words` (`src/server/search/document.ts`); a sortable `name_sort` field with
   accents folded (č → c, đ → dj) instead of `name`; an SKU-like query → exact SKU filter (or `matchingStrategy: "all"`).
   After deploy every environment needs one reindex (the nightly job also does it). *Done when* tests with search
-  text cover price and name sorting, „Čaša" sorts between „Bar" and „Frižider", and "GO-1007" finds only that product.
+  text cover price and name sorting, „Čaša" sorts between „Bar" and „Frižider", and "GO-1007" finds only that product. *Done (issue 300): ranking rules `words, sort, typo, proximity, attribute, exactness`; a code-like query (`looksLikeSku`: SKU characters, a letter and a digit) asks for exactly that SKU (`sku` became filterable) and, when none is equal, searches again with `matchingStrategy: "all"`. **No `name_sort`:** the name sort already put „Čaša" between „Bar" and „Frižider" — Meilisearch compares the normalised value; the review read the old test's comment, not its expectation. Proven with search text (price both ways, name, „Čaša") and with SKU queries (exact, lower case, a SKU that starts the same, a partial code, a missing code); each of the three fixes broken on purpose fails a test. **No reindex needed:** the documents do not change, and the worker applies the new settings when it starts.*
 - [ ] **MR-B4** (B · 2h · Medium) **Contracts get one `transition()` like sub-orders.** The sub-order machine is
   already a pure table (`src/lib/orders/sub-order-machine.ts`, D12) and the two payment-status implementations are
   proven equal (`tests/integration/money-agreement.test.ts`). Left: contracts change state inline in
