@@ -54,12 +54,12 @@ tracker for the programme's tasks; these items are ticked **here**.
   `Refs <ID>` footer (a TASKS ID, an MR- ID or `issue N`) — the form both members already use; `chore(deps)` exempt.
   We keep writing `issue N`, not `#N`, in commit messages (team rule). Tell Member A before merging (it affects his
   commits). *Done when* commitlint rejects a commit with an unknown scope or without `Refs`. *Done (issue 289): 58 scopes + `claude`, the four synonym groups merged; the local rule `refs-footer` wants a line starting `Refs ` with something after it; tested in `tools/commitlint-config.test.ts`; `CLAUDE.md` → Git and process says the rule.*
-- [ ] **MR-G2** (B · 2h · Medium) **Slim `CLAUDE.md` and a `.claude/` setup.** `CLAUDE.md` (170 lines) under 100:
+- [x] **MR-G2** (B · 2h · Medium) **Slim `CLAUDE.md` and a `.claude/` setup.** `CLAUDE.md` (170 lines) under 100:
   the detail moves into rule files loaded by path (domain, database, jobs and integrations, UI, ops), following the
   review's starter files. `.claude/settings.json`: deny force push, push to `main`, `drizzle-kit push`,
   `docker compose … down -v`, reading `.env*`; a PostToolUse hook that runs ESLint on an edited `.ts` / `.tsx`.
   Agree the split with Member A first — both members' Claude sessions read these files. *Done when* `CLAUDE.md` is
-  under 100 lines, no rule was lost, and editing a `.tsx` runs ESLint automatically.
+  under 100 lines, no rule was lost, and editing a `.tsx` runs ESLint automatically. *Done (issue 296): `CLAUDE.md` 173 → 99 lines; every rule keeps its number and a one-line summary there, the full text moved word for word (checked by a script: no line lost) into `.claude/rules/` — `domain`, `database`, `jobs-and-integrations`, `ui`, `ops`, `testing`, `layout`, `commands` — and the open questions into `docs/open-questions.md`. `.claude/settings.json` also blocks `--no-verify`; the server `.env` files are listed by name (deny rules cannot except `.env.example`). The hook is `.claude/hooks/post-edit.mjs`. Started without the agreement (Marko, 07.12): Member A reviews the split in the PR.*
 - [ ] **MR-G3** (B · 2h · Low) **Recipes as skills.** Adding an action touches five places (Zod schema, domain
   function, `PERMISSIONS` + matrix row, Server Action, tests): a `/new-action` skill for it, and a `domain-reviewer`
   agent for a second read (authorization, `tx` use, rounding, failure paths, tests). *Done when*
