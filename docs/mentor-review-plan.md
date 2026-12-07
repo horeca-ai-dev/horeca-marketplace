@@ -60,10 +60,10 @@ tracker for the programme's tasks; these items are ticked **here**.
   `docker compose … down -v`, reading `.env*`; a PostToolUse hook that runs ESLint on an edited `.ts` / `.tsx`.
   Agree the split with Member A first — both members' Claude sessions read these files. *Done when* `CLAUDE.md` is
   under 100 lines, no rule was lost, and editing a `.tsx` runs ESLint automatically. *Done (issue 296): `CLAUDE.md` 173 → 99 lines; every rule keeps its number and a one-line summary there, the full text moved word for word (checked by a script: no line lost) into `.claude/rules/` — `domain`, `database`, `jobs-and-integrations`, `ui`, `ops`, `testing`, `layout`, `commands` — and the open questions into `docs/open-questions.md`. `.claude/settings.json` also blocks `--no-verify`; the server `.env` files are listed by name (deny rules cannot except `.env.example`). The hook is `.claude/hooks/post-edit.mjs`. Started without the agreement (Marko, 07.12): Member A reviews the split in the PR.*
-- [ ] **MR-G3** (B · 2h · Low) **Recipes as skills.** Adding an action touches five places (Zod schema, domain
+- [x] **MR-G3** (B · 2h · Low) **Recipes as skills.** Adding an action touches five places (Zod schema, domain
   function, `PERMISSIONS` + matrix row, Server Action, tests): a `/new-action` skill for it, and a `domain-reviewer`
   agent for a second read (authorization, `tx` use, rounding, failure paths, tests). *Done when*
-  `/new-action cart.example` produces all five pieces with green tests (the example is then discarded).
+  `/new-action cart.example` produces all five pieces with green tests (the example is then discarded). *Done (issue 298): `.claude/skills/new-action/SKILL.md` and `.claude/agents/domain-reviewer.md`. Proven by a fresh agent that had only the recipe: `cart.example` (empty the cart) got all five pieces — schema, matrix + `PERMISSIONS` rows, domain function, Server Action, an integration test (6 cases) and an authz-matrix case — with typecheck, lint, `policy-matrix.test.ts` (71) and the two integration files (64) green; then the reviewer read it (no blocker, 5 nits). Both runs' notes went back into the two files (existing vs new area, input-less actions, which mutation proves something, Prettier, the real transition function names, what the reviewer may run). The example was discarded.*
 
 *Phase 1: A ≈ 4h, B ≈ 8h.*
 
