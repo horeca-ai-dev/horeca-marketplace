@@ -48,12 +48,12 @@ tracker for the programme's tasks; these items are ticked **here**.
   its own PR). Type-aware ESLint for `src` with `@typescript-eslint/switch-exhaustiveness-check` and
   `@typescript-eslint/no-floating-promises`. Existing `BigInt(0)` calls stay (no mass rewrite). Check `pnpm build`
   and `pnpm build:entries` too. *Done when* `pnpm typecheck` passes and a missing `switch` case fails `pnpm lint`. *Done (issue 284): all four flags and ES2022 in one PR — only `noUncheckedIndexedAccess` found anything (11 places, 8 of them in tests), fixed with real checks; `switch-exhaustiveness-check` counts a `default` as handled (`considerDefaultExhaustiveForUnions`), so only a switch without one fails; `no-floating-promises` found nothing. Lint ~42 s → ~71 s.*
-- [ ] **MR-F1** (B · 0.5h · Medium) **commitlint knows our scopes and wants a reference.** `commitlint.config.mjs`
+- [x] **MR-F1** (B · 0.5h · Medium) **commitlint knows our scopes and wants a reference.** `commitlint.config.mjs`
   extends only `config-conventional`. Add a fixed `scope-enum` (the scopes in `git log` today, merged where two mean
   the same: `invoice`/`invoices`, `spec`/`specification`, `form`/`forms`, `csv`/`csv-import`/`import`) and require a
   `Refs <ID>` footer (a TASKS ID, an MR- ID or `issue N`) — the form both members already use; `chore(deps)` exempt.
   We keep writing `issue N`, not `#N`, in commit messages (team rule). Tell Member A before merging (it affects his
-  commits). *Done when* commitlint rejects a commit with an unknown scope or without `Refs`.
+  commits). *Done when* commitlint rejects a commit with an unknown scope or without `Refs`. *Done (issue 289): 58 scopes + `claude`, the four synonym groups merged; the local rule `refs-footer` wants a line starting `Refs ` with something after it; tested in `tools/commitlint-config.test.ts`; `CLAUDE.md` → Git and process says the rule.*
 - [ ] **MR-G2** (B · 2h · Medium) **Slim `CLAUDE.md` and a `.claude/` setup.** `CLAUDE.md` (170 lines) under 100:
   the detail moves into rule files loaded by path (domain, database, jobs and integrations, UI, ops), following the
   review's starter files. `.claude/settings.json`: deny force push, push to `main`, `drizzle-kit push`,
