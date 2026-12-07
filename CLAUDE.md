@@ -12,6 +12,7 @@ A multi-vendor B2B web platform; everything except login/registration requires l
 |---|---|
 | `docs/specification/` | The programme's specification (filled in on D3; it links to the decision files instead of copying them). Until it exists, `docs/decisions-9-11/` + `APPLIED.md` are the source of truth for the schema, permissions and money |
 | `TASKS.md` | Timeline, gates, stretch order, today's tasks |
+| `docs/mentor-review-plan.md` | The mentor review (02.12) turned into work: phase 1 + 2 items (`MR-…` IDs, per member, ticked there), what is already done, what stays as it is. **Read it at the start of a session** — until G4 (11.12) these items come before stretch work |
 | `DESIGN.md` | UI tokens, components, screens, copy, accessibility |
 | `README.md` | Setup, environment rules, deployment, known limitations |
 | `docs/decisions-9-11/` | Decisions 9–11: `DECISIONS-9-11.md`, `permission-matrix.md`, `money-rules.md` + `money-vectors.json`, `seed-categories.md`, schema drafts (`schema/*.ts`, `schema/rls.sql`), RLS tests — **source for the schema, policies and money code** |
