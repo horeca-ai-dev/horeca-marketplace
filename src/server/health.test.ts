@@ -1,7 +1,7 @@
 /**
  * /api/health without a database (the database checks themselves: tests/integration/health.test.ts): the rule
- * that only Postgres and the migration version can make the report "down", the mock-services check, and the
- * route's status code.
+ * that only Postgres and the migration version can make the report "down" (behind → down, ahead → only
+ * "degraded", MR-A5), the mock-services check, and the route's status code.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HealthReport } from "./health";
@@ -50,6 +50,28 @@ describe("overallStatus", () => {
       expect(overallStatus({ ...ALL_OK, [check]: "unknown" })).toBe("degraded");
     },
   );
+
+  it("database ahead of the image (a rollback past a migration) → degraded, not down", () => {
+    expect(overallStatus({ ...ALL_OK, migrations: "ahead" })).toBe("degraded");
+    // … and still degraded, not worse, when an optional check fails too.
+    expect(
+      overallStatus({ ...ALL_OK, migrations: "ahead", worker: "degraded" }),
+    ).toBe("degraded");
+  });
+
+  it("migrations behind or unreadable → down, whatever the rest says", () => {
+    expect(overallStatus({ ...ALL_OK, migrations: "behind" })).toBe("down");
+    expect(overallStatus({ ...ALL_OK, migrations: "unknown" })).toBe("down");
+    expect(
+      overallStatus({ ...ALL_OK, migrations: "behind", search: "degraded" }),
+    ).toBe("down");
+  });
+
+  it("database down → down, even with migrations reported ahead", () => {
+    expect(
+      overallStatus({ ...ALL_OK, database: "down", migrations: "ahead" }),
+    ).toBe("down");
+  });
 
   it("only the database and the migration version make it down", () => {
     expect(
@@ -114,6 +136,20 @@ describe("GET /api/health", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     await expect(res.json()).resolves.toEqual({ status: "degraded", checks });
+  });
+
+  it("database ahead of the image → 200 with status degraded (a rollback passes the gate)", async () => {
+    const checks = { ...ALL_OK, migrations: "ahead" } as const;
+    const res = await respond({ status: overallStatus(checks), checks });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ status: "degraded", checks });
+  });
+
+  it("migrations behind → 503", async () => {
+    const checks = { ...ALL_OK, migrations: "behind" } as const;
+    const res = await respond({ status: overallStatus(checks), checks });
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({ status: "down", checks });
   });
 
   it("database down → 503", async () => {

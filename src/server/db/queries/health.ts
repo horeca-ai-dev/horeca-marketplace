@@ -13,7 +13,11 @@ const EXPECTED_MIGRATION = journal.entries.at(-1)?.when ?? 0;
 
 export type MigrationState = "ok" | "behind" | "ahead";
 
-/** Throws if Postgres is unreachable. "behind" = migrate has not run; "ahead" = the DB is newer than this image. */
+/**
+ * Throws if Postgres is unreachable (or the migrations table is missing). "behind" = migrate has not run → the
+ * report is "down"; "ahead" = the DB is newer than this image (a rollback past a migration) → only "degraded"
+ * (`overallStatus` in src/server/health.ts decides both).
+ */
 export async function migrationState(): Promise<MigrationState> {
   return withAnonymousReadTx(async (tx) => {
     await tx.execute(sql`set local statement_timeout = 2000`);

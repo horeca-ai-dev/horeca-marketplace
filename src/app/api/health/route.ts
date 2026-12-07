@@ -2,10 +2,12 @@
  * GET /api/health (D2-A4) — one of the allowed route handlers (CLAUDE.md rule 5). No login: the deploy
  * script and Docker healthchecks call it.
  *
- *   200  PostgreSQL reachable AND migrations at the version bundled in this image
- *        (body status "ok", or "degraded" when Meilisearch / Mailpit / Garage / the worker / mock-services are
- *        not healthy — still 200: none of them may fail this response or stop a deploy)
- *   503  database down or migrations behind / ahead → the deploy stops before switching traffic
+ *   200  PostgreSQL reachable AND migrations at least at the version bundled in this image
+ *        (body status "ok"; or "degraded" when Meilisearch / Mailpit / Garage / the worker / mock-services are
+ *        not healthy, or when the database is AHEAD of this image — a rollback past a migration. Still 200:
+ *        none of these may fail this response or stop a deploy)
+ *   503  database down, or migrations behind this image / unreadable (body status "down") → the deploy gate
+ *        fails and deploy.sh starts the previous version again
  *
  * The body holds states only (see src/server/health.ts).
  */
