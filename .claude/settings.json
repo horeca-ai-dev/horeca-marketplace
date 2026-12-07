@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git push * --no-verify*)",
+      "Bash(git push --no-verify*)",
+      "Bash(pnpm drizzle-kit push*)",
+      "Bash(npx drizzle-kit push*)",
+      "Bash(pnpm exec drizzle-kit push*)",
+      "Bash(docker compose down -v*)",
+      "Bash(docker compose * down -v*)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./deploy/.env)",
+      "Read(./deploy/.env.laptop)",
+      "Read(./deploy/.env.staging)",
+      "Read(./deploy/.env.production)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit.mjs\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
