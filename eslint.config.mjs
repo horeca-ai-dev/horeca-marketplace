@@ -1,6 +1,11 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import {
+  BROWSER_SAFE_SERVER_MODULES,
+  browserSafeFiles,
+  localRules,
+} from "./eslint-local-rules.mjs";
 
 // Architecture rules from CLAUDE.md ("Architecture rules" 1 and 14).
 const NEXT_PUBLIC_MESSAGE =
@@ -101,6 +106,30 @@ const eslintConfig = defineConfig([
       ],
       "@typescript-eslint/no-floating-promises": "error",
     },
+  },
+
+  // Browser code cannot pull in server code (mentor review MR-B2; the rules and the why: eslint-local-rules.mjs).
+  // A Client Component imports only Server Actions and types from @/server …
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { local: localRules },
+    rules: { "local/no-server-values-in-client": "error" },
+  },
+  // … and so does src/lib, which Client Components import — except the pure modules of the list …
+  {
+    files: ["src/lib/**/*.{ts,tsx}"],
+    ignores: ["src/lib/**/*.test.ts"],
+    rules: {
+      "local/no-server-values-in-client": [
+        "error",
+        { everyFile: true, allow: BROWSER_SAFE_SERVER_MODULES },
+      ],
+    },
+  },
+  // … which in turn import only zod, @/lib/* and each other.
+  {
+    files: browserSafeFiles(),
+    rules: { "local/browser-safe-imports": "error" },
   },
 
   // The domain layer is framework-free (CLAUDE.md rule 1).
