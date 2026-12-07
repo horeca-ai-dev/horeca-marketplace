@@ -37,11 +37,11 @@ tracker for the programme's tasks; these items are ticked **here**.
   when the gate fails, start the previous `deployed-sha` again and exit non-zero. Unit test for `overallStatus()`.
   *Done when* staging deploys a commit with a migration, then the commit before it, and the second deploy passes
   the gate and serves.
-- [ ] **MR-A6** (A · 0.5h · Medium) **One switch for card payment, not a screen-only constant.** Card checkout is on
+- [x] **MR-A6** (A · 0.5h · Medium) **One switch for card payment, not a screen-only constant.** Card checkout is on
   since D10-A3, so the server and the screen already agree; the leftover is the constant
   `CARD_CHECKOUT_ENABLED = true` in `src/lib/checkout/selection.ts` (read by `src/app/buyer/checkout/page.tsx` and
   `selection.test.ts`). Delete it and the `cardEnabled` prop path, and update the comment on modes in
-  `src/lib/schemas/checkout.ts`. *Done when* `grep CARD_CHECKOUT_ENABLED` finds nothing and checkout is unchanged.
+  `src/lib/schemas/checkout.ts`. *Done when* `grep CARD_CHECKOUT_ENABLED` finds nothing and checkout is unchanged. *Done (issue 288): the constant, the `cardEnabled` prop through page, screen and `ModeOptions`, and the card-off paths it alone kept alive (`forcedDirectParam` with its `?direct=` rewrite, the `card_unavailable` group state, the switched-off card option) are gone, with their three "card not available yet" texts; the card-off tests went too, and two `orderDraftOf` tests keep a group out by its stock instead. Stale "card checkout is off" comments fixed in the checkout contract and the two `/dev/orders` pages.*
 - [x] **MR-C1** (B · 3–4h · Medium) **Stricter TypeScript.** `tsconfig.json`: `target` ES2017 → ES2022; add
   `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`
   (if it is too noisy — the review counts ~45 `!` in `create-order.ts` alone — land the others first and this one in
