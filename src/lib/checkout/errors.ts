@@ -10,13 +10,9 @@
  *   FORBIDDEN                 → forbidden    (the active organization is not a buyer)
  *   CONFLICT with a reason    → the reason's own text (archived location, own company, contract not active)
  *   CONFLICT without          → the shared "it changed meanwhile" message
- *   UNAUTHENTICATED           → the caller sends the user to the login page
+ *   UNAUTHENTICATED           → never reaches this map: the submit hook sends the user to the login page
  */
-import {
-  classifyActionResult,
-  type ActionResultLike,
-  type HandledFailure,
-} from "@/lib/actions/classify";
+import type { HandledFailure } from "@/lib/actions/classify";
 
 const CHECKOUT_CONFLICT_REASONS = [
   "DELIVERY_LOCATION_ARCHIVED",
@@ -30,15 +26,12 @@ export type CheckoutErrorKey =
   | `errors.conflict.reason.${CheckoutConflictReason}`
   | "errors.conflict.message";
 
-export type CheckoutActionFailure =
-  { kind: "unauthenticated" } | { kind: "failed"; key: CheckoutErrorKey };
-
-type ActionErrorLike = { code: string; reason?: string };
+export type CheckoutActionFailure = { kind: "failed"; key: CheckoutErrorKey };
 
 /** One failure (src/lib/actions/classify.ts) → the checkout's message. Every code is a case: a new one fails lint. */
 export function checkoutFailure(
   failure: HandledFailure,
-): Extract<CheckoutActionFailure, { kind: "failed" }> {
+): CheckoutActionFailure {
   const failed = (key: CheckoutErrorKey) => ({ kind: "failed", key }) as const;
   switch (failure.code) {
     case "VALIDATION":
@@ -59,18 +52,4 @@ export function checkoutFailure(
     case "INTERNAL":
       return failed("checkout.errors.generic");
   }
-}
-
-export function mapCheckoutActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
-): CheckoutActionFailure {
-  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
-  const outcome = classifyActionResult(
-    result as ActionResultLike<unknown> | undefined,
-  );
-  // A result with data never reaches a map; the old code answered it like no answer.
-  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
-  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
-  return checkoutFailure(failure);
 }

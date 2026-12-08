@@ -1,44 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { mapCheckoutActionError } from "./errors";
+import {
+  classifyActionResult,
+  type ActionResultLike,
+} from "@/lib/actions/classify";
+import { checkoutFailure } from "./errors";
 import { CHECKOUT_HREF, orderConfirmationHref, withDirectChoice } from "./href";
 
 const failed = (key: string) => ({ kind: "failed", key });
 
-describe("mapCheckoutActionError", () => {
+/** A raw action result, classified as the submit hook does it, then mapped. An expired session never reaches the map. */
+function checkoutFailureOf(result: unknown) {
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  if (outcome.ok) throw new Error("not a failure");
+  if (outcome.failure.code === "UNAUTHENTICATED") return "unauthenticated";
+  return checkoutFailure(outcome.failure);
+}
+
+describe("checkoutFailure", () => {
   it("treats a failed request (no result) and an unknown error as the generic message", () => {
-    expect(mapCheckoutActionError(undefined)).toEqual(
+    expect(checkoutFailureOf(undefined)).toEqual(
       failed("checkout.errors.generic"),
     );
-    expect(mapCheckoutActionError({})).toEqual(
+    expect(checkoutFailureOf({})).toEqual(failed("checkout.errors.generic"));
+    expect(checkoutFailureOf({ serverError: { code: "INTERNAL" } })).toEqual(
       failed("checkout.errors.generic"),
     );
-    expect(
-      mapCheckoutActionError({ serverError: { code: "INTERNAL" } }),
-    ).toEqual(failed("checkout.errors.generic"));
   });
 
   it("reads a Zod rejection and the domain's VALIDATION as a stale page", () => {
-    expect(mapCheckoutActionError({ validationErrors: {} })).toEqual(
+    expect(checkoutFailureOf({ validationErrors: {} })).toEqual(
       failed("checkout.errors.invalid"),
     );
-    expect(
-      mapCheckoutActionError({ serverError: { code: "VALIDATION" } }),
-    ).toEqual(failed("checkout.errors.invalid"));
+    expect(checkoutFailureOf({ serverError: { code: "VALIDATION" } })).toEqual(
+      failed("checkout.errors.invalid"),
+    );
   });
 
-  it("sends an expired session to the login page", () => {
+  it("leaves an expired session to the caller", () => {
     expect(
-      mapCheckoutActionError({ serverError: { code: "UNAUTHENTICATED" } }),
-    ).toEqual({ kind: "unauthenticated" });
+      checkoutFailureOf({ serverError: { code: "UNAUTHENTICATED" } }),
+    ).toBe("unauthenticated");
   });
 
   it("names the delivery location for NOT_FOUND and the buyer rule for FORBIDDEN", () => {
-    expect(
-      mapCheckoutActionError({ serverError: { code: "NOT_FOUND" } }),
-    ).toEqual(failed("checkout.errors.locationGone"));
-    expect(
-      mapCheckoutActionError({ serverError: { code: "FORBIDDEN" } }),
-    ).toEqual(failed("checkout.errors.forbidden"));
+    expect(checkoutFailureOf({ serverError: { code: "NOT_FOUND" } })).toEqual(
+      failed("checkout.errors.locationGone"),
+    );
+    expect(checkoutFailureOf({ serverError: { code: "FORBIDDEN" } })).toEqual(
+      failed("checkout.errors.forbidden"),
+    );
   });
 
   it("shows the reason's own text for the checkout's conflicts, the shared one otherwise", () => {
@@ -48,17 +60,17 @@ describe("mapCheckoutActionError", () => {
       "AGREEMENT_STATE_INVALID",
     ]) {
       expect(
-        mapCheckoutActionError({ serverError: { code: "CONFLICT", reason } }),
+        checkoutFailureOf({ serverError: { code: "CONFLICT", reason } }),
       ).toEqual(failed(`errors.conflict.reason.${reason}`));
     }
     expect(
-      mapCheckoutActionError({
+      checkoutFailureOf({
         serverError: { code: "CONFLICT", reason: "SKU_TAKEN" },
       }),
     ).toEqual(failed("errors.conflict.message"));
-    expect(
-      mapCheckoutActionError({ serverError: { code: "CONFLICT" } }),
-    ).toEqual(failed("errors.conflict.message"));
+    expect(checkoutFailureOf({ serverError: { code: "CONFLICT" } })).toEqual(
+      failed("errors.conflict.message"),
+    );
   });
 });
 
