@@ -5,7 +5,7 @@ Used by `pnpm db:seed` (D3-B3) and the demo CSVs (D6-A2). Rules from decision 10
 - child categories **inherit** their ancestors' attributes, no overrides; a key is unique along the path;
 - the attribute key carries the canonical unit (`capacity_l`, `power_w`); values are stored only in that unit;
 - `F` = filterable (Meilisearch facet/filter), `S` = sortable, `R` = required.
-- VAT: all seed products at **2100 bps (21 %)**; textiles/hygiene at 21 % as well — Montenegrin reduced rates: **verify** before using 700.
+- VAT: seed products at **2100 bps (21 %)**; textiles/hygiene at 21 % as well. Since decision 016 (08.12.2026): **700 bps only for bread, flour, milk and dairy** — in the seed the three dairy products and the flour under `food`; all other food at 2100. **Verify** before a real launch.
 
 ## Tree
 Since decision 016 (`docs/decisions/016-category-tree-by-supplier-type.md`, 08.12.2026) the roots are the kinds of
@@ -37,8 +37,14 @@ textiles                          Hotelski tekstil       (was: Tekstil)         
 ├── tablecloths 🍃                Tablecloths
 ├── napkins 🍃                    Napkins
 └── uniforms 🍃                   Chef & staff uniforms
+food                              Hrana                  (new, decision 016 step 2)   position 6
+├── meat_fish 🍃                  Meso i riba
+├── dairy 🍃                      Mliječni proizvodi
+├── dry_goods 🍃                  Suvi asortiman
+├── frozen 🍃                     Smrznuti proizvodi
+└── fruit_vegetables 🍃           Voće i povrće
 ```
-`ROOT_ORDER` continues with the roots that come later, each with its products: `food` (6), `drinks` (7), `furniture`
+`ROOT_ORDER` continues with the roots that come later, each with its products: `drinks` (7), `furniture`
 (8), `electronics` (9), `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
 leaves and the new leaves under the roots above — is in ADR 016**, not here.
 
@@ -95,6 +101,14 @@ Inherited definitions are listed once, on the highest category they belong to.
 | blenders | `jar_volume_l` | Jar volume | number | l | F S R | 0.5–5 |
 | ice_makers | `output_kg_24h` | Output per 24 h | number | kg | F S R | 5–1000 |
 | ice_makers | `ice_shape` | Ice shape | enum | — | F | cube, nugget, flake |
+| food | `storage` | Storage | enum | — | F R | ambient, chilled, frozen |
+| meat_fish | `meat_type` | Kind | enum | — | F R | beef, pork, chicken, lamb, fish, seafood |
+| dairy | `dairy_type` | Kind | enum | — | F R | milk, yoghurt, cheese, cream, butter |
+| dairy | `fat_pct` | Milk fat | number | % | F S | 0–90 |
+| dry_goods | `dry_goods_type` | Kind | enum | — | F R | flour, rice, pasta, sugar, salt, oil |
+| frozen | `frozen_type` | Kind | enum | — | F R | vegetables, fruit, potato_products, pastry |
+| fruit_vegetables | `produce_type` | Kind | enum | — | F R | fruit, vegetables, herbs |
+| fruit_vegetables | `organic` | Organic | boolean | — | F | |
 
 `material`, `power_w`, `capacity_l`, `volume_ml` and `pack_qty` appear in more than one branch. That is allowed: the
 key only has to be unique **along one path** (`refrigeration.power_w` and `bar.power_w` are separate definitions).
