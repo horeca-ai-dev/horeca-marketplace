@@ -2,14 +2,19 @@
  * The seed against a real, migrated database (D3-B1): what it creates, that every demo user can really
  * sign in with the seed password, that the demo products exist (D8-A3) and the demo contract is active
  * (D8-A1), that the demo products get their dummy images in the bucket with a queued resize job (D10-A4), the demo
- * orders in their states (D12-B3), that a second run changes nothing,
+ * orders in their states (D12-B3), that a second run changes nothing, that real image files replace only the seed's
+ * own dummies and are never used on production (issue 313),
  * that it works with registration closed, and that production refuses a missing password before touching
  * anything.
  */
 import { randomBytes } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { count, eq, like, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { env } from "@/env.core";
 import { isValidIban, normalizeIban } from "@/lib/schemas/company";
@@ -511,6 +516,149 @@ describe("running the seed again", () => {
     await getAuth().api.signInEmail({
       body: { email: "buyer-hotel@demo.local", password: PASSWORD },
     });
+  });
+});
+
+describe("real product images (issue 313)", () => {
+  let dir: string;
+  let imagesDir: string;
+  let scrapedDir: string;
+  /** A non-archived generated product that a supplier gave a second image: never touched. */
+  const supplierEdited = DEMO_PRODUCTS["supplier-a"]!.find(
+    (p) => demoProductStatus(p) !== "archived",
+  )!.sku;
+  let jpeg: Buffer;
+  let result: Awaited<ReturnType<typeof runSeed>>;
+  let dummyOfSs2003: string;
+  const imagesOf = async (sku: string) =>
+    (await demoImages()).filter((i) => i.sku === sku);
+
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "horeca-seed-real-images-"));
+    imagesDir = path.join(dir, "images");
+    scrapedDir = path.join(dir, "scraped");
+    await mkdir(imagesDir);
+    await mkdir(path.join(scrapedDir, "images"), { recursive: true });
+    jpeg = await sharp({
+      create: { width: 40, height: 30, channels: 3, background: "#808080" },
+    })
+      .jpeg()
+      .toBuffer();
+    // SS-2003's dummy is already `ready` (the image-job test above); the SKU file replaces it.
+    await writeFile(path.join(imagesDir, "SS-2003.jpg"), jpeg);
+    await writeFile(path.join(imagesDir, `${supplierEdited}.jpg`), jpeg);
+    // Fictional scraped data: two blenders, only the first with its image.
+    const scraped = (sourceId: string, name: string) => ({
+      source: "tehnomax",
+      sourceId,
+      name,
+      brand: "Primjer",
+      grossPriceCents: 12100,
+      currency: "EUR",
+      categoryHint: "bar.blenders",
+    });
+    await writeFile(
+      path.join(scrapedDir, "tehnomax.json"),
+      JSON.stringify({
+        source: "tehnomax",
+        products: [
+          scraped("900001", "Blender Primjer 1,5l"),
+          scraped("900002", "Blender Primjer 2l"),
+        ],
+      }),
+    );
+    await writeFile(
+      path.join(scrapedDir, "images", "tehnomax-900001.jpg"),
+      jpeg,
+    );
+
+    dummyOfSs2003 = (await imagesOf("SS-2003"))[0]!.id;
+    // A supplier's own second image next to the dummy (as an upload would leave it).
+    const [product] = await owner
+      .select({ id: schema.products.id, org: schema.products.supplierOrgId })
+      .from(schema.products)
+      .where(eq(schema.products.sku, supplierEdited));
+    await owner.insert(schema.productImages).values({
+      productId: product!.id,
+      supplierOrgId: product!.org,
+      position: 1,
+      originalKey: "products/supplier-upload/original",
+      contentType: "image/webp",
+      sizeBytes: 999,
+      status: "pending",
+    });
+
+    result = await runSeed({
+      appEnv: "local",
+      password: PASSWORD,
+      imagesDir,
+      scrapedDir,
+    });
+  });
+
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("replaces the seed's dummy with the file, in the bucket, and queues the dummy's purge", async () => {
+    expect(result.dummyImagesReplaced).toBe(1);
+    const images = await imagesOf("SS-2003");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({
+      contentType: "image/jpeg",
+      status: "pending",
+    });
+    expect(images[0]!.id).not.toBe(dummyOfSs2003);
+    expect(await storage.head(images[0]!.originalKey)).not.toBeNull();
+    const purge = await owner.execute<{ n: number }>(
+      sql`select count(*)::int as n from pgboss.job where name = 'image.purge' and data->>'imageId' = ${dummyOfSs2003}`,
+    );
+    expect(purge.rows[0]!.n).toBe(1);
+  });
+
+  it("never touches a product that has a supplier's image next to the dummy", async () => {
+    expect(
+      (await imagesOf(supplierEdited)).map((i) => i.contentType).sort(),
+    ).toEqual(["image/png", "image/webp"]);
+  });
+
+  it("seeds a scraped product only with its image, and attaches it", async () => {
+    expect(result.productsCreated).toBe(1);
+    expect(result.imagesAttached).toBe(1);
+    expect(await imagesOf("GO-T900001")).toEqual([
+      expect.objectContaining({ contentType: "image/jpeg" }),
+    ]);
+    expect(await demoProductsOf("supplier-a")).not.toHaveProperty("GO-T900002");
+  });
+
+  it("changes nothing on a second run", async () => {
+    const before = await demoImages();
+    const again = await runSeed({
+      appEnv: "local",
+      password: PASSWORD,
+      imagesDir,
+      scrapedDir,
+    });
+    expect(again).toMatchObject({
+      productsCreated: 0,
+      imagesAttached: 0,
+      dummyImagesReplaced: 0,
+    });
+    expect((await demoImages()).map((i) => i.id).sort()).toEqual(
+      before.map((i) => i.id).sort(),
+    );
+  });
+
+  it("refuses to seed the shops' photos on production, before changing anything", async () => {
+    const before = await demoImages();
+    await expect(
+      runSeed({
+        appEnv: "production",
+        password: "Prod-seed-test-pw-1!",
+        scrapedDir,
+      }),
+    ).rejects.toThrow(/not used on production/);
+    expect(await demoImages()).toHaveLength(before.length);
   });
 });
 
