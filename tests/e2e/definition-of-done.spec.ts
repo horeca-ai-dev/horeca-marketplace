@@ -74,7 +74,7 @@ test.describe.serial("Definition of Done (G3)", () => {
     // Category, then a price limit, then one supplier.
     const category = buyer
       .getByRole("navigation", { name: "Kategorija" })
-      .getByRole("link", { name: "Stolno posuđe" });
+      .getByRole("link", { name: "Stolno posuđe i pribor" });
     await category.click();
     await expect(buyer).toHaveURL(/categoryId=/);
 
