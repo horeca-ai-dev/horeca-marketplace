@@ -8,32 +8,40 @@ Used by `pnpm db:seed` (D3-B3) and the demo CSVs (D6-A2). Rules from decision 10
 - VAT: all seed products at **2100 bps (21 %)**; textiles/hygiene at 21 % as well — Montenegrin reduced rates: **verify** before using 700.
 
 ## Tree
+Since decision 016 (`docs/decisions/016-category-tree-by-supplier-type.md`, 08.12.2026) the roots are the kinds of
+supplier that sell there. The roots and `cooking` are shown with the Montenegrin names the seed gives them (the other
+names here are English working names; the seed's are Montenegrin too), in the order buyers see them: a root's
+position is its index in `ROOT_ORDER` (`src/server/db/seed/catalogue-data.ts`). Paths, slugs and ids did not change.
 ```
-kitchen_equipment                 Kitchen equipment
-├── cooking                       Cooking
+kitchen_equipment                 Ugostiteljska oprema   (was: Kuhinjska oprema)      position 0
+├── cooking                       Termička obrada        (was: Kuvanje)
 │   ├── combi_ovens 🍃            Combi ovens             (depth 3)
 │   └── ranges 🍃                 Ranges & hobs           (depth 3)
 └── prep_tables 🍃                Stainless prep tables
-refrigeration                     Refrigeration
+refrigeration                     Hlađenje               (was: Rashladna oprema)      position 1
 ├── under_counter 🍃              Under-counter fridges
 ├── freezers 🍃                   Freezers
 └── display_coolers 🍃            Display coolers
-tableware                         Tableware
-├── plates 🍃                     Plates
-├── glasses 🍃                    Glasses
-└── cutlery 🍃                    Cutlery
-textiles                          Textiles
-├── tablecloths 🍃                Tablecloths
-├── napkins 🍃                    Napkins
-└── uniforms 🍃                   Chef & staff uniforms
-hygiene_cosmetics                 Hygiene & cosmetics
-├── dishwasher_detergents 🍃      Dishwasher detergents
-└── hotel_amenities 🍃            Hotel amenities
-bar                               Bar
+bar                               Bar oprema             (was: Bar)                   position 2
 ├── coffee_machines 🍃            Coffee machines
 ├── blenders 🍃                   Blenders
 └── ice_makers 🍃                 Ice makers
+tableware                         Stolno posuđe i pribor (was: Stolno posuđe)         position 3
+├── plates 🍃                     Plates
+├── glasses 🍃                    Glasses
+└── cutlery 🍃                    Cutlery
+hygiene_cosmetics                 Higijena i čišćenje    (was: Higijena i kozmetika)  position 4
+├── dishwasher_detergents 🍃      Dishwasher detergents
+└── hotel_amenities 🍃            Hotel amenities
+textiles                          Hotelski tekstil       (was: Tekstil)               position 5
+├── tablecloths 🍃                Tablecloths
+├── napkins 🍃                    Napkins
+└── uniforms 🍃                   Chef & staff uniforms
 ```
+`ROOT_ORDER` continues with the roots that come later, each with its products: `food` (6), `drinks` (7), `furniture`
+(8), `electronics` (9), `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
+leaves and the new leaves under the roots above — is in ADR 016**, not here.
+
 `path` = the keys joined with dots, e.g. `kitchen_equipment.cooking.combi_ovens`; `slug` = path with `-` (unique).
 
 ## Attribute definitions
