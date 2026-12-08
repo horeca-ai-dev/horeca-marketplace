@@ -13,6 +13,11 @@ import {
   type ProductEvent,
   type ProductStatusValue,
 } from "@/lib/schemas/product";
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import type { ConflictReason, FieldErrors } from "@/server/domain/errors";
 import { transitionProduct } from "@/server/domain/product-status";
 
@@ -63,28 +68,24 @@ type ActionErrorLike = {
   fieldErrors?: FieldErrors;
 };
 
-/** The result of `setProductStatusAction` that has no `data` → what to tell the user. */
-export function productStatusFailure(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+/** One failure (src/lib/actions/classify.ts) → the product table's message. Every code is a case: a new one fails lint. */
+export function statusChangeFailure(
+  failure: HandledFailure,
 ): ProductStatusFailure {
   const message = (key: ProductStatusErrorKey) =>
     ({ kind: "message", key }) as const;
-  const error = result?.serverError;
-  // No result (network), or the input itself was rejected (the table sends only known events).
-  if (!error) return message("products.errors.generic");
-
-  switch (error.code) {
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
+  switch (failure.code) {
     case "NOT_FOUND":
       return message("products.errors.notFound");
     case "FORBIDDEN":
       return message("products.errors.forbidden");
     // Activating re-checks the product: the category must still be an active leaf, every required
-    // attribute present. Both are fixed in the product form, not here.
+    // attribute present. Both are fixed in the product form, not here. A Zod rejection (the table sends
+    // only known events) names no such field: the generic text.
     case "VALIDATION": {
-      const fields = Object.keys(error.fieldErrors ?? {});
+      if (failure.source === "schema")
+        return message("products.errors.generic");
+      const fields = Object.keys(failure.fieldErrors);
       if (fields.includes("categoryId"))
         return message("products.errors.category");
       if (fields.some((f) => f.startsWith("attributes.")))
@@ -92,7 +93,7 @@ export function productStatusFailure(
       return message("products.errors.generic");
     }
     case "CONFLICT":
-      switch (error.reason) {
+      switch (failure.reason) {
         case "SUPPLIER_SUSPENDED":
           return message("errors.conflict.reason.SUPPLIER_SUSPENDED");
         case "PRODUCT_STATUS_INVALID":
@@ -100,7 +101,24 @@ export function productStatusFailure(
         default:
           return message("errors.conflict.message");
       }
-    default:
+    // No answer (network), or an unexpected server error.
+    case "NETWORK":
+    case "INTERNAL":
       return message("products.errors.generic");
   }
+}
+
+/** The result of `setProductStatusAction` that has no `data` → what to tell the user. */
+export function productStatusFailure(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): ProductStatusFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return statusChangeFailure(failure);
 }
