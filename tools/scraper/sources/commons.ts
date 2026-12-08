@@ -112,7 +112,10 @@ export function parseCommonsFile(
     /id="fileinfotpl(?:&#95;|_)aut"[^>]*>[\s\S]*?<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/.exec(
       body,
     )?.[1];
-  const author = authorCell ? textOf(authorCell) : "";
+  // A {{Creator}} box brings an inline <style> element: its CSS is not part of the name.
+  const author = authorCell
+    ? textOf(authorCell.replace(/<style\b[\s\S]*?<\/style>/gi, " "))
+    : "";
   const found = licences(body);
   if (!imageUrl || new URL(imageUrl).host !== "upload.wikimedia.org")
     return null;
