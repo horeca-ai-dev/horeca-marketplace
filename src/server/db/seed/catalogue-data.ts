@@ -8,6 +8,10 @@
  * Rules (decision 10): max depth 3 · products only on leaf categories · a child inherits its ancestors'
  * attributes with no overrides · a key is unique along one path (it may repeat in another branch) ·
  * values are stored only in the canonical unit named by the key.
+ *
+ * Decision 016: the roots are the kinds of SUPPLIER that sell there. Their names and their order (`ROOT_ORDER`)
+ * follow that; paths, slugs and ids are the old ones. The names and positions the seed gave before are in
+ * `PREVIOUS_SEED`, so a database seeded earlier is brought to the same state (catalogue.ts).
  */
 import type { AttributeDefinition } from "@/server/domain/attributes";
 
@@ -84,10 +88,49 @@ const node = (
   children: CategorySeed[] = [],
 ): CategorySeed => ({ key, name, attributes, children });
 
+/**
+ * The roots in the order buyers see them (decision 016): a root's `position` is its index HERE, not its place in
+ * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`food` … `metal`), so
+ * a new root gets its final place whichever is added first and no existing root has to move again.
+ */
+export const ROOT_ORDER = [
+  "kitchen_equipment",
+  "refrigeration",
+  "bar",
+  "tableware",
+  "hygiene_cosmetics",
+  "textiles",
+  "food",
+  "drinks",
+  "furniture",
+  "electronics",
+  "home_appliances_decor",
+  "wood",
+  "metal",
+] as const;
+
+/**
+ * What the seed gave these categories BEFORE decision 016. The seed changes a name or a position only while the
+ * row still holds the value listed here — a name the admin edited is not one of them and stays.
+ */
+export const PREVIOUS_SEED: {
+  path: string;
+  name?: string;
+  position?: number;
+}[] = [
+  { path: "kitchen_equipment", name: "Kuhinjska oprema" },
+  { path: "kitchen_equipment.cooking", name: "Kuvanje" },
+  { path: "refrigeration", name: "Rashladna oprema" },
+  { path: "bar", name: "Bar", position: 5 },
+  { path: "tableware", name: "Stolno posuđe", position: 2 },
+  { path: "hygiene_cosmetics", name: "Higijena i kozmetika" },
+  { path: "textiles", name: "Tekstil", position: 3 },
+];
+
 export const CATEGORY_TREE: CategorySeed[] = [
   node(
     "kitchen_equipment",
-    "Kuhinjska oprema",
+    "Ugostiteljska oprema",
     [
       choice("material", "Materijal", "F", [
         ["stainless_steel", "Nerđajući čelik"],
@@ -101,7 +144,7 @@ export const CATEGORY_TREE: CategorySeed[] = [
     [
       node(
         "cooking",
-        "Kuvanje",
+        "Termička obrada",
         [
           num("power_w", "Snaga", "W", "FSR", 100, 60000),
           choice("energy_source", "Izvor energije", "FR", [
@@ -127,7 +170,7 @@ export const CATEGORY_TREE: CategorySeed[] = [
   ),
   node(
     "refrigeration",
-    "Rashladna oprema",
+    "Hlađenje",
     [
       num("power_w", "Snaga", "W", "FS", 10, 5000),
       choice("energy_class", "Energetska klasa", "F", [
@@ -165,7 +208,7 @@ export const CATEGORY_TREE: CategorySeed[] = [
   ),
   node(
     "tableware",
-    "Stolno posuđe",
+    "Stolno posuđe i pribor",
     [
       choice("material", "Materijal", "FR", [
         ["porcelain", "Porcelan"],
@@ -209,7 +252,7 @@ export const CATEGORY_TREE: CategorySeed[] = [
   ),
   node(
     "textiles",
-    "Tekstil",
+    "Hotelski tekstil",
     [
       choice("material", "Materijal", "FR", [
         ["cotton", "Pamuk"],
@@ -255,7 +298,7 @@ export const CATEGORY_TREE: CategorySeed[] = [
   ),
   node(
     "hygiene_cosmetics",
-    "Higijena i kozmetika",
+    "Higijena i čišćenje",
     [num("volume_ml", "Zapremina", "ml", "FSR", 10, 30000)],
     [
       node("dishwasher_detergents", "Deterdženti za mašine za suđe", [
@@ -279,7 +322,7 @@ export const CATEGORY_TREE: CategorySeed[] = [
   ),
   node(
     "bar",
-    "Bar",
+    "Bar oprema",
     [num("power_w", "Snaga", "W", "FS", 50, 10000)],
     [
       node("coffee_machines", "Aparati za kafu", [
@@ -308,7 +351,7 @@ export type FlatCategory = {
   slug: string;
   name: string;
   depth: number;
-  /** Position among siblings, 0-based. */
+  /** Position among siblings, 0-based. A root's is its index in `ROOT_ORDER`. */
   position: number;
   parentPath: string | null;
   isLeaf: boolean;
@@ -326,8 +369,12 @@ export function flattenCategories(
     parentPath: string | null,
     depth: number,
   ) => {
-    nodes.forEach((n, position) => {
+    nodes.forEach((n, index) => {
       const path = parentPath ? `${parentPath}.${n.key}` : n.key;
+      const position = parentPath
+        ? index
+        : (ROOT_ORDER as readonly string[]).indexOf(n.key);
+      if (position < 0) throw new Error(`Root ${n.key} is not in ROOT_ORDER`);
       out.push({
         path,
         slug: path.replace(/\./g, "-"),

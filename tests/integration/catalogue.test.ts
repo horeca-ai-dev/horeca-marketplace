@@ -341,7 +341,12 @@ describe("catalogue seed", () => {
   it("is idempotent: a second run inserts nothing", async () => {
     const before = await countRows();
     const result = await owner.transaction((tx) => seedCatalogue(tx));
-    expect(result).toEqual({ categoriesInserted: 0, attributesInserted: 0 });
+    expect(result).toEqual({
+      categoriesInserted: 0,
+      attributesInserted: 0,
+      categoriesRenamed: 0,
+      categoriesReordered: 0,
+    });
     expect(await countRows()).toEqual(before);
   });
 
@@ -360,6 +365,80 @@ describe("catalogue seed", () => {
     } finally {
       await owner.execute(
         sql`update categories set name = 'Blenderi' where path = 'bar.blenders'::ltree`,
+      );
+    }
+  });
+
+  // Decision 016: a database seeded before it still has the old names and root order.
+  const rootRow = async (path: string) =>
+    (
+      await owner.execute<{ name: string; position: number }>(
+        sql`select name, position from categories where path = ${path}::ltree`,
+      )
+    ).rows[0]!;
+
+  it("gave the roots their new names and order", async () => {
+    const seeded = new Set(
+      flat.filter((c) => c.depth === 1).map((c) => c.path),
+    );
+    // Other test files add roots of their own: only the seed's are compared.
+    const rows = (
+      await owner.execute<{ path: string; name: string }>(sql`
+        select path::text as path, name from categories
+        where depth = 1 order by position`)
+    ).rows.filter((r) => seeded.has(r.path));
+    expect(rows).toEqual([
+      { path: "kitchen_equipment", name: "Ugostiteljska oprema" },
+      { path: "refrigeration", name: "Hlađenje" },
+      { path: "bar", name: "Bar oprema" },
+      { path: "tableware", name: "Stolno posuđe i pribor" },
+      { path: "hygiene_cosmetics", name: "Higijena i čišćenje" },
+      { path: "textiles", name: "Hotelski tekstil" },
+    ]);
+  });
+
+  it("renames and reorders what still has an earlier seed's values, once", async () => {
+    await owner.execute(
+      sql`update categories set name = 'Tekstil', position = 3 where path = 'textiles'::ltree`,
+    );
+    await owner.execute(
+      sql`update categories set name = 'Kuvanje' where path = 'kitchen_equipment.cooking'::ltree`,
+    );
+    const first = await owner.transaction((tx) => seedCatalogue(tx));
+    expect(first).toEqual({
+      categoriesInserted: 0,
+      attributesInserted: 0,
+      categoriesRenamed: 2,
+      categoriesReordered: 1,
+    });
+    expect(await rootRow("textiles")).toEqual({
+      name: "Hotelski tekstil",
+      position: 5,
+    });
+    expect((await rootRow("kitchen_equipment.cooking")).name).toBe(
+      "Termička obrada",
+    );
+    const second = await owner.transaction((tx) => seedCatalogue(tx));
+    expect(second.categoriesRenamed + second.categoriesReordered).toBe(0);
+  });
+
+  it("leaves a root the admin renamed, and still gives it its place", async () => {
+    await owner.execute(
+      sql`update categories set name = 'Pribor za sto', position = 2 where path = 'tableware'::ltree`,
+    );
+    try {
+      const result = await owner.transaction((tx) => seedCatalogue(tx));
+      expect(result).toMatchObject({
+        categoriesRenamed: 0,
+        categoriesReordered: 1,
+      });
+      expect(await rootRow("tableware")).toEqual({
+        name: "Pribor za sto",
+        position: 3,
+      });
+    } finally {
+      await owner.execute(
+        sql`update categories set name = 'Stolno posuđe i pribor', position = 3 where path = 'tableware'::ltree`,
       );
     }
   });
