@@ -90,7 +90,7 @@ const node = (
 
 /**
  * The roots in the order buyers see them (decision 016): a root's `position` is its index HERE, not its place in
- * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`electronics` … `metal`), so
+ * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`home_appliances_decor` … `metal`), so
  * a new root gets its final place whichever is added first and no existing root has to move again.
  */
 export const ROOT_ORDER = [
@@ -493,6 +493,51 @@ export const CATEGORY_TREE: CategorySeed[] = [
           ["parasol", "Suncobran"],
         ]),
         yesNo("foldable", "Sklopivo", "F"),
+      ]),
+    ],
+  ),
+  // Decision 016, step 2: electronics. Its products are in product-data.ts (supplier-g). The root's one required
+  // attribute, the warranty, fits everything below it; the power is optional (a power bank has none worth naming).
+  // `power_w` also exists under `refrigeration` and `bar` — other paths, so the key stays unique along each.
+  node(
+    "electronics",
+    "Tehnika i elektronika",
+    [
+      num("warranty_months", "Garancija", "mj.", "FSR", 6, 60),
+      num("power_w", "Snaga", "W", "FS", 1, 2000),
+    ],
+    [
+      node("pos", "POS kase i terminali", [
+        choice("pos_type", "Vrsta uređaja", "FR", [
+          ["pos_computer", "POS računar"],
+          ["receipt_printer", "Štampač računa"],
+          ["barcode_scanner", "Bar-kod čitač"],
+          ["handheld", "Ručni terminal"],
+        ]),
+        choice("connection", "Povezivanje", "FR", [
+          ["usb", "USB"],
+          ["ethernet", "Ethernet"],
+          ["bluetooth", "Bluetooth"],
+          ["wifi", "Wi-Fi"],
+        ]),
+      ]),
+      node("tv_screens", "TV i ekrani", [
+        num("screen_size_in", "Dijagonala ekrana", "in", "FSR", 19, 100),
+        choice("resolution", "Rezolucija", "FR", [
+          ["hd", "HD"],
+          ["full_hd", "Full HD"],
+          ["uhd_4k", "4K"],
+        ]),
+        yesNo("smart_tv", "Smart TV", "F"),
+      ]),
+      node("small_electronics", "Mala elektronika", [
+        choice("device_type", "Vrsta uređaja", "FR", [
+          ["bluetooth_speaker", "Bluetooth zvučnik"],
+          ["power_bank", "Prenosna baterija"],
+          ["wifi_router", "Wi-Fi ruter"],
+          ["charger", "Punjač"],
+        ]),
+        yesNo("battery_powered", "Rad na bateriju", "F"),
       ]),
     ],
   ),
