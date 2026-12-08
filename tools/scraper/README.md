@@ -45,22 +45,35 @@ pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com         
 pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --sku SS-2013    # only these (comma list), replaced
 pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --sku SS-2013 --candidates   # list, save nothing
 pnpm exec tsx tools/scraper/sku-images-cli.ts --sheet-only                               # rebuild the sheet, no requests
+pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --list https://commons.wikimedia.org/wiki/Category:Napkins
 ```
 
 One mapping line per generated SKU (a unit test in `product-data.test.ts` keeps SKUs and names in step), tab-separated:
 `SKU · our name (for the reviewer) · category listing URL, or - · match`. The match is words that must all be in the
 shop's product name (case and diacritics ignored), `-word` to exclude, `#id` to pin one shop product. One shop product
-goes to one SKU only, also across runs. `-` = no source: the product keeps the seed's dummy image (25 SKUs on
-08.12.2026: combi oven on gas, 6-burner gas range, prep tables, counter fridges, cake vitrine, napkins, uniforms,
-hotel amenities — neither shop sells them).
+goes to one SKU only, also across runs. Instead of a listing, a line can name a **Wikimedia Commons file page**
+(`https://commons.wikimedia.org/wiki/File:…`, no match) — below. `-` = no source: the product keeps the seed's dummy
+image. On 08.12.2026: 45 SKUs from the shops, 18 from Commons, 7 on the dummy (3 stainless prep tables, 3 chef
+jackets, chef trousers: no freely licensed photo shows the type clearly without people, under 5 MB).
 
 **Listings, not search.** Checked on 08.12.2026: tehnomax's search (`?mod=catalog&op=thm_search`) is disallowed by its
 robots.txt; kips.me's `/pretraga` is an autocomplete endpoint that ignores the query. Both shops allow their category
 listings, which our two parsers already read. A full run sends about 70 requests (3 s apart, ~4 minutes).
 
+**Wikimedia Commons (types the shops do not sell).** Only pages its robots.txt allows: file pages and category pages
+(`--list` prints a category's files and sub-categories). The API (`/w/`) and `Special:` pages are disallowed there and
+not used. The image is the **original** on upload.wikimedia.org (allowed by its robots.txt); the previews on
+thumb.wikimedia.org are not used, because that host's robots.txt redirects to another host — so an original over
+5 MB (the page says its size) is refused before it is requested. Licences (`sources/commons.ts`): CC0 or public domain
+first, then CC BY, then CC BY-SA (2.0–4.0); anything else (GFDL alone, NC, ND) is refused, and so is a CC BY(-SA) file
+whose page names no author. `sources.json` and the contact sheet record the file page, author and licence. **All 18
+photos chosen on 08.12.2026 are CC BY or CC BY-SA: they need a credits line (author, licence, link) wherever they are
+shown publicly.** The app has none, which is one more reason `SEED_IMAGES_DIR` is refused on production; staging is
+not public. Photos with identifiable people are not chosen.
+
 **Check every image.** Each run writes `.seed-private/images/contact-sheet.html` (SKU, our name, the image, the shop
 product and its URLs; open it from disk) and `sources.json` (where each file came from). A wrong image: fix the line's
-match (`--candidates` shows the listing) and re-run with `--sku <SKU>`, or replace the file by hand. To drop an image,
+match or file page (`--candidates` shows the listing, `--list` a Commons category) and re-run with `--sku <SKU>`, or replace the file by hand. To drop an image,
 set the line to `-` **and delete the file** (the sheet warns while it is there). A product that was already seeded with
 a real image keeps it (the seed only replaces its own dummy): check the sheet **before** seeding staging; locally,
 reset the database or delete the image in the supplier UI and seed again.

@@ -1,14 +1,17 @@
 /**
- * Shop photos for the generated seed products, by SKU (issue 313) — run from the repository root:
+ * Photos for the generated seed products, by SKU (issue 313): from the shops, or freely licensed from Wikimedia
+ * Commons — run from the repository root:
  *
  *   pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com              every SKU without an image
  *   pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --sku GO-1001  only these, replaced
  *   pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --sku GO-1001 --candidates
  *   pnpm exec tsx tools/scraper/sku-images-cli.ts --sheet-only                             no requests at all
+ *   pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --list https://commons.wikimedia.org/wiki/Category:…
  *
  * Reads tools/scraper/sku-images.tsv, writes `<out>/<SKU>.<ext>`, `<out>/sources.json` and `<out>/contact-sheet.html`
  * (`<out>` = .seed-private/images, git- and docker-ignored). `--candidates` downloads nothing: it lists the products
- * of each chosen SKU's listing, to write a better match. See README.md for the rules the tool follows.
+ * of each chosen SKU's listing, to write a better match. `--list` prints the files and sub-categories of one Wikimedia
+ * Commons category page (a line can name a Commons file page instead of a listing). See README.md for the rules.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -23,6 +26,7 @@ import { renderContactSheet } from "./contact-sheet";
 import { MAX_PAGES_PER_LISTING } from "./crawl";
 import { isContact, MIN_DELAY_MS } from "./options";
 import { realClock } from "./rate-limit";
+import { COMMONS_ORIGIN, parseCommonsCategory } from "./sources/commons";
 import {
   createPageReader,
   downloadSkuImages,
@@ -57,6 +61,7 @@ async function main(): Promise<void> {
       sku: { type: "string" },
       "delay-ms": { type: "string", default: String(MIN_DELAY_MS) },
       candidates: { type: "boolean", default: false },
+      list: { type: "string" },
       "sheet-only": { type: "boolean", default: false },
     },
   });
@@ -113,6 +118,23 @@ async function main(): Promise<void> {
       log,
     });
     const read = createPageReader(client, SOURCE_BY_ORIGIN);
+
+    if (values.list !== undefined) {
+      const url = new URL(values.list);
+      if (
+        url.origin !== COMMONS_ORIGIN ||
+        !url.pathname.startsWith("/wiki/Category:")
+      ) {
+        fail("--list takes a Wikimedia Commons category page");
+      }
+      const got = await client.get(url.href);
+      if (!got.ok) fail(`${url.href}: ${got.reason}`);
+      const { files, categories } = parseCommonsCategory(got.body, url.href);
+      for (const c of categories) console.log(`  category  ${decodeURI(c)}`);
+      for (const f of files) console.log(`  file      ${decodeURI(f)}`);
+      log(`done: ${client.requestCount()} requests sent, nothing saved`);
+      return;
+    }
 
     if (values.candidates) {
       if (!only) fail("--candidates needs --sku");
@@ -171,8 +193,10 @@ async function printCandidates(
 ): Promise<void> {
   for (const line of lines) {
     console.log(`\n${line.sku}  ${line.name}`);
-    if (line.page === null) {
-      console.log("  no listing (-)");
+    if (line.page === null || new URL(line.page).origin === COMMONS_ORIGIN) {
+      console.log(
+        line.page === null ? "  no listing (-)" : `  file page ${line.page}`,
+      );
       continue;
     }
     let url: string | null = line.page;

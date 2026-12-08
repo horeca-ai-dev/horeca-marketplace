@@ -4,20 +4,20 @@
 # #id pins one shop product. One shop product goes to one SKU only.
 GO-1001	Kombinovana pećnica Lovćen Inox KP-6, 6 × GN 1/1	https://www.tehnomax.me/bijela-tehnika/ugradne-rerne	parna miele
 GO-1002	Kombinovana pećnica Lovćen Inox KP-10, 10 × GN 1/1	https://www.tehnomax.me/bijela-tehnika/ugradne-rerne	na paru
-GO-1007	Gasna kombinovana pećnica Durmitor Gastro GP-6, 6 × GN 1/1	-
+GO-1007	Gasna kombinovana pećnica Durmitor Gastro GP-6, 6 × GN 1/1	https://commons.wikimedia.org/wiki/File:HORECA14_MKN_piec_konwekcyjno-parowy.jpg
 GO-1003	Gasni šporet Durmitor Gastro Š-4, 4 plamenika	https://www.tehnomax.me/bijela-tehnika/sporeti-na-gas	#14471
-GO-1008	Gasni šporet Durmitor Gastro Š-6, 6 plamenika	-
+GO-1008	Gasni šporet Durmitor Gastro Š-6, 6 plamenika	https://commons.wikimedia.org/wiki/File:Cosmo_Appliances_Gas_Range.jpg
 GO-1009	Indukciona ploča Lovćen Inox IP-2, 2 zone	https://www.tehnomax.me/bijela-tehnika/ugradne-ploce	#12446
 GO-1004	Radni sto Lovćen Inox RS-120, 1200 × 700 mm	-
 GO-1010	Radni sto Lovćen Inox RS-160, 1600 × 700 mm	-
 GO-1011	Radni sto bez police Lovćen Inox RS-100, 1000 × 600 mm	-
-GO-1005	Podpultni frižider Komovi Frigo PF-2, 2 vrata, 260 l	-
-GO-1012	Podpultni frižider Komovi Frigo PF-3, 3 vrata, 400 l	-
+GO-1005	Podpultni frižider Komovi Frigo PF-2, 2 vrata, 260 l	https://commons.wikimedia.org/wiki/File:CM-2DUC.jpg
+GO-1012	Podpultni frižider Komovi Frigo PF-3, 3 vrata, 400 l	https://commons.wikimedia.org/wiki/File:CM-PC.jpg
 GO-1013	Barski frižider Komovi Frigo BF-2, staklena vrata, 220 l	https://www.tehnomax.me/bijela-tehnika/rashladne-i-vinske-vitrine	#40955
 GO-1006	Uspravni zamrzivač Komovi Frigo UZ-600, 600 l	https://www.tehnomax.me/bijela-tehnika/zamrzivaci	vertikal fn 619 eew5
 GO-1014	Zamrzivač škrinja Komovi Frigo ZŠ-400, 400 l	https://www.tehnomax.me/bijela-tehnika/zamrzivaci	horizont
 GO-1015	Uspravni zamrzivač Komovi Frigo UZ-1200, dvoja vrata, 1200 l	https://www.tehnomax.me/bijela-tehnika/zamrzivaci	vertikal
-GO-1016	Rashladna vitrina za kolače Komovi Frigo RV-300, 300 l	-
+GO-1016	Rashladna vitrina za kolače Komovi Frigo RV-300, 300 l	https://commons.wikimedia.org/wiki/File:CM-GDU.jpg
 GO-1017	Rashladna vitrina za piće Komovi Frigo RV-370, 370 l	https://www.tehnomax.me/bijela-tehnika/rashladne-i-vinske-vitrine	#78345
 GO-1018	Espreso aparat Orjen Bar E-2, 2 grupe	https://www.tehnomax.me/mali-kucni-aparati/espreso-aparati-za-kafu	#74489
 GO-1019	Espreso aparat Orjen Bar E-3, 3 grupe	https://www.tehnomax.me/mali-kucni-aparati/espreso-aparati-za-kafu	#72344
@@ -51,24 +51,24 @@ HT-3007	Stolnjak Bjelasica Tekstil Damast 140 × 220 cm, bijeli	https://kips.me/
 HT-3008	Stolnjak Bjelasica Tekstil Praktik 160 × 160 cm, krem	https://kips.me/kategorija/386/podmetaci-stolnjaci-jastuci	stolnjak vtc-19 130x130
 HT-3005	Laneni stolnjak Skadar Lan 150 × 250 cm, sivi	https://kips.me/kategorija/386/podmetaci-stolnjaci-jastuci	stolnjak jttc-21 150x220
 HT-3010	Stolnjak Bjelasica Tekstil Svečani 180 × 300 cm, crveni	https://kips.me/kategorija/386/podmetaci-stolnjaci-jastuci	stolnjak crveni
-HT-3002	Platnena salveta Bjelasica Tekstil Damast 45 × 45 cm, bijela, 10 kom	-
-HT-3009	Platnena salveta Bjelasica Tekstil Praktik 40 × 40 cm, krem, 10 kom	-
-HT-3011	Platnena salveta Bjelasica Tekstil Praktik 40 × 40 cm, crna, 10 kom	-
-HT-3006	Lanena salveta Skadar Lan 50 × 50 cm, siva, 6 kom	-
+HT-3002	Platnena salveta Bjelasica Tekstil Damast 45 × 45 cm, bijela, 10 kom	https://commons.wikimedia.org/wiki/File:Folded_napkin_01.jpg
+HT-3009	Platnena salveta Bjelasica Tekstil Praktik 40 × 40 cm, krem, 10 kom	https://commons.wikimedia.org/wiki/File:Brede-LilleBrede-napkin.jpg
+HT-3011	Platnena salveta Bjelasica Tekstil Praktik 40 × 40 cm, crna, 10 kom	https://commons.wikimedia.org/wiki/File:Origami_serviette_at_shalimar.jpg
+HT-3006	Lanena salveta Skadar Lan 50 × 50 cm, siva, 6 kom	https://commons.wikimedia.org/wiki/File:Stockholm,_Sweden_(April_11,_2014)_-_Folded_Napkin.jpg
 HT-3003	Kuvarska bluza Rumija Uniforme Šef, bijela, M	-
 HT-3012	Kuvarska bluza Rumija Uniforme Šef, bijela, L	-
 HT-3013	Kuvarska bluza Rumija Uniforme Šef, crna, XL	-
-HT-3004	Konobarska kecelja Rumija Uniforme Bistro, crna	-
+HT-3004	Konobarska kecelja Rumija Uniforme Bistro, crna	https://commons.wikimedia.org/wiki/File:CottonApron.jpg
 HT-3014	Kuvarske pantalone Rumija Uniforme Šef, sive, L	-
-HT-3015	Konobarska košulja Rumija Uniforme Sala, bijela, S	-
-HT-3016	Konobarska košulja Rumija Uniforme Sala, plava, M	-
-HT-3017	Šampon Lavanda Kotor 30 ml, kutija 100 kom	-
-HT-3018	Gel za tuširanje Lavanda Kotor 30 ml, kutija 100 kom	-
-HT-3019	Losion za tijelo Lavanda Kotor 30 ml, kutija 100 kom	-
-HT-3020	Tečni sapun Lavanda Kotor 300 ml, sa pumpicom	-
+HT-3015	Konobarska košulja Rumija Uniforme Sala, bijela, S	https://commons.wikimedia.org/wiki/File:Dress_Shirt_Fitting_on_dummy_Front.JPG
+HT-3016	Konobarska košulja Rumija Uniforme Sala, plava, M	https://commons.wikimedia.org/wiki/File:Dress_Shirts_(3168545260).jpg
+HT-3017	Šampon Lavanda Kotor 30 ml, kutija 100 kom	https://commons.wikimedia.org/wiki/File:Ambience_Hotel_Taipei_Bathroom_amenities_(2931659842).jpg
+HT-3018	Gel za tuširanje Lavanda Kotor 30 ml, kutija 100 kom	https://commons.wikimedia.org/wiki/File:Shower_gel_bottles.jpg
+HT-3019	Losion za tijelo Lavanda Kotor 30 ml, kutija 100 kom	https://commons.wikimedia.org/wiki/File:Toiletry_Selection_In_The_Sterling_Inn_(6827704794).jpg
+HT-3020	Tečni sapun Lavanda Kotor 300 ml, sa pumpicom	https://commons.wikimedia.org/wiki/File:Мыло_жидкое_Антибактериальный_эффект.jpg
 MT-4001	Blender Sutorina Pro 2 l	https://www.tehnomax.me/mali-kucni-aparati/blenderi	#11634
 MT-4002	Aparat za led Sutorina Kocka 25, 25 kg / 24 h	https://www.tehnomax.me/mali-kucni-aparati/ledomati	ledomat
 MT-4003	Čaša za vodu Sutorina Bistro 250 ml, kutija 12 kom	https://kips.me/kategorija/898/case-i-bokali	vodu kyvos
-MT-4004	Platnena salveta Sutorina 40 × 40 cm, bijela, 12 kom	-
+MT-4004	Platnena salveta Sutorina 40 × 40 cm, bijela, 12 kom	https://commons.wikimedia.org/wiki/File:Folded_napkin_in_a_restaurant_in_Carlton_Hotel,_Singapore_-_20121003.jpg
 MT-4005	Deterdžent za mašine za suđe Sutorina Sjaj 10 l	https://www.tehnomax.me/sve-za-kucu/kucna-hemija	deterdzent sudomasinu 1kg
-MT-4006	Šampon i gel 2 u 1 Sutorina 35 ml, kutija 200 kom	-
+MT-4006	Šampon i gel 2 u 1 Sutorina 35 ml, kutija 200 kom	https://commons.wikimedia.org/wiki/File:Koryo_Hotel_-_Free_toiletries_(11416602364).jpg

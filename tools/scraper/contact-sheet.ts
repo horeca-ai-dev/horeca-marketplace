@@ -40,7 +40,13 @@ export function renderContactSheet(
       source =
         record && record.file === file
           ? `<b>${escapeHtml(record.shopName)}</b><br>${escapeHtml(record.source)} ${escapeHtml(record.sourceId)}<br>` +
-            `product: ${link(record.productUrl)}<br>image: ${link(record.imageUrl)}`
+            `product: ${link(record.productUrl)}<br>image: ${link(record.imageUrl)}` +
+            (record.licence
+              ? `<br>author: ${escapeHtml(record.author ?? "")} · licence: ` +
+                (record.licenceUrl
+                  ? `<a href="${escapeHtml(record.licenceUrl)}">${escapeHtml(record.licence)}</a>`
+                  : escapeHtml(record.licence))
+              : "")
           : "placed by hand (no download record)";
       if (line.page === null) {
         source += `<p class="warn">the mapping has no source (-) but this file is there: the seed uses it — delete the file to keep the dummy</p>`;
@@ -82,7 +88,7 @@ export function renderContactSheet(
 <h1>Seed images by SKU</h1>
 <p>${withImage} of ${lines.length} SKUs have an image · generated ${escapeHtml(generatedAt.toISOString())} ·
 a wrong image: fix its line in tools/scraper/sku-images.tsv and re-run with <code>--sku &lt;SKU&gt;</code>.
-Shop photos: local and staging only, never production.</p>
+Shop photos and Commons photos: staging and local only, never production (CC BY / BY-SA need a credits line before any public use).</p>
 <table>
 <thead><tr><th>SKU</th><th>Our product</th><th>Image</th><th>Source</th></tr></thead>
 <tbody>
