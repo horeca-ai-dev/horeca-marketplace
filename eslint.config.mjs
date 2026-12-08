@@ -217,6 +217,9 @@ const eslintConfig = defineConfig([
     // Bundled worker / migrate entries (pnpm build:entries):
     "dist/**",
     "next-env.d.ts",
+    // Playwright's output (pnpm test:e2e):
+    "playwright-report/**",
+    "test-results/**",
     // Planning documents and drafts (not part of the app):
     "docs/**",
   ]),
