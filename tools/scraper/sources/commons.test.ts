@@ -45,6 +45,18 @@ describe("parseCommonsFile", () => {
     });
   });
 
+  it("leaves the inline style sheet of a creator template out of the author", () => {
+    // A {{Creator}} box starts with a <style> element; its CSS is not the author's name.
+    const withCreator = fixture.replace(
+      '<td> <a href="/wiki/User:Primjer"',
+      '<td> <style data-mw-deduplicate="TemplateStyles:r1">.mw-parser-output .commons-creator-table{color:inherit}</style><a href="/wiki/User:Primjer"',
+    );
+    expect(withCreator).not.toBe(fixture);
+    expect(parseCommonsFile(withCreator, PAGE)?.author).toBe(
+      "Marko & Ana Primjer",
+    );
+  });
+
   it("gives an empty author when the page has none, and nothing without a link to the original", () => {
     const noAuthor = fixture.replace(/id="fileinfotpl&#95;aut"/, 'id="x"');
     expect(parseCommonsFile(noAuthor, PAGE)?.author).toBe("");
