@@ -11,25 +11,20 @@
  *
  * Same schema as the server (createLocationSchema; the update adds only `locationId`).
  */
-import { useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { Controller, useForm } from "react-hook-form";
 import type { z } from "zod";
-import {
-  ErrorSummary,
-  useErrorSummary,
-} from "@/components/domain/form/error-summary";
+import { ErrorSummary } from "@/components/domain/form/error-summary";
 import { SubmitButton } from "@/components/domain/form/submit-button";
 import { TextField } from "@/components/domain/form/text-field";
+import { useActionForm } from "@/components/domain/form/use-action-form";
 import { notify } from "@/components/domain/toaster";
 import { Checkbox } from "@/components/ui/checkbox";
 import { invalidPaths } from "@/lib/auth/form-errors";
-import { loadPage } from "@/lib/auth/load-page";
 import {
+  companyFailure,
   companyFieldErrorKey,
-  mapCompanyActionError,
-  type CompanyFormErrorKey,
 } from "@/lib/company/form-errors";
 import {
   createLocationSchema,
@@ -63,14 +58,7 @@ export function LocationForm({
   onSaved: () => void;
 }) {
   const t = useTranslations();
-  const {
-    register,
-    control,
-    handleSubmit,
-    getValues,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<CreateLocationInput, unknown, FormOutput>({
+  const form = useForm<CreateLocationInput, unknown, FormOutput>({
     resolver: zodResolver(createLocationSchema),
     mode: "onBlur",
     shouldFocusError: false,
@@ -84,10 +72,40 @@ export function LocationForm({
       makeDefault: false,
     },
   });
-  const { focusRequest, focus: focusSummary } = useErrorSummary();
-  const [formError, setFormError] = useState<CompanyFormErrorKey | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  const busy = useRef(false);
+  const {
+    register,
+    control,
+    getValues,
+    formState: { errors },
+  } = form;
+  const { onSubmit, pending, formError, focusRequest } = useActionForm(
+    (values: FormOutput) =>
+      location
+        ? updateLocationAction({ locationId: location.id, ...values })
+        : createLocationAction(values),
+    form,
+    {
+      onSuccess(saved) {
+        notify.success(
+          t(
+            location
+              ? "company.locations.updated"
+              : "company.locations.created",
+            { label: saved.label },
+          ),
+        );
+        onSaved();
+      },
+      formMessage: (failure) => companyFailure(failure).formKey,
+      // The server validates with the same schema: the browser runs it again to find the fields.
+      invalidFields: (_failure, values) =>
+        invalidPaths(createLocationSchema, values)
+          .filter((path): path is TextFieldName =>
+            (TEXT_FIELDS as readonly string[]).includes(path),
+          )
+          .map((path) => ({ path })),
+    },
+  );
 
   const errorText = (name: TextFieldName) =>
     errors[name] ? t(companyFieldErrorKey(name, getValues(name))) : undefined;
@@ -97,61 +115,12 @@ export function LocationForm({
     ...register(name),
   });
 
-  function fail(key: CompanyFormErrorKey | null) {
-    busy.current = false;
-    setFormError(key);
-    focusSummary();
-  }
-
-  async function onValid(values: FormOutput) {
-    if (busy.current) return;
-    busy.current = true;
-    setFormError(null);
-
-    const result = await (
-      location
-        ? updateLocationAction({ locationId: location.id, ...values })
-        : createLocationAction(values)
-    ).catch(() => undefined);
-    if (result?.data) {
-      busy.current = false;
-      notify.success(
-        t(
-          location ? "company.locations.updated" : "company.locations.created",
-          { label: result.data.label },
-        ),
-      );
-      onSaved();
-      return;
-    }
-
-    const failure = mapCompanyActionError(result);
-    if (failure.kind === "unauthenticated") {
-      setLeaving(true);
-      loadPage("/login");
-      return;
-    }
-    if (failure.kind === "fields") {
-      for (const path of invalidPaths(createLocationSchema, getValues())) {
-        if ((TEXT_FIELDS as readonly string[]).includes(path)) {
-          setError(path as TextFieldName, { type: "server" });
-        }
-      }
-    }
-    fail(failure.formKey);
-  }
-
   return (
     <form
       // No JS yet (slow or failed bundle): a native submit must never put fields in the URL.
       method="post"
       noValidate
-      onSubmit={(event) =>
-        void handleSubmit(onValid, () => {
-          setFormError(null);
-          focusSummary();
-        })(event)
-      }
+      onSubmit={onSubmit}
       className="flex flex-col gap-4"
     >
       <ErrorSummary
@@ -245,7 +214,7 @@ export function LocationForm({
         />
       )}
       <SubmitButton
-        pending={isSubmitting || leaving}
+        pending={pending}
         label={t("company.locations.submit")}
         pendingLabel={t("company.locations.submitting")}
       />
