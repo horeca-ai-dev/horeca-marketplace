@@ -17,24 +17,13 @@ import "server-only";
 import { createSafeActionClient } from "next-safe-action";
 import { resolveActor } from "@/server/auth/actor";
 import { getLogger } from "@/server/logger";
-import {
-  Conflict,
-  DomainError,
-  Validation,
-  type ConflictReason,
-  type FieldErrors,
-} from "@/server/domain/errors";
+import { Conflict, DomainError, Validation } from "@/server/domain/errors";
+// One definition, next to the browser code that reads it (MR-B5).
+import type { ActionError } from "@/lib/actions/action-error";
+
+export type { ActionError };
 
 const log = getLogger("action");
-
-export type ActionError = {
-  ok: false;
-  code: DomainError["code"] | "INTERNAL";
-  message: string;
-  fieldErrors?: FieldErrors;
-  /** Only on CONFLICT, and only when the domain gave one: lets the form pick a field without reading the message. */
-  reason?: ConflictReason;
-};
 
 export const actionClient = createSafeActionClient({
   defaultValidationErrorsShape: "flattened",
