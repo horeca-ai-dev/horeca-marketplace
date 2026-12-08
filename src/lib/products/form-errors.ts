@@ -7,6 +7,11 @@
  *
  * Catalogue keys only — the server's messages are English; users read Montenegrin.
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import type { ConflictReason, FieldErrors } from "@/server/domain/errors";
 import {
   attributePath,
@@ -59,38 +64,29 @@ function serverField(path: string): [string, FieldMessage] {
   }
 }
 
-export function mapProductActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+/** One failure (src/lib/actions/classify.ts) → what the product form shows. Every code is a case: a new one fails lint. */
+export function productFormFailure(
+  failure: HandledFailure,
 ): ProductFormFailure {
   const failed = (
     formKey: ProductFormErrorKey,
     fields: FieldMessages = {},
   ): ProductFormFailure => ({ kind: "failed", formKey, fields });
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("products.form.errors.form.generic");
-  // The action's own Zod pass rejected what the form's pass accepted: should not happen; no field is known.
-  if (result.validationErrors)
-    return failed("products.form.errors.form.validation");
-  const error = result.serverError;
-  if (!error) return failed("products.form.errors.form.generic");
-
-  switch (error.code) {
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
+  switch (failure.code) {
     case "VALIDATION":
+      // The action's own Zod pass rejected what the form's pass accepted: should not happen; no field is known.
+      if (failure.source === "schema")
+        return failed("products.form.errors.form.validation");
       return failed(
         "products.form.errors.form.validation",
-        Object.fromEntries(
-          Object.keys(error.fieldErrors ?? {}).map(serverField),
-        ),
+        Object.fromEntries(Object.keys(failure.fieldErrors).map(serverField)),
       );
     case "NOT_FOUND":
       return failed("products.errors.notFound");
     case "FORBIDDEN":
       return failed("products.errors.forbidden");
     case "CONFLICT":
-      switch (error.reason) {
+      switch (failure.reason) {
         case "SKU_TAKEN":
           return failed("products.form.errors.form.validation", {
             sku: { key: "errors.conflict.reason.SKU_TAKEN" },
@@ -101,7 +97,23 @@ export function mapProductActionError(
         default:
           return failed("products.form.errors.form.changed");
       }
-    default:
+    // No answer (network), or an unexpected server error.
+    case "NETWORK":
+    case "INTERNAL":
       return failed("products.form.errors.form.generic");
   }
+}
+
+export function mapProductActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): ProductFormFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return productFormFailure(failure);
 }
