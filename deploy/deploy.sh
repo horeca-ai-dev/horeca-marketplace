@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # deploy.sh — the ONLY thing the deploy SSH key may run (D3-A2; README → Deployment).
 #
-# Installed by hand to /opt/horeca/bin/deploy.sh (owner root, mode 755). The key in
-# ~deploy/.ssh/authorized_keys is forced to run it (command="/opt/horeca/bin/deploy.sh",restrict),
-# so the arguments arrive in $SSH_ORIGINAL_COMMAND. Run by hand (as deploy) they come as arguments:
+# Installed by hand to /opt/horeca/bin/deploy.sh (owner root, mode 755). Each environment has its own
+# key in ~deploy/.ssh/authorized_keys (mentor review E1), forced to run this script with its scope:
+#   command="/opt/horeca/bin/deploy.sh --only staging",restrict ssh-ed25519 …      (GitHub Environment staging)
+#   command="/opt/horeca/bin/deploy.sh --only production",restrict ssh-ed25519 …   (GitHub Environment production)
+# What the key's holder asks for arrives in $SSH_ORIGINAL_COMMAND; `--only` comes from the server's own
+# authorized_keys line, so the holder cannot change it. A request for another environment is refused, and so
+# is every SSH request of a key line without `--only`. Run by hand (as deploy, no `--only` needed) the
+# request comes as arguments:
 #
 #   staging <sha>          pull → migrate → up web + worker (+ mock-services) → wait for /api/health → prune images
 #                          If /api/health does not answer 200 in time, the PREVIOUS version (the SHA in
@@ -44,6 +49,17 @@ refuse() {
 }
 
 # ── 1. Parse and validate the request ────────────────────────────────────────────────────────────
+# The scope of the SSH key (see the header): the only environment this run may touch. Empty = a run by hand.
+only=""
+if [[ ${1-} == --only ]]; then
+  only="${2-}"
+  [[ $only == staging || $only == production ]] || refuse "--only needs staging or production"
+  shift 2
+fi
+# Over SSH the scope is required: a key line without it could deploy everything.
+if [[ -n ${SSH_ORIGINAL_COMMAND+set} && -z $only ]]; then
+  refuse "this SSH key has no environment (--only) in authorized_keys"
+fi
 request="${SSH_ORIGINAL_COMMAND-$*}"
 # One strict pattern for the whole line: a word, ONE space, 40 lowercase hex. Nothing else
 # (no extra words, newlines, quotes or shell characters) ever reaches the rest of the script.
@@ -60,6 +76,8 @@ case "$action" in
   production) env=production reset=false predeploy_dump=true ;;
   *) refuse "unknown environment" ;;
 esac
+# staging-reset is env=staging, so the staging key keeps it; neither key reaches the other environment.
+[[ -z $only || $env == "$only" ]] || refuse "this SSH key may not deploy that environment"
 
 readonly env_dir="$ROOT/$env"
 readonly env_file="$env_dir/.env"
