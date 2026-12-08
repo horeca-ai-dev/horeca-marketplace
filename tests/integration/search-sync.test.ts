@@ -317,6 +317,25 @@ describe("processSearchSync: the jobs bring the index up to date", () => {
     expect(hits.sort()).toEqual((await inIndex()).sort());
   });
 
+  it("a category job after a deactivation re-syncs every product below it, and they stay in the index (decided 05.12, MR-D3)", async () => {
+    const before = (await inIndex()).sort();
+    expect(before.length).toBeGreaterThan(0);
+    await owner
+      .update(categories)
+      .set({ isActive: false })
+      .where(eq(categories.id, rootId));
+    try {
+      await processSearchSync([{ categoryId: rootId }], options);
+      // A deactivated category only leaves the tree, the pickers and the filter; its products stay visible.
+      expect((await inIndex()).sort()).toEqual(before);
+    } finally {
+      await owner
+        .update(categories)
+        .set({ isActive: true })
+        .where(eq(categories.id, rootId));
+    }
+  });
+
   it("a job for a product that no longer exists removes nothing it should not and does not fail", async () => {
     const before = (await inIndex()).sort();
     await expect(
