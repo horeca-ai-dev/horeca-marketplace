@@ -14,27 +14,23 @@
  *   - the VAT number is in the form (leaving it out would erase it)
  * Same schema as the server (updateOrgProfileSchema = the registration companySchema).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
-import {
-  ErrorSummary,
-  useErrorSummary,
-} from "@/components/domain/form/error-summary";
+import { ErrorSummary } from "@/components/domain/form/error-summary";
 import { SubmitButton } from "@/components/domain/form/submit-button";
 import { TextField } from "@/components/domain/form/text-field";
+import { useActionForm } from "@/components/domain/form/use-action-form";
 import { useInlineEdit } from "@/components/domain/form/use-inline-edit";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import { invalidPaths } from "@/lib/auth/form-errors";
-import { loadPage } from "@/lib/auth/load-page";
 import {
+  companyFailure,
   companyFieldErrorKey,
-  mapCompanyActionError,
-  type CompanyFormErrorKey,
 } from "@/lib/company/form-errors";
 import {
   updateOrgProfileSchema,
@@ -142,14 +138,7 @@ export function ProfileForm({
 }) {
   const t = useTranslations();
   const router = useRouter();
-  const {
-    register,
-    handleSubmit,
-    getValues,
-    setError,
-    setFocus,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues, unknown, FormOutput>({
+  const form = useForm<FormValues, unknown, FormOutput>({
     resolver: zodResolver(updateOrgProfileSchema),
     mode: "onBlur",
     // Focus goes to the error summary instead of the first invalid field.
@@ -166,11 +155,31 @@ export function ProfileForm({
       contactPhone: profile.contactPhone ?? "",
     },
   });
-  const { focusRequest, focus: focusSummary } = useErrorSummary();
-  const [formError, setFormError] = useState<CompanyFormErrorKey | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  // Blocks a second submit that arrives before React has disabled the button.
-  const busy = useRef(false);
+  const {
+    register,
+    getValues,
+    setFocus,
+    formState: { errors },
+  } = form;
+  const { onSubmit, pending, formError, focusRequest } = useActionForm(
+    updateOrgProfileAction,
+    form,
+    {
+      onSuccess() {
+        notify.success(t("company.profile.saved"));
+        onDone();
+        router.refresh(); // the Server Component reads the saved profile again
+      },
+      formMessage: (failure) => companyFailure(failure).formKey,
+      // The server validates with the same schema: the browser runs it again to find the fields.
+      invalidFields: (_failure, values) =>
+        invalidPaths(updateOrgProfileSchema, values)
+          .filter((path): path is EditableField =>
+            (EDITABLE as readonly string[]).includes(path),
+          )
+          .map((path) => ({ path })),
+    },
+  );
   // The button that opened the form is gone: the keyboard continues in the first field.
   useEffect(() => setFocus("legalName"), [setFocus]);
 
@@ -182,53 +191,12 @@ export function ProfileForm({
     ...register(name),
   });
 
-  function fail(key: CompanyFormErrorKey | null) {
-    busy.current = false;
-    setFormError(key);
-    focusSummary();
-  }
-
-  async function onValid(values: FormOutput) {
-    if (busy.current) return;
-    busy.current = true;
-    setFormError(null);
-
-    const result = await updateOrgProfileAction(values).catch(() => undefined);
-    if (result?.data) {
-      busy.current = false;
-      notify.success(t("company.profile.saved"));
-      onDone();
-      router.refresh(); // the Server Component reads the saved profile again
-      return;
-    }
-
-    const failure = mapCompanyActionError(result);
-    if (failure.kind === "unauthenticated") {
-      setLeaving(true);
-      loadPage("/login");
-      return;
-    }
-    if (failure.kind === "fields") {
-      for (const path of invalidPaths(updateOrgProfileSchema, getValues())) {
-        if ((EDITABLE as readonly string[]).includes(path)) {
-          setError(path as EditableField, { type: "server" });
-        }
-      }
-    }
-    fail(failure.formKey);
-  }
-
   return (
     <form
       // No JS yet (slow or failed bundle): a native submit must never put fields in the URL.
       method="post"
       noValidate
-      onSubmit={(event) =>
-        void handleSubmit(onValid, () => {
-          setFormError(null);
-          focusSummary();
-        })(event)
-      }
+      onSubmit={onSubmit}
       className="flex max-w-xl flex-col gap-4"
     >
       <ErrorSummary
@@ -293,14 +261,14 @@ export function ProfileForm({
       />
       <div className="grid gap-2 sm:grid-cols-2">
         <SubmitButton
-          pending={isSubmitting || leaving}
+          pending={pending}
           label={t("company.profile.submit")}
           pendingLabel={t("company.profile.submitting")}
         />
         <Button
           type="button"
           variant="secondary"
-          disabled={isSubmitting || leaving}
+          disabled={pending}
           onClick={onDone}
         >
           {t("company.profile.cancel")}
