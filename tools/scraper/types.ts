@@ -14,7 +14,7 @@ export type ScrapedProduct = {
   brand: string | null;
   /** The product's page on the shop (not requested by the scraper). */
   url: string;
-  /** Recorded only; the scraper never downloads images (see README.md). */
+  /** Downloaded by images.ts into `<out>/images/` (see README.md). */
   imageUrl: string | null;
   /** Retail price INCLUDING VAT, in integer cents. D13-A3 derives the net price. */
   grossPriceCents: number;

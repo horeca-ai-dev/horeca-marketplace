@@ -1,7 +1,7 @@
 # Scraper (D11-A3, decision 012 §9)
 
 A standalone tool that reads **listing pages** of two Montenegrin web shops and writes about 40 products
-per shop into `.seed-private/scraped/` — raw material for the demo seed (D13-A3 maps it onto our
+per shop into `.seed-private/scraped/`, with each product's own image in `.seed-private/scraped/images/` — raw material for the demo seed (D13-A3 maps it onto our
 categories and attributes). It imports nothing from `src/`, is not in the Docker build context
 (`.dockerignore`: `tools/`) and never runs in CI or on the server.
 
@@ -20,9 +20,18 @@ pnpm exec tsx tools/scraper/cli.ts --contact you@example.com
 | `--limit` | `40` | Products per source (1–60), split evenly over the source's listings |
 | `--delay-ms` | `3000` | Time between request starts; can be raised, not lowered |
 | `--out` | `.seed-private/scraped` | Output directory (keep it git-ignored) |
+| `--images-only` | off | Crawl nothing: read the `<source>.json` files already in `--out` and download only the images that are missing |
 
-A full run sends about 10–14 requests (2 × robots.txt, 4 listings per source, a second page where a
-listing has fewer products than its share) and takes under a minute.
+A full run sends about 10–14 page requests (2 × robots.txt, 4 listings per source, a second page where a
+listing has fewer products than its share), then one request per product image — about 80 in all, 3 s
+apart, so a few minutes. An image already on disk is not requested again.
+
+**Images for data that is already seeded (issue 313):** use `--images-only`. A new crawl could return other
+products than the servers were seeded with; `--images-only` keeps the JSON files exactly as they are:
+
+```
+pnpm exec tsx tools/scraper/cli.ts --contact you@example.com --images-only
+```
 
 ## Rules the tool follows
 
@@ -34,10 +43,14 @@ listing has fewer products than its share) and takes under a minute.
   site's `Crawl-delay`, if that is longer. No retries.
 - **Honest User-Agent:**
   `horeca-student-scraper/0.1 (student project, one-off catalogue sample; contact: <--contact>)`.
-- **Catalogue data only:** name, brand, product URL, image URL, retail price. No detail pages, no
+- **Catalogue data only:** name, brand, product URL, image URL, retail price, and the product's image from
+  the listing (the URL the listing shows, at its size — no guessed larger versions). No detail pages, no
   reviews, no accounts, nothing about people.
-- **Images are intentionally not downloaded** (only their URLs are recorded): showing a shop's product
-  photos on a public demo is a content decision for D13-A3, and production keeps the dummy images.
+- **Images (issue 313):** requested through the same client (robots.txt, rate limit, User-Agent, no
+  redirects), saved as `images/<source>-<sourceId>.<jpg|png|webp>`. The same rules as the app's upload: the
+  type comes from the **first bytes** (not the URL or the header), at most **5 MB**; anything else is logged
+  and not saved. **Content decision: the shops' photos are for local and staging only — never production**
+  (the seed refuses to run on production when it finds them; README → Demo accounts).
 - Redirects on pages are not followed; "next page" links are followed only on the listing's own host,
   at most 3 pages per listing.
 
@@ -85,7 +98,8 @@ ids from its menu, but were not requested during development: if one is wrong, t
 - `categoryHint` is a guess from the listing, not a checked category.
 - **Used by the seed (D13-A3):** `SEED_SCRAPED_DIR=.seed-private/scraped pnpm db:seed` maps these files onto the
   fictional demo suppliers (`src/server/db/seed/scraped-data.ts`; README → Demo accounts). The seed reads only
-  `source`, `sourceId`, `name`, `brand`, `grossPriceCents`, `currency` and `categoryHint` — never the URLs.
+  `source`, `sourceId`, `name`, `brand`, `grossPriceCents`, `currency` and `categoryHint` — never the URLs —
+  and the image files in `images/` (issue 313): a scraped product without a valid image file is not seeded.
 - **Never commit the output.** Scraped data and real names stay in `.seed-private/`; production shows
   fictional supplier names unless the mentors confirm consent (decision 012 §9).
 
