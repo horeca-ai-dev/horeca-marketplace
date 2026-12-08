@@ -90,7 +90,7 @@ const node = (
 
 /**
  * The roots in the order buyers see them (decision 016): a root's `position` is its index HERE, not its place in
- * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`furniture` … `metal`), so
+ * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`electronics` … `metal`), so
  * a new root gets its final place whichever is added first and no existing root has to move again.
  */
 export const ROOT_ORDER = [
@@ -446,6 +446,53 @@ export const CATEGORY_TREE: CategorySeed[] = [
         ]),
         num("volume_ml", "Zapremina", "ml", "FSR", 20, 50000),
         num("abv_pct", "Alkohol", "%", "FSR", 0.5, 80),
+      ]),
+    ],
+  ),
+  // Decision 016, step 2: furniture. Its products are in product-data.ts (supplier-f). The root's one required
+  // attribute, the material, fits everything below it; sizes are on the leaves (a table has a width and seats,
+  // a chair a seat height). The two `seat_height_cm` definitions are on sibling leaves, so the key stays unique
+  // along each path, and each has its own range.
+  node(
+    "furniture",
+    "Namještaj",
+    [
+      choice("material", "Materijal", "FR", [
+        ["wood", "Drvo"],
+        ["metal", "Metal"],
+        ["aluminium", "Aluminijum"],
+        ["plastic", "Plastika"],
+        ["rattan", "Ratan"],
+      ]),
+      yesNo("stackable", "Može se slagati", "F"),
+    ],
+    [
+      node("tables", "Stolovi", [
+        choice("table_shape", "Oblik", "FR", [
+          ["square", "Kvadratni"],
+          ["rectangular", "Pravougaoni"],
+          ["round", "Okrugli"],
+        ]),
+        num("width_cm", "Širina (prečnik)", "cm", "FSR", 40, 300),
+        num("seats", "Broj mjesta", "pcs", "FSR", 1, 12),
+      ]),
+      node("chairs", "Stolice", [
+        num("seat_height_cm", "Visina sjedišta", "cm", "FSR", 35, 60),
+        yesNo("upholstered", "Tapacirana", "F"),
+      ]),
+      node("bar_stools", "Barske stolice", [
+        num("seat_height_cm", "Visina sjedišta", "cm", "FSR", 55, 90),
+        yesNo("backrest", "Sa naslonom", "F"),
+      ]),
+      node("outdoor", "Terasni namještaj", [
+        choice("outdoor_type", "Vrsta", "FR", [
+          ["chair", "Stolica"],
+          ["armchair", "Fotelja"],
+          ["table", "Sto"],
+          ["lounger", "Ležaljka"],
+          ["parasol", "Suncobran"],
+        ]),
+        yesNo("foldable", "Sklopivo", "F"),
       ]),
     ],
   ),

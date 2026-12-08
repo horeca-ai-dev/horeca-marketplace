@@ -124,6 +124,20 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "ZK-6010", startingQty: 70 },
     { sku: "ZK-6011", startingQty: 0 },
   ],
+  // Bukov Gaj — furniture: single pieces.
+  "supplier-f": [
+    { sku: "BG-7001", startingQty: 40 },
+    { sku: "BG-7002", startingQty: 26 },
+    { sku: "BG-7003", startingQty: 12 },
+    { sku: "BG-7004", startingQty: 120 },
+    { sku: "BG-7005", startingQty: 64 },
+    { sku: "BG-7006", startingQty: 8 },
+    { sku: "BG-7007", startingQty: 48 },
+    { sku: "BG-7008", startingQty: 0 },
+    { sku: "BG-7009", startingQty: 300 },
+    { sku: "BG-7010", startingQty: 36 },
+    { sku: "BG-7011", startingQty: 54 },
+  ],
   // Multi Trade — a small mixed range (the same leaf categories as the others: two suppliers per leaf).
   "multi-supplier": [
     { sku: "MT-4001", startingQty: 30 },
