@@ -3,6 +3,7 @@
  * product schema and the attribute schema generated from its category's definitions — the same two checks
  * the product services run. No database needed.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createProductSchema } from "@/lib/schemas/product";
 import { attributeValuesSchema } from "@/server/domain/attributes";
@@ -106,5 +107,22 @@ describe("generated demo products", () => {
       const names = DEMO_PRODUCTS[key]!.map((p) => p.name);
       expect(new Set(names).size).toBe(names.length);
     }
+  });
+});
+
+describe("the SKU image mapping (issue 313, tools/scraper/sku-images.tsv)", () => {
+  // Read as text: the scraper imports nothing from src/, and src/ imports nothing from tools/.
+  const rows = readFileSync(
+    new URL("../../../../tools/scraper/sku-images.tsv", import.meta.url),
+    "utf8",
+  )
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+    .map((line) => line.split("\t"));
+
+  it("has one line per generated product, in file order, with its current name", () => {
+    expect(rows.map(([sku, name]) => [sku, name])).toEqual(
+      all.map(({ product }) => [product.sku, product.name]),
+    );
   });
 });

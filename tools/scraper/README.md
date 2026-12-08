@@ -33,6 +33,38 @@ products than the servers were seeded with; `--images-only` keeps the JSON files
 pnpm exec tsx tools/scraper/cli.ts --contact you@example.com --images-only
 ```
 
+## Images by SKU (issue 313)
+
+A second entry point gives the **generated** seed products (`src/server/db/seed/product-data.ts`) a real photo of
+the same product type: `sku-images-cli.ts` reads the mapping `sku-images.tsv` (committed, reviewed like code) and
+saves `.seed-private/images/<SKU>.<jpg|png|webp>` — what the seed reads with `SEED_IMAGES_DIR`. Names, SKUs and product
+data do not change.
+
+```
+pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com                 # every SKU without a file
+pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --sku SS-2013    # only these (comma list), replaced
+pnpm exec tsx tools/scraper/sku-images-cli.ts --contact you@example.com --sku SS-2013 --candidates   # list, save nothing
+pnpm exec tsx tools/scraper/sku-images-cli.ts --sheet-only                               # rebuild the sheet, no requests
+```
+
+One mapping line per generated SKU (a unit test in `product-data.test.ts` keeps SKUs and names in step), tab-separated:
+`SKU · our name (for the reviewer) · category listing URL, or - · match`. The match is words that must all be in the
+shop's product name (case and diacritics ignored), `-word` to exclude, `#id` to pin one shop product. One shop product
+goes to one SKU only, also across runs. `-` = no source: the product keeps the seed's dummy image (25 SKUs on
+08.12.2026: combi oven on gas, 6-burner gas range, prep tables, counter fridges, cake vitrine, napkins, uniforms,
+hotel amenities — neither shop sells them).
+
+**Listings, not search.** Checked on 08.12.2026: tehnomax's search (`?mod=catalog&op=thm_search`) is disallowed by its
+robots.txt; kips.me's `/pretraga` is an autocomplete endpoint that ignores the query. Both shops allow their category
+listings, which our two parsers already read. A full run sends about 70 requests (3 s apart, ~4 minutes).
+
+**Check every image.** Each run writes `.seed-private/images/contact-sheet.html` (SKU, our name, the image, the shop
+product and its URLs; open it from disk) and `sources.json` (where each file came from). A wrong image: fix the line's
+match (`--candidates` shows the listing) and re-run with `--sku <SKU>`, or replace the file by hand. To drop an image,
+set the line to `-` **and delete the file** (the sheet warns while it is there). A product that was already seeded with
+a real image keeps it (the seed only replaces its own dummy): check the sheet **before** seeding staging; locally,
+reset the database or delete the image in the supplier UI and seed again.
+
 ## Rules the tool follows
 
 - **robots.txt first.** `client.ts` is the only file that makes requests. It reads a host's
@@ -50,7 +82,8 @@ pnpm exec tsx tools/scraper/cli.ts --contact you@example.com --images-only
   redirects), saved as `images/<source>-<sourceId>.<jpg|png|webp>`. The same rules as the app's upload: the
   type comes from the **first bytes** (not the URL or the header), at most **5 MB**; anything else is logged
   and not saved. **Content decision: the shops' photos are for local and staging only — never production**
-  (the seed refuses to run on production when it finds them; README → Demo accounts).
+  (the seed refuses to run on production when it finds them; README → Demo accounts). The images by SKU go
+  through the same client and the same checks, under the same content decision.
 - Redirects on pages are not followed; "next page" links are followed only on the listing's own host,
   at most 3 pages per listing.
 
