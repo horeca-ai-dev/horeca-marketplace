@@ -45,7 +45,7 @@ type ActionErrorLike = { code: string; reason?: string };
 /** One failure (src/lib/actions/classify.ts) → the contract dialog's message. Every code is a case: a new one fails lint. */
 export function agreementFailure(
   failure: HandledFailure,
-): AgreementActionFailure {
+): Extract<AgreementActionFailure, { kind: "failed" }> {
   const failed = (key: AgreementErrorKey, stale = false) =>
     ({ kind: "failed", key, stale }) as const;
   switch (failure.code) {
