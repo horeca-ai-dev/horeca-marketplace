@@ -90,7 +90,7 @@ const node = (
 
 /**
  * The roots in the order buyers see them (decision 016): a root's `position` is its index HERE, not its place in
- * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`food` … `metal`), so
+ * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`drinks` … `metal`), so
  * a new root gets its final place whichever is added first and no existing root has to move again.
  */
 export const ROOT_ORDER = [
@@ -339,6 +339,66 @@ export const CATEGORY_TREE: CategorySeed[] = [
           ["nugget", "Nugat"],
           ["flake", "Ljuspice"],
         ]),
+      ]),
+    ],
+  ),
+  // Decision 016, step 2: the first new root. Its products are in product-data.ts (supplier-d).
+  node(
+    "food",
+    "Hrana",
+    [
+      choice("storage", "Način čuvanja", "FR", [
+        ["ambient", "Sobna temperatura"],
+        ["chilled", "Rashlađeno"],
+        ["frozen", "Smrznuto"],
+      ]),
+    ],
+    [
+      node("meat_fish", "Meso i riba", [
+        choice("meat_type", "Vrsta", "FR", [
+          ["beef", "Junetina"],
+          ["pork", "Svinjetina"],
+          ["chicken", "Piletina"],
+          ["lamb", "Jagnjetina"],
+          ["fish", "Riba"],
+          ["seafood", "Plodovi mora"],
+        ]),
+      ]),
+      node("dairy", "Mliječni proizvodi", [
+        choice("dairy_type", "Vrsta", "FR", [
+          ["milk", "Mlijeko"],
+          ["yoghurt", "Jogurt"],
+          ["cheese", "Sir"],
+          ["cream", "Pavlaka"],
+          ["butter", "Maslac"],
+        ]),
+        num("fat_pct", "Mliječna mast", "%", "FS", 0, 90),
+      ]),
+      node("dry_goods", "Suvi asortiman", [
+        choice("dry_goods_type", "Vrsta", "FR", [
+          ["flour", "Brašno"],
+          ["rice", "Pirinač"],
+          ["pasta", "Tjestenina"],
+          ["sugar", "Šećer"],
+          ["salt", "So"],
+          ["oil", "Ulje"],
+        ]),
+      ]),
+      node("frozen", "Smrznuti proizvodi", [
+        choice("frozen_type", "Vrsta", "FR", [
+          ["vegetables", "Povrće"],
+          ["fruit", "Voće"],
+          ["potato_products", "Proizvodi od krompira"],
+          ["pastry", "Tijesta"],
+        ]),
+      ]),
+      node("fruit_vegetables", "Voće i povrće", [
+        choice("produce_type", "Vrsta", "FR", [
+          ["fruit", "Voće"],
+          ["vegetables", "Povrće"],
+          ["herbs", "Začinsko bilje"],
+        ]),
+        yesNo("organic", "Organsko", "F"),
       ]),
     ],
   ),

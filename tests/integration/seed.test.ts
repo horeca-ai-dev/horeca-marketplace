@@ -128,11 +128,11 @@ afterAll(async () => {
 });
 
 describe("first run on an empty database", () => {
-  it("creates 7 users and 8 organizations", () => {
+  it("creates 8 users and 9 organizations", () => {
     expect(first.usersCreated).toBe(demoUsers().length);
-    expect(first.usersCreated).toBe(7);
+    expect(first.usersCreated).toBe(8);
     expect(first.organizationsCreated).toBe(DEMO_ORGS.length);
-    expect(first.organizationsCreated).toBe(8);
+    expect(first.organizationsCreated).toBe(9);
   });
 
   it("seeds the platform settings (they may already exist from an earlier test file)", async () => {
@@ -156,7 +156,7 @@ describe("first run on an empty database", () => {
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("makes one platform organization, five buyers/suppliers as listed, all approved", async () => {
+  it("makes one platform organization, the buyers and suppliers as listed, all approved", async () => {
     const rows = await owner
       .select({
         type: orgProfiles.type,
@@ -170,7 +170,7 @@ describe("first run on an empty database", () => {
     expect(rows).toEqual(
       expect.arrayContaining([
         { type: "platform", status: "approved", n: 1 },
-        { type: "supplier", status: "approved", n: 4 }, // A, B, C + the multi-user's supplier
+        { type: "supplier", status: "approved", n: 5 }, // A, B, C, D + the multi-user's supplier
         { type: "buyer", status: "approved", n: 3 }, // hotel, café + the multi-user's buyer
       ]),
     );
@@ -193,7 +193,7 @@ describe("first run on an empty database", () => {
 
   it("stores every demo supplier with a valid IBAN (#82)", async () => {
     const suppliers = DEMO_ORGS.filter((o) => o.type === "supplier");
-    expect(suppliers).toHaveLength(4);
+    expect(suppliers).toHaveLength(5);
     for (const { key, iban } of suppliers) {
       const [row] = await owner
         .select({ iban: supplierProfiles.iban })
@@ -267,7 +267,21 @@ describe("demo accounts", () => {
 describe("generated demo products (D8-A3)", () => {
   it("creates every product of the data, once", () => {
     expect(first.productsCreated).toBe(demoProductTotal);
-    expect(demoProductTotal).toBe(70);
+    expect(demoProductTotal).toBe(82);
+  });
+
+  it("stores the reduced VAT rate on dairy and the standard one on other food (decision 016)", async () => {
+    const rows = await owner
+      .select({ sku: schema.products.sku, vat: schema.products.vatRateBps })
+      .from(schema.products)
+      .where(
+        eq(schema.products.supplierOrgId, (await orgBySlug("supplier-d")).id),
+      );
+    const vat = Object.fromEntries(rows.map((r) => [r.sku, r.vat]));
+    expect(vat["DT-5003"]).toBe(700); // milk
+    expect(vat["DT-5006"]).toBe(700); // flour
+    expect(vat["DT-5001"]).toBe(2100); // meat
+    expect(vat["DT-5007"]).toBe(2100); // rice
   });
 
   it.each(Object.keys(DEMO_PRODUCTS))(

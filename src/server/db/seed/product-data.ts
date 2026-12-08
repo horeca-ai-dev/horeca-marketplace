@@ -12,7 +12,8 @@
  *   - `category` is the ltree path of a LEAF category of catalogue-data.ts
  *   - `attributes` are valid and complete for that leaf (own + inherited definitions)
  *   - prices are NET, in cents; the minimum quantity is a multiple of the order step
- *   - VAT is 21 % everywhere: none of the seeded categories holds reduced-rate goods (verify)
+ *   - VAT is 21 %, except `vatRateBps: 700` on milk, dairy and flour (decision 016; bread would be 7 % too —
+ *     the seed has none). Everything else under `food` stays at 21 % (verify before a real launch)
  *
  * Pure data — no database import (same rule as demo-data.ts and stock-data.ts).
  */
@@ -33,12 +34,21 @@ export type ProductSeed = {
   /** Net unit price in cents. */
   basePriceCents: number;
   attributes: Record<string, string | number | boolean>;
+  /** Only for reduced-rate goods (`DEMO_REDUCED_VAT_RATE_BPS`). Default: `DEMO_VAT_RATE_BPS`. */
+  vatRateBps?: number;
   /** The status the seed leaves the product in. Default: `active`. */
   status?: "draft" | "archived";
 };
 
 /** The standard Montenegrin VAT rate, in basis points (verify). */
 export const DEMO_VAT_RATE_BPS = 2100;
+
+/** The reduced rate — in the seed only for bread, flour, milk and dairy (decision 016; verify). */
+export const DEMO_REDUCED_VAT_RATE_BPS = 700;
+
+/** The VAT rate the seed gives a product. */
+export const demoVatRateBps = (product: ProductSeed): number =>
+  product.vatRateBps ?? DEMO_VAT_RATE_BPS;
 
 /** Keys are DEMO_ORGS keys (demo-data.ts), like DEMO_STOCK. */
 export const DEMO_PRODUCTS: Record<string, ProductSeed[]> = {
@@ -1091,6 +1101,163 @@ export const DEMO_PRODUCTS: Record<string, ProductSeed[]> = {
     },
   ],
 
+  // ───────────── Dobra Trpeza — food (decision 016, step 2) ─────────────
+  "supplier-d": [
+    {
+      sku: "DT-5001",
+      category: "food.meat_fish",
+      name: "Juneći but bez kosti Katun Meso, vakuum",
+      brand: "Katun Meso",
+      description: "Svježa junetina u vakuum pakovanju, komadi od 2 do 3 kg.",
+      unit: "kg",
+      minOrderQty: 5,
+      orderStep: 1,
+      basePriceCents: 1190,
+      attributes: { storage: "chilled", meat_type: "beef" },
+    },
+    {
+      sku: "DT-5002",
+      category: "food.meat_fish",
+      name: "Pileći file Katun Meso, svježi",
+      brand: "Katun Meso",
+      unit: "kg",
+      minOrderQty: 5,
+      orderStep: 1,
+      basePriceCents: 640,
+      attributes: { storage: "chilled", meat_type: "chicken" },
+    },
+    {
+      sku: "DT-5003",
+      category: "food.dairy",
+      name: "Trajno mlijeko Durmitorka 2,8 % m.m. 1 l, kutija 12 kom",
+      brand: "Durmitorka",
+      description: "Dugotrajno mlijeko, čuva se na sobnoj temperaturi.",
+      unit: "box",
+      minOrderQty: 1,
+      orderStep: 1,
+      basePriceCents: 1020,
+      vatRateBps: DEMO_REDUCED_VAT_RATE_BPS,
+      attributes: { storage: "ambient", dairy_type: "milk", fat_pct: 2.8 },
+    },
+    {
+      sku: "DT-5004",
+      category: "food.dairy",
+      name: "Jogurt Durmitorka 2,8 % m.m. 1 l",
+      brand: "Durmitorka",
+      unit: "piece",
+      minOrderQty: 6,
+      orderStep: 6,
+      basePriceCents: 105,
+      vatRateBps: DEMO_REDUCED_VAT_RATE_BPS,
+      attributes: { storage: "chilled", dairy_type: "yoghurt", fat_pct: 2.8 },
+    },
+    {
+      sku: "DT-5005",
+      category: "food.dairy",
+      name: "Sir trapist Durmitorka 45 % m.m., kolut",
+      brand: "Durmitorka",
+      description: "Polutvrdi sir u kolutu od oko 2 kg, cijena po kilogramu.",
+      unit: "kg",
+      minOrderQty: 2,
+      orderStep: 1,
+      basePriceCents: 790,
+      vatRateBps: DEMO_REDUCED_VAT_RATE_BPS,
+      attributes: { storage: "chilled", dairy_type: "cheese", fat_pct: 45 },
+      status: "draft",
+    },
+    {
+      sku: "DT-5006",
+      category: "food.dry_goods",
+      name: "Pšenično brašno T-500 Zetski Mlin 25 kg",
+      brand: "Zetski Mlin",
+      description: "Bijelo brašno za hljeb i peciva, vreća od 25 kg.",
+      unit: "pack",
+      minOrderQty: 1,
+      orderStep: 1,
+      basePriceCents: 1350,
+      vatRateBps: DEMO_REDUCED_VAT_RATE_BPS,
+      attributes: { storage: "ambient", dry_goods_type: "flour" },
+    },
+    {
+      sku: "DT-5007",
+      category: "food.dry_goods",
+      name: "Pirinač dugog zrna Zetski Mlin 5 kg",
+      brand: "Zetski Mlin",
+      unit: "pack",
+      minOrderQty: 1,
+      orderStep: 1,
+      basePriceCents: 890,
+      attributes: { storage: "ambient", dry_goods_type: "rice" },
+    },
+    {
+      sku: "DT-5008",
+      category: "food.dry_goods",
+      name: "Špageti Zetski Mlin 5 kg",
+      brand: "Zetski Mlin",
+      description: "Staro pakovanje — više se ne isporučuje.",
+      unit: "pack",
+      minOrderQty: 1,
+      orderStep: 1,
+      basePriceCents: 720,
+      attributes: { storage: "ambient", dry_goods_type: "pasta" },
+      status: "archived",
+    },
+    {
+      sku: "DT-5009",
+      category: "food.frozen",
+      name: "Smrznuti grašak Ledeni Vrt 2,5 kg",
+      brand: "Ledeni Vrt",
+      unit: "pack",
+      minOrderQty: 1,
+      orderStep: 1,
+      basePriceCents: 590,
+      attributes: { storage: "frozen", frozen_type: "vegetables" },
+    },
+    {
+      sku: "DT-5010",
+      category: "food.frozen",
+      name: "Smrznuti pomfrit Ledeni Vrt 2,5 kg",
+      brand: "Ledeni Vrt",
+      description: "Ravno rezani pomfrit 10 mm, za fritezu.",
+      unit: "pack",
+      minOrderQty: 1,
+      orderStep: 1,
+      basePriceCents: 540,
+      attributes: { storage: "frozen", frozen_type: "potato_products" },
+    },
+    {
+      sku: "DT-5011",
+      category: "food.fruit_vegetables",
+      name: "Paradajz svježi, I klasa",
+      brand: null,
+      unit: "kg",
+      minOrderQty: 5,
+      orderStep: 1,
+      basePriceCents: 180,
+      attributes: {
+        storage: "chilled",
+        produce_type: "vegetables",
+        organic: false,
+      },
+    },
+    {
+      // Out of stock in the mock (startingQty 0).
+      sku: "DT-5012",
+      category: "food.fruit_vegetables",
+      name: "Limun, I klasa",
+      brand: null,
+      unit: "kg",
+      minOrderQty: 5,
+      orderStep: 1,
+      basePriceCents: 210,
+      attributes: {
+        storage: "ambient",
+        produce_type: "fruit",
+        organic: false,
+      },
+    },
+  ],
+
   // ───────────── Multi Trade — a small mixed range ─────────────
   "multi-supplier": [
     {
@@ -1205,7 +1372,7 @@ export function toCreateProductInput(
     minOrderQty: product.minOrderQty,
     orderStep: product.orderStep,
     basePriceCents: product.basePriceCents,
-    vatRateBps: DEMO_VAT_RATE_BPS,
+    vatRateBps: demoVatRateBps(product),
     attributes: product.attributes,
   };
 }

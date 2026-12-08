@@ -11,7 +11,10 @@ import { flattenCategories, seedDefinitionsOf } from "./catalogue-data";
 import { DEMO_ORGS } from "./demo-data";
 import {
   DEMO_PRODUCTS,
+  DEMO_REDUCED_VAT_RATE_BPS,
+  DEMO_VAT_RATE_BPS,
   demoProductStatus,
+  demoVatRateBps,
   toCreateProductInput,
 } from "./product-data";
 import { DEFAULT_SETTINGS } from "./settings";
@@ -70,6 +73,34 @@ describe("generated demo products", () => {
       expect(allowed).toContain(
         toCreateProductInput(product, ANY_CATEGORY_ID).vatRateBps,
       );
+    }
+  });
+
+  it("use the reduced rate only for milk, dairy and flour (decision 016)", () => {
+    const reduced = all
+      .filter(({ product }) => demoVatRateBps(product) !== DEMO_VAT_RATE_BPS)
+      .map(({ product }) => product);
+    expect(reduced.map((p) => p.sku)).toEqual([
+      "DT-5003",
+      "DT-5004",
+      "DT-5005",
+      "DT-5006",
+    ]);
+    for (const p of reduced) {
+      expect(demoVatRateBps(p), p.sku).toBe(DEMO_REDUCED_VAT_RATE_BPS);
+      expect(
+        p.category === "food.dairy" || p.attributes.dry_goods_type === "flour",
+        p.sku,
+      ).toBe(true);
+    }
+    // And the other way round: no dairy product or flour at the standard rate.
+    for (const { product: p } of all) {
+      if (
+        p.category === "food.dairy" ||
+        p.attributes.dry_goods_type === "flour"
+      ) {
+        expect(demoVatRateBps(p), p.sku).toBe(DEMO_REDUCED_VAT_RATE_BPS);
+      }
     }
   });
 

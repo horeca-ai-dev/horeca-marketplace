@@ -24,8 +24,8 @@ import { writeCsv } from "@/server/csv/write";
 import { flattenCategories } from "./catalogue-data";
 import {
   DEMO_PRODUCTS,
-  DEMO_VAT_RATE_BPS,
   demoProductStatus,
+  demoVatRateBps,
   type ProductSeed,
 } from "./product-data";
 
@@ -98,7 +98,7 @@ function productRow(
     min_order_qty: String(product.minOrderQty),
     order_step: String(product.orderStep),
     base_price: priceText(product.basePriceCents, delimiter),
-    vat_rate_bps: String(DEMO_VAT_RATE_BPS),
+    vat_rate_bps: String(demoVatRateBps(product)),
     status: "", // empty: an existing product keeps its status
   };
   return Object.fromEntries(
