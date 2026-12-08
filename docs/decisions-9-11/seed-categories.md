@@ -43,8 +43,12 @@ food                              Hrana                  (new, decision 016 step
 ├── dry_goods 🍃                  Suvi asortiman
 ├── frozen 🍃                     Smrznuti proizvodi
 └── fruit_vegetables 🍃           Voće i povrće
+drinks                            Pića                   (new, decision 016 step 2)   position 7
+├── water_juices 🍃               Voda i sokovi
+├── coffee_tea 🍃                 Kafa i čaj
+└── alcohol 🍃                    Alkoholna pića
 ```
-`ROOT_ORDER` continues with the roots that come later, each with its products: `drinks` (7), `furniture`
+`ROOT_ORDER` continues with the roots that come later, each with its products: `furniture`
 (8), `electronics` (9), `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
 leaves and the new leaves under the roots above — is in ADR 016**, not here.
 
@@ -109,9 +113,20 @@ Inherited definitions are listed once, on the highest category they belong to.
 | frozen | `frozen_type` | Kind | enum | — | F R | vegetables, fruit, potato_products, pastry |
 | fruit_vegetables | `produce_type` | Kind | enum | — | F R | fruit, vegetables, herbs |
 | fruit_vegetables | `organic` | Organic | boolean | — | F | |
+| drinks | `packaging` | Packaging | enum | — | F R | glass_bottle, pet_bottle, can, carton, bag, box, keg |
+| water_juices | `drink_type` | Kind | enum | — | F R | still_water, sparkling_water, juice, soft_drink |
+| water_juices | `volume_ml` | Volume | number | ml | F S R | 100–20000 |
+| coffee_tea | `coffee_tea_type` | Kind | enum | — | F R | coffee_beans, ground_coffee, instant_coffee, tea |
+| coffee_tea | `weight_g` | Net weight | number | g | F S R | 10–5000 |
+| alcohol | `alcohol_type` | Kind | enum | — | F R | wine, beer, spirits, liqueur |
+| alcohol | `volume_ml` | Volume | number | ml | F S R | 20–50000 |
+| alcohol | `abv_pct` | Alcohol by volume | number | % | F S R | 0.5–80 |
 
 `material`, `power_w`, `capacity_l`, `volume_ml` and `pack_qty` appear in more than one branch. That is allowed: the
 key only has to be unique **along one path** (`refrigeration.power_w` and `bar.power_w` are separate definitions).
+Under `drinks` the volume is on `water_juices` and `alcohol`, not on the root: coffee and tea are sold by weight, and a
+required root attribute must fit every product below it. All drinks are at 2100 bps, alcohol included; excise and
+licences for alcohol are not modelled (**verify** before a real launch).
 
 ## Demo suppliers and CSV files (D6-A2)
 | Supplier | Categories | File(s) | Rows |
