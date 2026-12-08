@@ -47,9 +47,13 @@ drinks                            Pića                   (new, decision 016 ste
 ├── water_juices 🍃               Voda i sokovi
 ├── coffee_tea 🍃                 Kafa i čaj
 └── alcohol 🍃                    Alkoholna pića
+furniture                         Namještaj              (new, decision 016 step 2)   position 8
+├── tables 🍃                     Stolovi
+├── chairs 🍃                     Stolice
+├── bar_stools 🍃                 Barske stolice
+└── outdoor 🍃                    Terasni namještaj
 ```
-`ROOT_ORDER` continues with the roots that come later, each with its products: `furniture`
-(8), `electronics` (9), `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
+`ROOT_ORDER` continues with the roots that come later, each with its products: `electronics` (9), `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
 leaves and the new leaves under the roots above — is in ADR 016**, not here.
 
 `path` = the keys joined with dots, e.g. `kitchen_equipment.cooking.combi_ovens`; `slug` = path with `-` (unique).
@@ -121,12 +125,27 @@ Inherited definitions are listed once, on the highest category they belong to.
 | alcohol | `alcohol_type` | Kind | enum | — | F R | wine, beer, spirits, liqueur |
 | alcohol | `volume_ml` | Volume | number | ml | F S R | 20–50000 |
 | alcohol | `abv_pct` | Alcohol by volume | number | % | F S R | 0.5–80 |
+| furniture | `material` | Material | enum | — | F R | wood, metal, aluminium, plastic, rattan |
+| furniture | `stackable` | Stackable | boolean | — | F | |
+| tables | `table_shape` | Shape | enum | — | F R | square, rectangular, round |
+| tables | `width_cm` | Width (diameter) | number | cm | F S R | 40–300 |
+| tables | `seats` | Seats | number | pcs | F S R | 1–12 |
+| chairs | `seat_height_cm` | Seat height | number | cm | F S R | 35–60 |
+| chairs | `upholstered` | Upholstered | boolean | — | F | |
+| bar_stools | `seat_height_cm` | Seat height | number | cm | F S R | 55–90 |
+| bar_stools | `backrest` | Backrest | boolean | — | F | |
+| outdoor | `outdoor_type` | Kind | enum | — | F R | chair, armchair, table, lounger, parasol |
+| outdoor | `foldable` | Foldable | boolean | — | F | |
 
 `material`, `power_w`, `capacity_l`, `volume_ml` and `pack_qty` appear in more than one branch. That is allowed: the
 key only has to be unique **along one path** (`refrigeration.power_w` and `bar.power_w` are separate definitions).
 Under `drinks` the volume is on `water_juices` and `alcohol`, not on the root: coffee and tea are sold by weight, and a
 required root attribute must fit every product below it. All drinks are at 2100 bps, alcohol included; excise and
 licences for alcohol are not modelled (**verify** before a real launch).
+Under `furniture` the root's only required attribute is the material, which every product has; the sizes are on the
+leaves. `seat_height_cm` is defined twice, on the sibling leaves `chairs` and `bar_stools`, each with its own range
+(a bar stool's seat is higher than a chair's allowed maximum). There is no indoor / outdoor attribute: the leaf
+`outdoor` says it. Furniture is sold per piece, at 2100 bps.
 
 ## Demo suppliers and CSV files (D6-A2)
 | Supplier | Categories | File(s) | Rows |

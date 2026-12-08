@@ -53,11 +53,12 @@ One mapping line per generated SKU (a unit test in `product-data.test.ts` keeps 
 shop's product name (case and diacritics ignored), `-word` to exclude, `#id` to pin one shop product. One shop product
 goes to one SKU only, also across runs. Instead of a listing, a line can name a **Wikimedia Commons file page**
 (`https://commons.wikimedia.org/wiki/File:…`, no match) — below. `-` = no source: the product keeps the seed's dummy
-image. On 08.12.2026: 45 SKUs from the shops, 41 from Commons (the 12 food products of `DT-…` and the 11 drinks of
-`ZK-…` among them: a shop's food and drink photos show branded retail packs and bottles, and the one shop checked,
-voli.me, forbids reuse in its terms — the drinks are shown as a glass or as the raw product), 7 on the dummy
-(3 stainless prep tables, 3 chef jackets, chef trousers: no freely licensed photo shows the type clearly without
-people, under 5 MB).
+image. On 08.12.2026: 45 SKUs from the shops, 50 from Commons (the 12 food products of `DT-…`, the 11 drinks of
+`ZK-…` and 9 pieces of furniture of `BG-…` among them: a shop's food and drink photos show branded retail packs and
+bottles, and the one shop checked, voli.me, forbids reuse in its terms — the drinks are shown as a glass or as the
+raw product), 9 on the dummy (3 stainless prep tables, 3 chef jackets, chef trousers: no freely licensed photo shows
+the type clearly without people, under 5 MB; the folding banquet table `BG-7003`, a draft: the candidates showed a
+brand, a hand or another kind of table; and the archived chair `BG-7006`, which gets no image at all).
 
 **Listings, not search.** Checked on 08.12.2026: tehnomax's search (`?mod=catalog&op=thm_search`) is disallowed by its
 robots.txt; kips.me's `/pretraga` is an autocomplete endpoint that ignores the query. Both shops allow their category
@@ -71,7 +72,7 @@ thumb.wikimedia.org are not used, because that host's robots.txt redirects to an
 first, then CC BY, then CC BY-SA (2.0–4.0); anything else (GFDL alone, NC, ND) is refused, and so is a CC BY(-SA) file
 whose page names no author. `sources.json` and the contact sheet record the file page, author and licence. **All 18
 photos chosen on 08.12.2026 are CC BY or CC BY-SA: they need a credits line (author, licence, link) wherever they are
-shown publicly** — and so do 9 of the 12 food photos added later that day (2 are public domain, 1 is CC0) and 8 of the 11 drink photos (again 2 public domain, 1 CC0). The app has none, which is one more reason `SEED_IMAGES_DIR` is refused on production; staging is
+shown publicly** — and so do 9 of the 12 food photos added later that day (2 are public domain, 1 is CC0) and 8 of the 11 drink photos (again 2 public domain, 1 CC0) and 7 of the 9 furniture photos (1 public domain, 1 CC0). The app has none, which is one more reason `SEED_IMAGES_DIR` is refused on production; staging is
 not public. Photos with identifiable people are not chosen.
 
 **Check every image.** Each run writes `.seed-private/images/contact-sheet.html` (SKU, our name, the image, the shop
