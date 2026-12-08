@@ -5,6 +5,9 @@
  * decides, the OWNER of either side ends an active contract. At most one `requested` or `active` contract per
  * buyer and supplier (partial unique index `supplier_agreements_one_open_uq`).
  *
+ * Every status change goes through `transitionAgreement`, which asks the one table in
+ * `src/lib/agreements/agreement-machine.ts` (MR-B4, CLAUDE.md rule 10).
+ *
  * Two layers, as everywhere: these functions check the policy, the ownership and the status and answer with the
  * matrix's errors (another organization's contract → NotFound, wrong status → Conflict); the database checks the
  * same again — the insert policy (only `requested`, only with an approved supplier), the column grant and the guard
@@ -27,13 +30,16 @@ import {
   type AgreementPage,
   type AgreementRecord,
   type AgreementState,
-  type AgreementStatusValue,
   type EndAgreementInput,
   type GetAgreementInput,
   type ListAgreementsInput,
   type RejectAgreementInput,
   type RequestAgreementInput,
 } from "@/lib/schemas/agreement";
+import {
+  nextAgreementStatus,
+  type AgreementEvent,
+} from "@/lib/agreements/agreement-machine";
 import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { warnIfEmptyRead } from "@/server/db/rls-debug";
@@ -289,8 +295,7 @@ export async function acceptAgreement(
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.accept");
   const input = parseInput(acceptAgreementSchema, rawInput);
-  return decide(tx, actor, input.agreementId, {
-    status: "active",
+  return decide(tx, actor, input.agreementId, "accept", {
     paymentTermDays: input.paymentTermDays ?? null,
     supplierNote: input.supplierNote,
   });
@@ -304,8 +309,7 @@ export async function rejectAgreement(
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.reject");
   const input = parseInput(rejectAgreementSchema, rawInput);
-  return decide(tx, actor, input.agreementId, {
-    status: "rejected",
+  return decide(tx, actor, input.agreementId, "reject", {
     paymentTermDays: null,
     supplierNote: input.supplierNote,
   });
@@ -319,11 +323,9 @@ export async function endAgreement(
 ): Promise<AgreementRecord> {
   assertCan(actor, "agreement.end");
   const input = parseInput(endAgreementSchema, rawInput);
-  await lockOwn(tx, actor, input.agreementId, "active");
-  await tx
-    .update(supplierAgreements)
-    .set({ status: "ended", endedAt: sql`now()` })
-    .where(eq(supplierAgreements.id, input.agreementId));
+  await transitionAgreement(tx, actor, input.agreementId, "end", {
+    endedAt: sql`now()`,
+  });
   return loadRecord(tx, input.agreementId);
 }
 
@@ -332,21 +334,14 @@ async function decide(
   tx: Tx,
   actor: Actor,
   agreementId: string,
-  decision: {
-    status: "active" | "rejected";
-    paymentTermDays: number | null;
-    supplierNote: string | null;
-  },
+  event: "accept" | "reject",
+  decision: { paymentTermDays: number | null; supplierNote: string | null },
 ): Promise<AgreementRecord> {
-  await lockOwn(tx, actor, agreementId, "requested");
-  await tx
-    .update(supplierAgreements)
-    .set({
-      ...decision,
-      decidedByUserId: actor.userId,
-      decidedAt: sql`now()`,
-    })
-    .where(eq(supplierAgreements.id, agreementId));
+  await transitionAgreement(tx, actor, agreementId, event, {
+    ...decision,
+    decidedByUserId: actor.userId,
+    decidedAt: sql`now()`,
+  });
   await enqueue(tx, "email.send", {
     template: "agreement-decided",
     id: agreementId,
@@ -354,16 +349,28 @@ async function decide(
   return loadRecord(tx, agreementId);
 }
 
+/** The columns a change writes besides the status (which only the table decides). */
+type ChangeColumns = {
+  paymentTermDays?: number | null;
+  supplierNote?: string | null;
+  decidedByUserId?: string;
+  decidedAt?: SQL;
+  endedAt?: SQL;
+};
+
 /**
- * Locks the actor's own contract for the change (`FOR UPDATE`: two clicks at once are decided one after the other,
- * and the second one sees the first one's status). Another organization's contract, or none → NotFound; own, but
- * not in the status the change needs → Conflict.
+ * Every status change of a contract (accept, reject, end) — the one place that asks the table (CLAUDE.md rule 10,
+ * `src/lib/agreements/agreement-machine.ts`). Locks the actor's own contract (`FOR UPDATE`: two clicks at once are
+ * decided one after the other, and the second one sees the first one's status). Another organization's contract, or
+ * none → NotFound; a change the table refuses from this status → Conflict. Then writes the status the table answered,
+ * together with the change's own columns.
  */
-async function lockOwn(
+async function transitionAgreement(
   tx: Tx,
   actor: Actor,
   agreementId: string,
-  needed: AgreementStatusValue,
+  event: AgreementEvent,
+  columns: ChangeColumns,
 ): Promise<void> {
   const [row] = await tx
     .select({ status: supplierAgreements.status })
@@ -371,12 +378,17 @@ async function lockOwn(
     .where(and(eq(supplierAgreements.id, agreementId), ownSide(actor)))
     .for("update");
   if (!row) throw new NotFound();
-  if (row.status !== needed) {
+  const step = nextAgreementStatus(row.status, event, actor.orgType);
+  if (!step.ok) {
     throw new Conflict(
       "The contract has changed its status in the meantime. Reload the page and try again.",
-      { reason: "AGREEMENT_STATE_INVALID" },
+      { reason: step.reason },
     );
   }
+  await tx
+    .update(supplierAgreements)
+    .set({ ...columns, status: step.to })
+    .where(eq(supplierAgreements.id, agreementId));
 }
 
 const alreadyOpen = () =>
