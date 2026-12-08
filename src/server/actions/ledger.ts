@@ -15,7 +15,8 @@
  * The three record actions answer `{ balanceCents }` — the supplier's balance after the entry; the page is read
  * again for everything else. `setDefaultCommissionRateAction` answers `{ rateBps }`. Errors reach the client as
  * `{ serverError: { code, message, reason? } }` (safe-action.ts): NOT_FOUND (not a supplier; a buyer or a supplier
- * calling), CONFLICT with `PAYOUT_EXCEEDS_BALANCE` (a payout above the supplier's balance at that moment).
+ * calling), CONFLICT with `PAYOUT_EXCEEDS_BALANCE` (a payout above the supplier's balance at that moment) or
+ * `COMMISSION_PAYMENT_EXCEEDS_DEBT` (a commission payment above what the supplier owes at that moment).
  */
 import {
   recordAdjustmentSchema,
