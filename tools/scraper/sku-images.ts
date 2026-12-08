@@ -22,6 +22,13 @@ import { z } from "zod";
 import type { PoliteClient } from "./client";
 import { MAX_PAGES_PER_LISTING } from "./crawl";
 import { imageBaseName, imageExtension, MAX_IMAGE_BYTES } from "./images";
+import {
+  chooseLicence,
+  COMMONS_ORIGIN,
+  isFilePage,
+  needsCredit,
+  parseCommonsFile,
+} from "./sources/commons";
 import type { ListingPage, Log, ParsedProduct, Source } from "./types";
 
 export type Match = {
@@ -93,7 +100,16 @@ export function parseMapping(
     } catch {
       return void errors.push(`${at}: "${page}" is not a URL (or "-")`);
     }
-    if (url.protocol !== "https:" || !origins.has(url.origin)) {
+    if (url.origin === COMMONS_ORIGIN) {
+      if (!isFilePage(url.href)) {
+        return void errors.push(
+          `${at}: a Commons line names a file page (/wiki/File:…)`,
+        );
+      }
+      if (match !== "") {
+        return void errors.push(`${at}: a Commons file page takes no match`);
+      }
+    } else if (url.protocol !== "https:" || !origins.has(url.origin)) {
       return void errors.push(`${at}: ${url.origin} is not a known shop`);
     }
     lines.push({ sku, name, page: url.href, match: parseMatch(match) });
@@ -139,6 +155,10 @@ const recordSchema = z.object({
   imageUrl: z.string(),
   page: z.string(),
   savedAt: z.string(),
+  /** Freely licensed photos (Wikimedia Commons) only: the credit their licence may require. */
+  author: z.string().optional(),
+  licence: z.string().optional(),
+  licenceUrl: z.string().nullable().optional(),
 });
 
 export const manifestSchema = z.object({
@@ -266,23 +286,16 @@ export async function downloadSkuImages(
       manifest.failures[sku] = { page, reason, at: now().toISOString() };
       result.failed += 1;
     };
-    const source = sourceByOrigin.get(new URL(page).origin);
-    if (!source) {
-      fail("not a known shop");
-      continue;
-    }
-    const taken = new Set(
-      [...takenBy].filter(([, owner]) => owner !== sku).map(([key]) => key),
-    );
-    const found = await findOnListing(read, page, (products) =>
-      pick(products, line.match, source.id, taken),
-    );
+    const taken = new Map([...takenBy].filter(([, owner]) => owner !== sku));
+    const found = isFilePage(page)
+      ? await commonsTarget(client, page, taken)
+      : await listingTarget(read, sourceByOrigin, line, taken);
     if (!found.ok) {
       fail(found.reason);
       continue;
     }
-    const product = found.value;
-    const got = await client.getImage(product.imageUrl!, MAX_IMAGE_BYTES);
+    const target = found.value;
+    const got = await client.getImage(target.imageUrl, MAX_IMAGE_BYTES);
     if (!got.ok) {
       fail(`image: ${got.reason}`);
       continue;
@@ -300,23 +313,100 @@ export async function downloadSkuImages(
     }
     files.set(sku, [file]);
     for (const [key, owner] of takenBy) if (owner === sku) takenBy.delete(key);
-    takenBy.set(
-      imageBaseName({ source: source.id, sourceId: product.sourceId }),
-      sku,
-    );
+    takenBy.set(imageBaseName(target), sku);
     manifest.images[sku] = {
       file,
-      source: source.id,
-      sourceId: product.sourceId,
-      shopName: product.name,
-      productUrl: product.url,
-      imageUrl: product.imageUrl!,
+      ...target,
       page,
       savedAt: now().toISOString(),
     };
     delete manifest.failures[sku];
-    log(`saved ${file} ← ${source.id} ${product.sourceId} "${product.name}"`);
+    log(
+      `saved ${file} ← ${target.source} ${target.sourceId} "${target.shopName}"`,
+    );
     result.saved += 1;
   }
   return result;
+}
+
+// ───────────── what to download for one line ─────────────
+
+/** The record of a saved image, without file, page and date. */
+type Target = Omit<SkuManifest["images"][string], "file" | "page" | "savedAt">;
+type Found = { ok: true; value: Target } | { ok: false; reason: string };
+
+/** A shop listing: the first fitting product that no other SKU has. */
+async function listingTarget(
+  read: PageReader,
+  sourceByOrigin: ReadonlyMap<string, Source>,
+  line: SkuLine,
+  taken: ReadonlyMap<string, string>,
+): Promise<Found> {
+  const source = sourceByOrigin.get(new URL(line.page!).origin);
+  if (!source) return { ok: false, reason: "not a known shop" };
+  const found = await findOnListing(read, line.page!, (products) =>
+    pick(products, line.match, source.id, new Set(taken.keys())),
+  );
+  if (!found.ok) return found;
+  const p = found.value;
+  return {
+    ok: true,
+    value: {
+      source: source.id,
+      sourceId: p.sourceId,
+      shopName: p.name,
+      productUrl: p.url,
+      imageUrl: p.imageUrl!,
+    },
+  };
+}
+
+/**
+ * A Wikimedia Commons file page: its original, if a licence we accept covers it (CC0 / public domain first, CC BY or
+ * CC BY-SA as fallback — sources/commons.ts), the page names an author, and the file is not over the size limit.
+ */
+async function commonsTarget(
+  client: PoliteClient,
+  page: string,
+  taken: ReadonlyMap<string, string>,
+): Promise<Found> {
+  const got = await client.get(page);
+  if (!got.ok) return got;
+  const file = parseCommonsFile(got.body, page);
+  if (!file)
+    return { ok: false, reason: "no link to the original on the file page" };
+  const owner = taken.get(
+    imageBaseName({ source: "commons", sourceId: file.title }),
+  );
+  if (owner) return { ok: false, reason: `already the photo of ${owner}` };
+  const licence = chooseLicence(file.licences);
+  if (!licence) {
+    const named = file.licences.map((l) => l.short).join(", ") || "none found";
+    return { ok: false, reason: `licence not accepted: ${named}` };
+  }
+  if (needsCredit(licence) && !file.author) {
+    return {
+      ok: false,
+      reason: `${licence.short} needs credit, but the page names no author`,
+    };
+  }
+  if (file.sizeBytes !== null && file.sizeBytes > MAX_IMAGE_BYTES) {
+    return {
+      ok: false,
+      reason: `original larger than ${MAX_IMAGE_BYTES} bytes`,
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      source: "commons",
+      sourceId: file.title,
+      shopName: file.title,
+      productUrl: page,
+      imageUrl: file.imageUrl,
+      author: file.author,
+      licence: licence.short,
+      licenceUrl: licence.url,
+    },
+  };
 }

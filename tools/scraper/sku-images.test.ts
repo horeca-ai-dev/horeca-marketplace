@@ -1,4 +1,5 @@
 /** Shop photos by SKU (issue 313): fake fetch, fake clock, a temporary directory — no network, no .seed-private/. */
+import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -66,6 +67,10 @@ function setup(pages: Record<string, FakeResponse | Error>) {
   const clock = fakeClock();
   const fetch = fakeFetch(clock, {
     [`${ORIGIN}/robots.txt`]: { body: "" },
+    "https://commons.wikimedia.org/robots.txt": {
+      body: "User-agent: *\nDisallow: /w/",
+    },
+    "https://upload.wikimedia.org/robots.txt": { body: "" },
     ...pages,
   });
   const log = () => {};
@@ -266,6 +271,83 @@ describe("downloadSkuImages", () => {
   });
 });
 
+describe("Wikimedia Commons lines", () => {
+  const FILE_A =
+    "https://commons.wikimedia.org/wiki/File:Primjer_servirka_01.jpg";
+  const FILE_B =
+    "https://commons.wikimedia.org/wiki/File:Primjer_servirka_02.jpg";
+  const ORIGINAL =
+    "https://upload.wikimedia.org/wikipedia/commons/a/ab/Primjer_servirka_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original";
+  const page = readFileSync(
+    new URL("./fixtures/commons-file.html.txt", import.meta.url),
+    "utf8",
+  );
+
+  it("accept a file page without a match; refuse a category page or a match", () => {
+    expect(parseMapping(`AB-1\tSalveta\t${FILE_A}\n`, ORIGINS).errors).toEqual(
+      [],
+    );
+    expect(
+      parseMapping(
+        "AB-1\tx\thttps://commons.wikimedia.org/wiki/Category:Napkins\nAB-2\tx\t" +
+          `${FILE_A}\tsalveta\n`,
+        ORIGINS,
+      ).errors,
+    ).toEqual([
+      "line 1: a Commons line names a file page (/wiki/File:…)",
+      "line 2: a Commons file page takes no match",
+    ]);
+  });
+
+  it("save the original with author and the preferred licence, and never give one file to two SKUs", async () => {
+    const { run, manifest } = setup({
+      [FILE_A]: { body: page },
+      [ORIGINAL]: { bytes: JPEG },
+    });
+    const result = await run(
+      `AB-1\tSalveta\t${FILE_A}\nAB-2\tSalveta 2\t${FILE_A}\n`,
+    );
+    expect(result).toEqual({ saved: 1, existing: 0, failed: 1 });
+    expect(manifest.images["AB-1"]).toMatchObject({
+      file: "AB-1.jpg",
+      source: "commons",
+      sourceId: "File:Primjer_servirka_01.jpg",
+      author: "Marko & Ana Primjer",
+      licence: "CC BY 2.5",
+      licenceUrl: "https://creativecommons.org/licenses/by/2.5/deed.en",
+    });
+    expect(manifest.failures["AB-2"]?.reason).toBe("already the photo of AB-1");
+  });
+
+  it.each([
+    [
+      "only GFDL",
+      page.replace(/CC BY-SA 3\.0|CC BY 2\.5 /g, "GFDL"),
+      "licence not accepted: GFDL, GFDL, GFDL",
+    ],
+    [
+      "a credit licence without an author",
+      page.replace(/id="fileinfotpl&#95;aut"/, 'id="x"'),
+      "CC BY 2.5 needs credit, but the page names no author",
+    ],
+    [
+      "an original over 5 MB",
+      page.replace("1.5 MB", "6.2 MB"),
+      `original larger than ${5 * 1024 * 1024} bytes`,
+    ],
+  ])(
+    "refuse a file with %s, before requesting the image",
+    async (_name, body, reason) => {
+      const { run, manifest, fetch } = setup({ [FILE_B]: { body } });
+      await run(`AB-1\tSalveta\t${FILE_B}\n`);
+      expect(manifest.failures["AB-1"]?.reason).toBe(reason);
+      expect(fetch.calls.some((c) => c.url.startsWith("https://upload."))).toBe(
+        false,
+      );
+    },
+  );
+});
+
 describe("renderContactSheet", () => {
   it("shows each SKU with its image and source, escapes shop text, and explains the missing ones", async () => {
     await writeFile(path.join(dir, "AB-1.jpg"), "x");
@@ -284,6 +366,19 @@ describe("renderContactSheet", () => {
       imageUrl: `${ORIGIN}/img/1.webp`,
       page: LISTING,
       savedAt: "2026-12-08T12:00:00Z",
+    };
+    manifest.images["AB-3"] = {
+      file: "AB-3.jpg",
+      source: "commons",
+      sourceId: "File:X.jpg",
+      shopName: "File:X.jpg",
+      productUrl: "https://commons.wikimedia.org/wiki/File:X.jpg",
+      imageUrl: "https://upload.wikimedia.org/x.jpg",
+      page: "https://commons.wikimedia.org/wiki/File:X.jpg",
+      savedAt: "2026-12-08T12:00:00Z",
+      author: "Ana <A>",
+      licence: "CC BY-SA 4.0",
+      licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
     };
     manifest.failures["AB-2"] = {
       page: LISTING,
@@ -306,5 +401,8 @@ describe("renderContactSheet", () => {
       "the seed uses it — delete the file to keep the dummy",
     );
     expect(html).toContain("not downloaded yet");
+    expect(html).toContain(
+      'author: Ana &lt;A&gt; · licence: <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>',
+    );
   });
 });

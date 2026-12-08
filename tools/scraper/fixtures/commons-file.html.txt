@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html class="client-nojs" lang="en" dir="ltr">
+<head><meta charset="UTF-8"><title>File:Primjer servirka 01.jpg - Wikimedia Commons</title></head>
+<body>
+<!-- Fictional file. The markup structure mirrors a Commons file page as of 08.12.2026. -->
+<div class="fullImageLink" id="file"><a href="https://upload.wikimedia.org/wikipedia/commons/a/ab/Primjer_servirka_01.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=index&amp;utm_content=original"><img alt="File:Primjer servirka 01.jpg" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Primjer_servirka_01.jpg/960px-Primjer_servirka_01.jpg" width="960" height="720"></a></div>
+<div class="fullMedia"><bdi dir="ltr"><a href="https://upload.wikimedia.org/wikipedia/commons/a/ab/Primjer_servirka_01.jpg" class="internal" title="Primjer servirka 01.jpg">Original file</a></bdi> <span class="fileInfo">(3,000 × 2,000 pixels, file size: 1.5 MB, MIME type: <span class="mime-type">image/jpeg</span>)</span></div>
+<div class="hproduct commons-file-information-table">
+<table class="fileinfotpl-type-information vevent" dir="ltr">
+<tbody><tr>
+<td id="fileinfotpl&#95;desc" class="fileinfo-paramfield" lang="en">Description</td>
+<td class="description">Presavijena platnena salveta na stolu</td>
+</tr>
+<tr>
+<td id="fileinfotpl&#95;aut" class="fileinfo-paramfield" lang="en">Author</td>
+<td> <a href="/wiki/User:Primjer" title="User:Primjer">Marko &amp; Ana Primjer</a></td>
+</tr>
+</tbody></table>
+</div>
+<div class="mw-heading mw-heading2"><h2 id="Licensing">Licensing</h2></div>
+<table class="layouttemplate licensetpl" lang="en"><tbody><tr><td>
+GNU Free Documentation License
+<span class="licensetpl&#95;short" style="display:none;">GFDL</span>
+<span class="licensetpl&#95;link&#95;req" style="display:none;">true</span>
+<span class="licensetpl&#95;attr&#95;req" style="display:none;">true</span>
+</td></tr></tbody></table>
+<div class="responsive-license-cc layouttemplate licensetpl" dir="ltr" lang="en">
+<span class="licensetpl&#95;link" style="display:none;">https://creativecommons.org/licenses/by-sa/3.0/deed.en</span>
+<span class="licensetpl&#95;short" style="display:none;">CC BY-SA 3.0</span>
+<span class="licensetpl&#95;long" style="display:none;">Creative Commons Attribution-Share Alike 3.0</span>
+<span class="licensetpl&#95;link&#95;req" style="display:none;">true</span>
+<span class="licensetpl&#95;attr&#95;req" style="display:none;">true</span>
+</div>
+<div class="layouttemplate licensetpl" lang="en">
+<span class="licensetpl&#95;link" style="display:none;">https://creativecommons.org/licenses/by/2.5/deed.en</span>
+<span class="licensetpl&#95;short" style="display:none;">CC BY 2.5 </span>
+<span class="licensetpl&#95;attr&#95;req" style="display:none;">true</span>
+</div>
+<div id="catlinks"><ul><li><a href="/wiki/Category:Textile_napkins" title="Category:Textile napkins">Textile napkins</a></li></ul></div>
+</body>
+</html>
