@@ -8,6 +8,11 @@
  * Why keys and not the server's text: the server's messages are English; users read Montenegrin.
  */
 import type { z } from "zod";
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import type { ConflictReason } from "@/server/domain/errors";
 
 export const ACCOUNT_FIELDS = ["name", "email", "password"] as const;
@@ -81,18 +86,18 @@ export type ActionFailure =
       formKey: FormErrorKey;
     };
 
-export function mapActionError(
-  error: { code: string; message: string; reason?: ConflictReason } | undefined,
-): ActionFailure {
+/**
+ * One failure (src/lib/actions/classify.ts) → what the auth form does. Every code is a case: a new one fails lint.
+ * (`HandledFailure` is the classifier's; `ActionFailure` here is this file's own answer type.)
+ */
+export function authActionFailure(failure: HandledFailure): ActionFailure {
   const unknown: ActionFailure = {
     reason: "UNKNOWN",
     formKey: "auth.errors.form.generic",
   };
-  if (!error) return unknown;
-
-  switch (error.code) {
+  switch (failure.code) {
     case "CONFLICT":
-      switch (error.reason) {
+      switch (failure.reason) {
         case "TAX_ID_TAKEN":
           return { reason: "TAX_ID_TAKEN", field: "taxId" };
         case "EMAIL_TAKEN":
@@ -102,8 +107,6 @@ export function mapActionError(
         default:
           return unknown;
       }
-    case "UNAUTHENTICATED":
-      return { reason: "UNAUTHENTICATED" };
     // The registration actions answer 403 for one reason only: REGISTRATION_OPEN=false.
     case "FORBIDDEN":
       return {
@@ -112,9 +115,26 @@ export function mapActionError(
       };
     case "VALIDATION":
       return { reason: "VALIDATION", formKey: "auth.errors.form.validation" };
-    default:
+    // No answer (network), NOT_FOUND (no action here answers it), or an unexpected server error.
+    case "NOT_FOUND":
+    case "NETWORK":
+    case "INTERNAL":
       return unknown;
   }
+}
+
+export function mapActionError(
+  error: { code: string; message: string; reason?: ConflictReason } | undefined,
+): ActionFailure {
+  // Only the serverError is passed in: without one, the classifier answers NETWORK (as before: UNKNOWN).
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult({
+    serverError: error,
+  } as ActionResultLike<unknown>);
+  // Without data this is never a success; the old code answered such a result like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { reason: "UNAUTHENTICATED" };
+  return authActionFailure(failure);
 }
 
 /** Better Auth's client error for POST /sign-in/email → the login form's message. */
