@@ -478,6 +478,8 @@ describe("running the seed again", () => {
     expect(second).toMatchObject({
       categoriesInserted: 0,
       attributesInserted: 0,
+      categoriesRenamed: 0,
+      categoriesReordered: 0,
       settingsInserted: 0,
       usersCreated: 0,
       organizationsCreated: 0,

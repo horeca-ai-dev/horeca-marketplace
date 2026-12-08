@@ -1,6 +1,11 @@
 /** The seed data obeys the catalogue rules (decision 10) — no database needed. */
 import { describe, expect, it } from "vitest";
-import { CATEGORY_TREE, flattenCategories } from "./catalogue-data";
+import {
+  CATEGORY_TREE,
+  flattenCategories,
+  PREVIOUS_SEED,
+  ROOT_ORDER,
+} from "./catalogue-data";
 
 const flat = flattenCategories(CATEGORY_TREE);
 const leaves = flat.filter((c) => c.isLeaf);
@@ -21,6 +26,54 @@ describe("catalogue seed data", () => {
     expect(flat.filter((c) => c.depth === 1)).toHaveLength(6);
     expect(leaves).toHaveLength(17);
     expect(flat.flatMap((c) => c.attributes)).toHaveLength(46);
+  });
+
+  it("names the roots by the kind of supplier and orders them by ROOT_ORDER (decision 016)", () => {
+    const roots = flat
+      .filter((c) => c.depth === 1)
+      .sort((a, b) => a.position - b.position);
+    expect(roots.map((c) => [c.position, c.path, c.name])).toEqual([
+      [0, "kitchen_equipment", "Ugostiteljska oprema"],
+      [1, "refrigeration", "Hlađenje"],
+      [2, "bar", "Bar oprema"],
+      [3, "tableware", "Stolno posuđe i pribor"],
+      [4, "hygiene_cosmetics", "Higijena i čišćenje"],
+      [5, "textiles", "Hotelski tekstil"],
+    ]);
+    // The roots that come later already have their place, after the existing ones.
+    expect(ROOT_ORDER.slice(6)).toEqual([
+      "food",
+      "drinks",
+      "furniture",
+      "electronics",
+      "home_appliances_decor",
+      "wood",
+      "metal",
+    ]);
+    expect(new Set(ROOT_ORDER).size).toBe(ROOT_ORDER.length);
+  });
+
+  it("refuses a root that has no place in ROOT_ORDER", () => {
+    expect(() =>
+      flattenCategories([
+        { key: "unlisted", name: "x", attributes: [], children: [] },
+      ]),
+    ).toThrow(/ROOT_ORDER/);
+  });
+
+  it("lists as previous values only what really changed, for categories that exist", () => {
+    const byPath = new Map(flat.map((c) => [c.path, c]));
+    for (const previous of PREVIOUS_SEED) {
+      const now = byPath.get(previous.path);
+      expect(now, previous.path).toBeDefined();
+      if (previous.name !== undefined)
+        expect(previous.name, previous.path).not.toBe(now!.name);
+      if (previous.position !== undefined)
+        expect(previous.position, previous.path).not.toBe(now!.position);
+    }
+    expect(new Set(PREVIOUS_SEED.map((p) => p.path)).size).toBe(
+      PREVIOUS_SEED.length,
+    );
   });
 
   it("is at most 3 levels deep, and the deepest branch exists", () => {
@@ -78,6 +131,7 @@ describe("catalogue seed data", () => {
     );
     expect(byPath.get("tableware.glasses")).toBe("Čaše");
     expect(byPath.get("textiles.tablecloths")).toBe("Stolnjaci");
+    expect(byPath.get("kitchen_equipment.cooking")).toBe("Termička obrada");
     const english = /\b(Kitchen|Refrigeration|Tableware|Textiles|Detergents)\b/;
     for (const c of flat) expect(c.name).not.toMatch(english);
   });
