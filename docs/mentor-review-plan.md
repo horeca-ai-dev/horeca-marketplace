@@ -93,11 +93,15 @@ tracker for the programme's tasks; these items are ticked **here**.
   if one is missing; there is no supplier suspend service in the MVP, so nothing calls the supplier sync — say so in
   README → Known limitations. *Done when* deactivating a category removes its products within one job run, and the
   limitation is written down. *Done (issue 304), another way than written above (decided 08.12): **category activity is NOT part of visibility** — decided 05.12 (D14-A3, README → Known limitations): a deactivated category leaves the tree, the pickers and the filter, its products stay visible and orderable. So the new test in `search-sync.test.ts` proves the opposite of the line above: after a deactivation the category job re-syncs every product below it and they stay in the index (a sync that hid them fails it). The reindex re-checking stale documents was already tested (`search-index.test.ts`: a reindex removes a document that is no longer visible; `pruneIndex` asks Postgres first). README now says that there is no supplier suspend / reinstate service, so a status changed in the database reaches the index at the nightly reindex.*
-- [ ] **MR-B5** (A · 3h · Low) **One form-submit helper instead of thirteen copies.** `useActionForm(action, form,
+- [x] **MR-B5** (A · 3h · Low) **One form-submit helper instead of thirteen copies.** `useActionForm(action, form,
   { onSuccess, fieldMap })` + `classifyActionResult()`; export the error-code union and switch on it exhaustively
   (with MR-C1's lint rule). Migrate the forms the review lists (`location-form.tsx`, `company-profile.tsx`,
   `decide-dialog.tsx`, `request-agreement.tsx`, `checkout-screen.tsx`, the `lib/*/errors.ts` /
   `form-errors.ts` maps). *Done when* a new form needs no copied handler and an unknown error code is a type error.
+  *Done (issue 308): `classifyActionResult()` → `useActionSubmit()` → `useActionForm()`, logic in
+  `src/lib/actions/submit.ts`. Left for later: the forms and callers outside the review's list still copy the handler
+  (`register-form`, `company-form`, `product-form`, create-supplier, the archive-location / category-name /
+  cancel-sub-order dialogs, the ledger dialogs, row and button callers) and their `mapX(result)` wrappers stay.*
 - [x] **MR-E1** (A · 2h · Medium) **Staging cannot deploy production; web cannot change the index.** One SSH deploy
   key per environment, each forced to its own command (`deploy/deploy.sh staging|production`), each stored in its
   GitHub Environment; a narrower Tailscale identity if possible. Meilisearch: a search-only key for web, a scoped key
