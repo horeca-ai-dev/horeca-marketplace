@@ -12,6 +12,12 @@
  *   CONFLICT without          → the shared "it changed meanwhile" message
  *   UNAUTHENTICATED           → the caller sends the user to the login page
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
+
 const CHECKOUT_CONFLICT_REASONS = [
   "DELIVERY_LOCATION_ARCHIVED",
   "SAME_COMPANY",
@@ -29,31 +35,42 @@ export type CheckoutActionFailure =
 
 type ActionErrorLike = { code: string; reason?: string };
 
-export function mapCheckoutActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+/** One failure (src/lib/actions/classify.ts) → the checkout's message. Every code is a case: a new one fails lint. */
+export function checkoutFailure(
+  failure: HandledFailure,
 ): CheckoutActionFailure {
   const failed = (key: CheckoutErrorKey) => ({ kind: "failed", key }) as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("checkout.errors.generic");
-  if (result.validationErrors) return failed("checkout.errors.invalid");
-  const error = result.serverError;
-  switch (error?.code) {
+  switch (failure.code) {
     case "VALIDATION":
       return failed("checkout.errors.invalid");
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     case "NOT_FOUND":
       return failed("checkout.errors.locationGone");
     case "FORBIDDEN":
       return failed("checkout.errors.forbidden");
     case "CONFLICT": {
-      const reason = CHECKOUT_CONFLICT_REASONS.find((r) => r === error.reason);
+      const reason = CHECKOUT_CONFLICT_REASONS.find(
+        (r) => r === failure.reason,
+      );
       return failed(
         reason ? `errors.conflict.reason.${reason}` : "errors.conflict.message",
       );
     }
-    default:
+    case "NETWORK":
+    case "INTERNAL":
       return failed("checkout.errors.generic");
   }
+}
+
+export function mapCheckoutActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): CheckoutActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return checkoutFailure(failure);
 }
