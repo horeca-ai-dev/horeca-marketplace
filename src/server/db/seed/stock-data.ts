@@ -95,6 +95,21 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "HT-3019", startingQty: 1200 },
     { sku: "HT-3020", startingQty: 400 },
   ],
+  // Dobra Trpeza — food: kilograms and packs, restocked often.
+  "supplier-d": [
+    { sku: "DT-5001", startingQty: 80 },
+    { sku: "DT-5002", startingQty: 120 },
+    { sku: "DT-5003", startingQty: 200 },
+    { sku: "DT-5004", startingQty: 300 },
+    { sku: "DT-5005", startingQty: 40 },
+    { sku: "DT-5006", startingQty: 150 },
+    { sku: "DT-5007", startingQty: 90 },
+    { sku: "DT-5008", startingQty: 30 },
+    { sku: "DT-5009", startingQty: 110 },
+    { sku: "DT-5010", startingQty: 140 },
+    { sku: "DT-5011", startingQty: 250 },
+    { sku: "DT-5012", startingQty: 0 },
+  ],
   // Multi Trade — a small mixed range (the same leaf categories as the others: two suppliers per leaf).
   "multi-supplier": [
     { sku: "MT-4001", startingQty: 30 },

@@ -22,10 +22,24 @@ function effectiveKeys(path: string): string[] {
 }
 
 describe("catalogue seed data", () => {
-  it("has 6 roots, 17 leaves and 46 attribute definitions", () => {
-    expect(flat.filter((c) => c.depth === 1)).toHaveLength(6);
-    expect(leaves).toHaveLength(17);
-    expect(flat.flatMap((c) => c.attributes)).toHaveLength(46);
+  it("has 7 roots, 22 leaves and 54 attribute definitions", () => {
+    expect(flat.filter((c) => c.depth === 1)).toHaveLength(7);
+    expect(leaves).toHaveLength(22);
+    expect(flat.flatMap((c) => c.attributes)).toHaveLength(54);
+  });
+
+  it("has the root Hrana with the five leaves of decision 016, slugs from the paths", () => {
+    expect(
+      flat
+        .filter((c) => c.parentPath === "food")
+        .map((c) => [c.slug, c.name, c.isLeaf]),
+    ).toEqual([
+      ["food-meat_fish", "Meso i riba", true],
+      ["food-dairy", "Mliječni proizvodi", true],
+      ["food-dry_goods", "Suvi asortiman", true],
+      ["food-frozen", "Smrznuti proizvodi", true],
+      ["food-fruit_vegetables", "Voće i povrće", true],
+    ]);
   });
 
   it("names the roots by the kind of supplier and orders them by ROOT_ORDER (decision 016)", () => {
@@ -39,10 +53,10 @@ describe("catalogue seed data", () => {
       [3, "tableware", "Stolno posuđe i pribor"],
       [4, "hygiene_cosmetics", "Higijena i čišćenje"],
       [5, "textiles", "Hotelski tekstil"],
+      [6, "food", "Hrana"],
     ]);
     // The roots that come later already have their place, after the existing ones.
-    expect(ROOT_ORDER.slice(6)).toEqual([
-      "food",
+    expect(ROOT_ORDER.slice(7)).toEqual([
       "drinks",
       "furniture",
       "electronics",
