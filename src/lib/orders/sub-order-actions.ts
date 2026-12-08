@@ -28,6 +28,11 @@ import type {
   SubOrderStatus,
   SubOrderTransition,
 } from "@/lib/schemas/order";
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import { SUB_ORDER_TRANSITIONS } from "@/lib/schemas/order";
 import type { PurchaseMode } from "@/lib/schemas/checkout";
 import {
@@ -107,33 +112,42 @@ const isConflictReason = (
 ): reason is TransitionConflictReason =>
   reason !== undefined && Object.hasOwn(CONFLICT_REASONS, reason);
 
-export function mapTransitionActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+/** One failure (src/lib/actions/classify.ts) → the sub-order buttons' message. Every code is a case: a new one fails lint. */
+export function transitionFailure(
+  failure: HandledFailure,
 ): TransitionActionFailure {
   const failed = (key: TransitionErrorKey, stale = false) =>
     ({ kind: "failed", key, stale }) as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("subOrderActions.errors.generic");
-  if (result.validationErrors) return failed("subOrderActions.errors.invalid");
-  const error = result.serverError;
-  switch (error?.code) {
+  switch (failure.code) {
     case "VALIDATION":
       return failed("subOrderActions.errors.invalid");
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     case "NOT_FOUND":
       return failed("subOrderActions.errors.notFound", true);
     case "FORBIDDEN":
       return failed("errors.forbidden.message");
     case "CONFLICT":
-      return isConflictReason(error.reason)
+      return isConflictReason(failure.reason)
         ? failed(
-            `errors.conflict.reason.${error.reason}`,
-            CONFLICT_REASONS[error.reason],
+            `errors.conflict.reason.${failure.reason}`,
+            CONFLICT_REASONS[failure.reason],
           )
         : failed("errors.conflict.message", true);
-    default:
+    case "NETWORK":
+    case "INTERNAL":
       return failed("subOrderActions.errors.generic");
   }
+}
+
+export function mapTransitionActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): TransitionActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return transitionFailure(failure);
 }
