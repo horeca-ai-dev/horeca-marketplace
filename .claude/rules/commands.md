@@ -27,6 +27,7 @@ pnpm search:reindex      # rebuild Meilisearch from Postgres
 pnpm samples:csv         # regenerate the sample import CSVs in docs/samples/csv/ from the seed products
 pnpm invoice:preview [out.html]   # D13-A1: the fixture pro-forma as one HTML file (default: the system temp dir, /tmp/horeca-invoice-preview.html) — open in Chromium, print preview
 pnpm exec tsx tools/scraper/cli.ts --contact you@example.com   # D11-A3 scraper: ~40 products each from two shops → .seed-private/scraped/ (never committed; tools/scraper/README.md)
+pnpm exec tsx tools/scraper/cli.ts --contact you@example.com --images-only   # issue 313: only the missing product images of the existing JSON → .seed-private/scraped/images/ (local and staging only, never production)
 SMOKE_BASE_URL=… SMOKE_BASIC_AUTH_USER=… SMOKE_BASIC_AUTH_PASS=… scripts/smoke-g0.sh   # G0 smoke test (CI runs it after each staging deploy)
 SMOKE_BASE_URL=https://horeca.bogdandelic.online scripts/smoke-production.sh   # read-only production smoke (CI, after each production deploy)
 scripts/next-version.sh <sha>   # next release tag from the Conventional Commits (CI release job)
