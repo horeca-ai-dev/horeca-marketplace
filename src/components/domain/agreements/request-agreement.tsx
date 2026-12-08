@@ -18,6 +18,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Field } from "@/components/domain/form/field";
+import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,10 +31,9 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  mapAgreementActionError,
+  agreementFailure,
   type AgreementErrorKey,
 } from "@/lib/agreements/errors";
-import { loadPage } from "@/lib/auth/load-page";
 import { requestAgreementAction } from "@/server/actions/agreements";
 
 /** `requestAgreementSchema`: the note's limit. */
@@ -51,8 +51,25 @@ export function RequestAgreement({
   const noteId = useId();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<AgreementErrorKey | null>(null);
+  const { submit, pending } = useActionSubmit(requestAgreementAction, {
+    onSuccess() {
+      setOpen(false);
+      setNote("");
+      notify.success(t("agreements.request.sent", { name: supplierName }));
+      router.refresh();
+    },
+    onFailure(failure) {
+      const { key, stale } = agreementFailure(failure);
+      if (stale) {
+        setOpen(false);
+        notify.error(t(key));
+        router.refresh();
+        return;
+      }
+      setError(key);
+    },
+  });
 
   function change(next: boolean) {
     if (pending) return;
@@ -60,36 +77,10 @@ export function RequestAgreement({
     setOpen(next);
   }
 
-  async function submit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
-    setPending(true);
     setError(null);
-    const result = await requestAgreementAction({
-      supplierOrgId,
-      buyerNote: note,
-    }).catch(() => undefined);
-    if (result?.data) {
-      setPending(false);
-      setOpen(false);
-      setNote("");
-      notify.success(t("agreements.request.sent", { name: supplierName }));
-      router.refresh();
-      return;
-    }
-    const failure = mapAgreementActionError(result);
-    if (failure.kind === "unauthenticated") {
-      loadPage("/login");
-      return;
-    }
-    setPending(false);
-    if (failure.stale) {
-      setOpen(false);
-      notify.error(t(failure.key));
-      router.refresh();
-      return;
-    }
-    setError(failure.key);
+    void submit({ supplierOrgId, buyerNote: note });
   }
 
   return (
@@ -99,7 +90,7 @@ export function RequestAgreement({
       </Button>
       <Dialog open={open} onOpenChange={change}>
         <DialogContent closeLabel={t("agreements.request.cancel")}>
-          <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+          <form onSubmit={onSubmit} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>
                 {t("agreements.request.title", { name: supplierName })}
