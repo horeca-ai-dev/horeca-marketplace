@@ -92,10 +92,11 @@ async function productData(options: SeedOptions): Promise<{
   scraped?: ScrapedSeeds["counts"];
 }> {
   const images = new Map<string, ImageFile>();
-  // The SKU images are shop photos too (tools/scraper/sku-images.ts): local and staging only (issue 313).
+  // The SKU images are shop photos and CC BY / BY-SA photos from Wikimedia Commons that need a credits line the app
+  // does not have (tools/scraper/sku-images.ts): local and staging only (issue 313).
   if (options.appEnv === "production" && options.imagesDir !== undefined) {
     throw new Error(
-      "SEED_IMAGES_DIR is set: the shops' photos are not used on production — unset it",
+      "SEED_IMAGES_DIR is set: its photos (shops; Commons ones that need credit) are not used on production — unset it",
     );
   }
   if (options.imagesDir !== undefined) {
