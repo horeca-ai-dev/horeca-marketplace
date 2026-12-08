@@ -14,6 +14,12 @@
  *   CONFLICT without          → the shared "it changed meanwhile" message
  *   UNAUTHENTICATED           → the caller sends the user to the login page
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
+
 const AGREEMENT_CONFLICT_REASONS = [
   "AGREEMENT_ALREADY_OPEN",
   "AGREEMENT_STATE_INVALID",
@@ -36,33 +42,44 @@ export type AgreementActionFailure =
 
 type ActionErrorLike = { code: string; reason?: string };
 
-export function mapAgreementActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+/** One failure (src/lib/actions/classify.ts) → the contract dialog's message. Every code is a case: a new one fails lint. */
+export function agreementFailure(
+  failure: HandledFailure,
 ): AgreementActionFailure {
   const failed = (key: AgreementErrorKey, stale = false) =>
     ({ kind: "failed", key, stale }) as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("agreements.errors.generic");
-  if (result.validationErrors) return failed("agreements.errors.invalid");
-  const error = result.serverError;
-  switch (error?.code) {
+  switch (failure.code) {
     case "VALIDATION":
       return failed("agreements.errors.invalid");
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     case "NOT_FOUND":
       return failed("agreements.errors.notFound", true);
     case "FORBIDDEN":
       return failed("agreements.errors.forbidden");
     case "CONFLICT": {
-      const reason = AGREEMENT_CONFLICT_REASONS.find((r) => r === error.reason);
+      const reason = AGREEMENT_CONFLICT_REASONS.find(
+        (r) => r === failure.reason,
+      );
       return failed(
         reason ? `errors.conflict.reason.${reason}` : "errors.conflict.message",
         true,
       );
     }
-    default:
+    case "NETWORK":
+    case "INTERNAL":
       return failed("agreements.errors.generic");
   }
+}
+
+export function mapAgreementActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): AgreementActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return agreementFailure(failure);
 }
