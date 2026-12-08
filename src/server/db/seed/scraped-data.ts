@@ -14,6 +14,8 @@
  *     attributes the name does not give is SKIPPED with a reason, and the seed logs it.
  *   - Every product is checked with the same two schemas the product services use (shared product schema +
  *     category attribute schema) before the seed tries to create it, so one bad product never aborts the seed.
+ *   - Complete products only (issue 313): when the seed passes the image files it found, a product without one is
+ *     SKIPPED (`no image file`). Production passes none — the shops' photos are not used there — and keeps the dummies.
  */
 import { z } from "zod";
 import { createProductSchema } from "@/lib/schemas/product";
@@ -46,6 +48,11 @@ export const scrapedFileSchema = z.object({
 });
 export type ScrapedFile = z.infer<typeof scrapedFileSchema>;
 type ScrapedProduct = z.infer<typeof scrapedProductSchema>;
+
+/** The image file's name without extension, as the scraper writes it (tools/scraper/images.ts → imageBaseName). */
+export const scrapedImageKey = (
+  p: Pick<ScrapedProduct, "source" | "sourceId">,
+) => `${p.source}-${p.sourceId}`;
 
 // ── Mapping tables ──
 
@@ -197,6 +204,8 @@ export type ScrapedSeeds = {
   skipped: SkippedScraped[];
   /** Per source: how many were mapped and how many skipped. */
   counts: Record<string, { mapped: number; skipped: number }>;
+  /** SKU → image key (`scrapedImageKey`), for every mapped product when image keys were given. */
+  imageKeyBySku: Record<string, string>;
 };
 
 const ANY_CATEGORY_ID = "00000000-0000-4000-8000-000000000000";
@@ -253,13 +262,25 @@ function toSeed(
   return { supplier: supplier.key, seed };
 }
 
-export function toScrapedSeeds(files: readonly ScrapedFile[]): ScrapedSeeds {
+/**
+ * `imageKeys`: the image files there are (`scrapedImageKey`). Given = a product without one is skipped;
+ * undefined = no image rule (production, where the shops' photos are not used).
+ */
+export function toScrapedSeeds(
+  files: readonly ScrapedFile[],
+  imageKeys?: ReadonlySet<string>,
+): ScrapedSeeds {
   const leaves = new Set(
     flattenCategories()
       .filter((c) => c.isLeaf)
       .map((c) => c.path),
   );
-  const out: ScrapedSeeds = { products: {}, skipped: [], counts: {} };
+  const out: ScrapedSeeds = {
+    products: {},
+    skipped: [],
+    counts: {},
+    imageKeyBySku: {},
+  };
   const seen = new Set<string>();
 
   for (const file of files) {
@@ -285,6 +306,14 @@ export function toScrapedSeeds(files: readonly ScrapedFile[]): ScrapedSeeds {
         continue;
       }
       seen.add(result.seed.sku);
+      if (imageKeys) {
+        const key = scrapedImageKey(p);
+        if (!imageKeys.has(key)) {
+          skip("no image file");
+          continue;
+        }
+        out.imageKeyBySku[result.seed.sku] = key;
+      }
       (out.products[result.supplier] ??= []).push(result.seed);
       count.mapped += 1;
     }

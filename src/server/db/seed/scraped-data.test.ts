@@ -8,6 +8,7 @@ import {
   mergeProductSeeds,
   packOf,
   scrapedFileSchema,
+  scrapedImageKey,
   toScrapedSeeds,
   volumesMl,
   type ScrapedFile,
@@ -164,6 +165,32 @@ describe("toScrapedSeeds", () => {
       [iceMaker.sourceId, expect.stringContaining("output_kg_24h")],
       [plate.sourceId, expect.stringContaining("diameter_mm")],
     ]);
+  });
+
+  it("with image files given, seeds only complete products: one without its image is skipped", () => {
+    const withImage = product("tehnomax", "bar.blenders", "Blender A 1,5l");
+    const without = product("tehnomax", "bar.blenders", "Blender B 2l");
+    const { products, skipped, counts, imageKeyBySku } = toScrapedSeeds(
+      [file("tehnomax", [withImage, without])],
+      new Set([scrapedImageKey(withImage), "tehnomax-1"]),
+    );
+    const sku = `GO-T${withImage.sourceId}`;
+    expect(products["supplier-a"]!.map((p) => p.sku)).toEqual([sku]);
+    expect(imageKeyBySku).toEqual({ [sku]: `tehnomax-${withImage.sourceId}` });
+    expect(skipped).toEqual([
+      expect.objectContaining({
+        sourceId: without.sourceId,
+        reason: "no image file",
+      }),
+    ]);
+    expect(counts).toEqual({ tehnomax: { mapped: 1, skipped: 1 } });
+  });
+
+  it("without image files (production), keeps the products and gives no image keys", () => {
+    const p = product("tehnomax", "bar.blenders", "Blender C 1,5l");
+    const result = toScrapedSeeds([file("tehnomax", [p])]);
+    expect(result.products["supplier-a"]).toHaveLength(1);
+    expect(result.imageKeyBySku).toEqual({});
   });
 
   it("skips an unknown source, a missing or non-leaf category, a value out of range and a duplicate", () => {
