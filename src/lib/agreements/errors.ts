@@ -12,13 +12,9 @@
  *   CONFLICT with a reason    → the reason's own text (a second request; a request already decided; a
  *                               contract already ended)
  *   CONFLICT without          → the shared "it changed meanwhile" message
- *   UNAUTHENTICATED           → the caller sends the user to the login page
+ *   UNAUTHENTICATED           → never reaches this map: the submit hook sends the user to the login page
  */
-import {
-  classifyActionResult,
-  type ActionResultLike,
-  type HandledFailure,
-} from "@/lib/actions/classify";
+import type { HandledFailure } from "@/lib/actions/classify";
 
 const AGREEMENT_CONFLICT_REASONS = [
   "AGREEMENT_ALREADY_OPEN",
@@ -31,21 +27,17 @@ export type AgreementErrorKey =
   | `errors.conflict.reason.${AgreementConflictReason}`
   | "errors.conflict.message";
 
-export type AgreementActionFailure =
-  | { kind: "unauthenticated" }
-  | {
-      kind: "failed";
-      key: AgreementErrorKey;
-      /** The page shows something that is no longer true (already requested / decided): read it again. */
-      stale: boolean;
-    };
-
-type ActionErrorLike = { code: string; reason?: string };
+export type AgreementActionFailure = {
+  kind: "failed";
+  key: AgreementErrorKey;
+  /** The page shows something that is no longer true (already requested / decided): read it again. */
+  stale: boolean;
+};
 
 /** One failure (src/lib/actions/classify.ts) → the contract dialog's message. Every code is a case: a new one fails lint. */
 export function agreementFailure(
   failure: HandledFailure,
-): Extract<AgreementActionFailure, { kind: "failed" }> {
+): AgreementActionFailure {
   const failed = (key: AgreementErrorKey, stale = false) =>
     ({ kind: "failed", key, stale }) as const;
   switch (failure.code) {
@@ -68,18 +60,4 @@ export function agreementFailure(
     case "INTERNAL":
       return failed("agreements.errors.generic");
   }
-}
-
-export function mapAgreementActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
-): AgreementActionFailure {
-  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
-  const outcome = classifyActionResult(
-    result as ActionResultLike<unknown> | undefined,
-  );
-  // A result with data never reaches a map; the old code answered it like no answer.
-  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
-  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
-  return agreementFailure(failure);
 }
