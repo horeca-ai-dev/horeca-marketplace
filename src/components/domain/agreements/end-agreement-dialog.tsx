@@ -16,6 +16,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,10 +28,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  mapAgreementActionError,
+  agreementFailure,
   type AgreementErrorKey,
 } from "@/lib/agreements/errors";
-import { loadPage } from "@/lib/auth/load-page";
 import { endAgreementAction } from "@/server/actions/agreements";
 
 export type EndTarget = {
@@ -50,40 +50,35 @@ function EndForm({
 }) {
   const t = useTranslations();
   const router = useRouter();
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<AgreementErrorKey | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (pending) return;
-    setError(null);
-    setPending(true);
-    const result = await endAgreementAction({
-      agreementId: target.agreementId,
-    }).catch(() => undefined);
-    if (result?.data) {
+  const { submit, pending } = useActionSubmit(endAgreementAction, {
+    onSuccess() {
       notify.success(t("agreements.end.done", { name: target.name }));
       onClose();
       router.refresh();
-      return;
-    }
-    const failure = mapAgreementActionError(result);
-    if (failure.kind === "unauthenticated") {
-      loadPage("/login");
-      return;
-    }
-    setPending(false);
-    if (failure.stale) {
-      notify.error(t(failure.key));
-      onClose();
-      router.refresh();
-      return;
-    }
-    setError(failure.key);
+      // The dialog closes with this form in it: the button stays pending until it is gone.
+      return "leaving";
+    },
+    onFailure(failure) {
+      const { key, stale } = agreementFailure(failure);
+      if (stale) {
+        notify.error(t(key));
+        onClose();
+        router.refresh();
+        return;
+      }
+      setError(key);
+    },
+  });
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    void submit({ agreementId: target.agreementId });
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="grid gap-4">
+    <form onSubmit={onSubmit} className="grid gap-4">
       <DialogHeader>
         <DialogTitle>
           {t("agreements.end.title", { name: target.name })}
