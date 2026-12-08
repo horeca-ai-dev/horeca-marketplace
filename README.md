@@ -189,7 +189,7 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | `DATABASE_URL` | App login `horeca_app` (web, and worker jobs acting for a user) — not owner, so RLS applies |
 | `DATABASE_WORKER_URL` | Worker login `horeca_worker` — **worker container only**; system context for jobs acting for no user |
 | `DATABASE_MIGRATE_URL` | Owner login `horeca_owner` — migrate container only |
-| `MEILI_HOST`, `MEILI_API_KEY` | Meilisearch (server-side only, never sent to the browser) |
+| `MEILI_HOST`, `MEILI_API_KEY` | Meilisearch (server-side only, never sent to the browser). Locally the key is the master key; on the servers `deploy/compose.yml` passes web a search-only key and the worker an index-writing key under this name (Deployment → Meilisearch keys) |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Better Auth |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE` | **Web and worker only** (not migrate). Media storage (product images, invoice PDFs) via the S3 API — Garage locally (`http://127.0.0.1:3900`, region `garage`, bucket `horeca-media`, path-style `true`); on the server the internal Garage service |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The app's key (read/write on that one bucket only), printed once by `scripts/garage-setup.sh` |
@@ -369,7 +369,7 @@ flowchart LR
   - **Manual override:** Actions → Deploy → **Run workflow** on `main` (`workflow_dispatch`) deploys the head of `main` **without waiting for CI**. Use it only when CI is known green for that commit or cannot run; other branches build an image but never deploy.
   - The trigger names the CI workflow by its `name: CI` — renaming it stops every deploy without an error.
 - **Migrations** run as a one-off `migrate` container using Drizzle's runtime migrator.
-- **Deploy** over SSH as the dedicated `deploy` user running `deploy.sh <env> <sha>`. The server is reachable only through Tailscale, so the deploy job first joins the tailnet with the official **Tailscale GitHub Action** (`tailscale/github-action@v4`) using **Tailscale federated identity (workload identity federation)** — no long-lived Tailscale secret. The workflow sets `permissions: id-token: write` and passes `oauth-client-id`, `audience` and `tags: tag:ci`. The federated credential trusts only GitHub jobs whose subject matches `repo:horeca-ai-dev@360824986/horeca-marketplace@1470667672:environment:*` (the deploy jobs in the `staging` / `production` Environments). The tailnet grant allows `tag:ci` only `tcp:22` on the server's Tailscale IP. GitHub stores the SSH key (secret) and `TS_OAUTH_CLIENT_ID` + `TS_AUDIENCE` (identifiers, not sensitive) per Environment.
+- **Deploy** over SSH as the dedicated `deploy` user running `deploy.sh <env> <sha>`. The server is reachable only through Tailscale, so the deploy job first joins the tailnet with the official **Tailscale GitHub Action** (`tailscale/github-action@v4`) using **Tailscale federated identity (workload identity federation)** — no long-lived Tailscale secret. The workflow sets `permissions: id-token: write` and passes `oauth-client-id`, `audience` and `tags: tag:ci`. The federated credential trusts only GitHub jobs whose subject matches `repo:horeca-ai-dev@360824986/horeca-marketplace@1470667672:environment:*` (the deploy jobs in the `staging` / `production` Environments). The tailnet grant allows `tag:ci` only `tcp:22` on the server's Tailscale IP. GitHub stores the SSH key (secret) and `TS_OAUTH_CLIENT_ID` + `TS_AUDIENCE` (identifiers, not sensitive) per Environment. **Each Environment has its own SSH key**, and the server lets each key deploy only its own environment (mentor review E1; "One-time server setup" step 4): the staging job cannot deploy production.
 - **E2E on staging:** a smoke test after every deploy; the full suite before each gate. Playwright runs from GitHub against the staging URL; basic-auth credentials are a GitHub Environment secret; tests create unique data per run.
 - **Dependabot:** security updates only.
 
@@ -411,7 +411,7 @@ flowchart LR
 | File | Installed on the server as | What it does |
 |---|---|---|
 | `.github/workflows/deploy.yml` | — | CI green on a push to `main` (`workflow_run`; or a manual `workflow_dispatch`) → build + push `ghcr.io/horeca-ai-dev/horeca-marketplace:<sha>` → join the tailnet → `ssh deploy@… "staging <sha>"` → `scripts/smoke-g0.sh` → **approval** (Environment `production`) → `ssh deploy@… "production <sha>"` → `scripts/smoke-production.sh` → `scripts/next-version.sh` → tag + GitHub Release |
-| `deploy/deploy.sh` | `/opt/horeca/bin/deploy.sh` (root, 755) | the forced command of the deploy key: `staging <sha>` = pull → Postgres up (waits) → Meilisearch, Mailpit, Garage, mock-services up (never waited for) → migrate (one-off) → `up` web + worker → wait ≤ 90 s for `/api/health` 200 (**no 200 → the previous `deployed-sha` is started again and the script exits 1**) → write `deployed-sha` → prune images (keep 5 SHAs); `staging-reset <sha>` = the same after `down --volumes` (**deletes all staging data**, Garage's bucket and key included — run the Garage setup again afterwards, see below; the Postgres init script runs only on an empty volume, so this is also how changed DB passwords take effect; no seed entry yet → staging starts empty); `production <sha>` = pull → Postgres up → **pre-deploy `pg_dump`** → the same steps (never a reset; `staging-reset` stays staging-only). Log: `/opt/horeca/<env>/deploy.log`; current SHA: `/opt/horeca/<env>/deployed-sha` |
+| `deploy/deploy.sh` | `/opt/horeca/bin/deploy.sh` (root, 755) | the forced command of both deploy keys, each with its scope (`--only staging` / `--only production` in `authorized_keys`): a request for the other environment, or from a key line without a scope, is refused before anything runs. `staging <sha>` = pull → Postgres up (waits) → Meilisearch, Mailpit, Garage, mock-services up (never waited for) → migrate (one-off) → `up` web + worker → wait ≤ 90 s for `/api/health` 200 (**no 200 → the previous `deployed-sha` is started again and the script exits 1**) → write `deployed-sha` → prune images (keep 5 SHAs); `staging-reset <sha>` = the same after `down --volumes` (**deletes all staging data**, Garage's bucket and key included — run the Garage setup again afterwards, see below; the Postgres init script runs only on an empty volume, so this is also how changed DB passwords take effect; no seed entry yet → staging starts empty); `production <sha>` = pull → Postgres up → **pre-deploy `pg_dump`** → the same steps (never a reset; `staging-reset` stays staging-only). Log: `/opt/horeca/<env>/deploy.log`; current SHA: `/opt/horeca/<env>/deployed-sha` |
 | `deploy/compose.yml` + `deploy/postgres/init/` + `deploy/garage/garage.toml` | `/opt/horeca/deploy/` (same relative paths) | one Compose file for both environments; project `horeca-<APP_ENV>` (`horeca-staging` / `horeca-production`); values from `/opt/horeca/<env>/.env`. Services: web, worker, Postgres, Meilisearch, Mailpit, Garage (`dxflrs/garage:v2.5.0`, no ports, 128m, volumes `garage-meta` / `garage-data`); one-offs `migrate` (profile `migrate`) and `media-backup` (`rclone/rclone:1.75.2`, profile `backup`) |
 | `scripts/garage-setup.sh` | `/opt/horeca/bin/garage-setup.sh` (root, 755) | once per environment (and after every `staging-reset`): Garage layout, bucket `horeca-media`, app key with read/write on it — prints `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` **once**; safe to repeat |
 | `deploy/env.staging.example`, `deploy/env.production.example` | templates for `/opt/horeca/<env>/.env` (deploy, 600) | every key; hosts are the Compose service names; production: ports 3102 / 8127, `REGISTRATION_OPEN=false`, its own secrets |
@@ -430,7 +430,34 @@ flowchart LR
 
 **Not covered by G0:** the Server Action running as `horeca_app` with the RLS context set — the smoke user has no organization (only our registration creates one; form D4-A3). Proven by the D4/D5 RLS tests.
 
-**Meilisearch:** for now the app uses the master key (`MEILI_API_KEY` = `MEILI_MASTER_KEY`). TODO when search lands: a scoped key.
+### Meilisearch keys (mentor review E1)
+On the servers nothing but the Meilisearch container has the master key. `deploy/compose.yml` gives each app container its own key as `MEILI_API_KEY`, both limited to the index `products` and without an expiry date:
+
+| `.env` line | Container | Actions | Used for |
+|---|---|---|---|
+| `MEILI_SEARCH_KEY` | web | `search` | `searchProducts()` (`POST /multi-search`) — the only call web makes; the health check's `GET /health` sends no key |
+| `MEILI_WORKER_KEY` | worker | `documents.add`, `documents.get`, `documents.delete`, `settings.update`, `indexes.create`, `tasks.get` | the sync jobs, the nightly reindex and `node dist/search-reindex.mjs` (run in the worker container): settings, add / list / delete documents, wait for the task; `indexes.create` because the first write on an empty volume creates the index |
+
+`migrate` and the seed never call Meilisearch (the seed only enqueues `search.sync` jobs for the worker), so they need no key. The web key cannot change settings or documents and the worker key cannot search — `tests/integration/search-keys.test.ts` proves both against a real Meilisearch, with these action lists.
+
+**Creating the keys** (once per environment, and again after every `staging-reset`): Meilisearch has no published port, so the keys API is called with `curl` **inside its container**, which reads the master key from its own environment — the master key never appears on a command line of the host. Each command appends its line to the environment's `.env` (the file must end with a newline; an admin user runs them):
+
+```
+E=staging
+sudo docker exec horeca-$E-meilisearch-1 sh -c 'curl -fsS -X POST http://127.0.0.1:7700/keys -H "Authorization: Bearer $MEILI_MASTER_KEY" -H "Content-Type: application/json" --data-binary "{\"uid\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"horeca-web\",\"actions\":[\"search\"],\"indexes\":[\"products\"],\"expiresAt\":null}"' | sed -n -E 's/.*"key":"([^"]+)".*/MEILI_SEARCH_KEY=\1/p' | sudo -u deploy tee -a /opt/horeca/$E/.env >/dev/null
+sudo docker exec horeca-$E-meilisearch-1 sh -c 'curl -fsS -X POST http://127.0.0.1:7700/keys -H "Authorization: Bearer $MEILI_MASTER_KEY" -H "Content-Type: application/json" --data-binary "{\"uid\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"horeca-worker\",\"actions\":[\"documents.add\",\"documents.get\",\"documents.delete\",\"settings.update\",\"indexes.create\",\"tasks.get\"],\"indexes\":[\"products\"],\"expiresAt\":null}"' | sed -n -E 's/.*"key":"([^"]+)".*/MEILI_WORKER_KEY=\1/p' | sudo -u deploy tee -a /opt/horeca/$E/.env >/dev/null
+sudo grep -cE '^MEILI_(SEARCH|WORKER)_KEY=[0-9a-f]{64}$' /opt/horeca/$E/.env
+```
+
+The last line must print `2`. Then redeploy (or `up -d --force-recreate web worker` as `deploy`) so the containers get the keys. List the keys: `GET /keys`, delete one: `DELETE /keys/<uid>`, both the same way with the master key.
+
+- **The uids are fixed on purpose.** A key's value is HMAC-SHA256 of its uid with the master key (checked by the same test), so the same uid under the same master key gives the same value again.
+- **After `staging-reset`** the keys are gone with the Meilisearch volume: until they are created again, **search answers 403 while `/api/health` still says `ok`** (it only asks Meilisearch's `/health`) and the worker's sync jobs fail and retry. Run the two `docker exec … curl` commands again with `>/dev/null` in place of the `| sed … | tee …` part (the values are the same, the `.env` lines stay); nothing needs a restart. Not automated in `deploy.sh`.
+- **A changed master key** invalidates both keys: create them again and replace the two `.env` lines.
+- **Check on a server** (prints `search 200 settings 403`):
+  ```
+  sudo docker exec horeca-$E-web-1 node -e 'const h={Authorization:"Bearer "+process.env.MEILI_API_KEY,"Content-Type":"application/json"};const u=process.env.MEILI_HOST+"/indexes/products/";Promise.all([fetch(u+"search",{method:"POST",headers:h,body:"{}"}),fetch(u+"settings",{method:"PATCH",headers:h,body:"{}"})]).then(r=>console.log("search",r[0].status,"settings",r[1].status))'
+  ```
 
 ### Laptop fallback (demo, D14-AB1)
 If the server or the network fails during the demo, the **same image as production** runs on one computer with `deploy/compose.yml` and the generated seed (no scraped products). Compose project `horeca-laptop`, its own volumes — the local dev services (`docker-compose.dev.yml`) and their data are not touched. Tested on 06.12.2026 (Windows, Git Bash, Docker Desktop; image of v0.24.0): health all `ok`, a card order paid on the hosted page, its pro-forma PDF and the e-mails in Mailpit. About 2 GB of memory; the image is ≈ 2 GB to pull. *Not tested without a network.*
@@ -452,8 +479,7 @@ lc up --detach web worker
 curl -s http://127.0.0.1:3101/api/health            # every check "ok"
 docker run --rm --network horeca-laptop_default --env-file deploy/.env.laptop \
   ghcr.io/horeca-ai-dev/horeca-marketplace:$IMAGE_TAG node dist/seed.mjs
-docker run --rm --network horeca-laptop_default --env-file deploy/.env.laptop \
-  ghcr.io/horeca-ai-dev/horeca-marketplace:$IMAGE_TAG node dist/search-reindex.mjs
+lc exec -T worker node dist/search-reindex.mjs       # in the worker container: it has the search key
 ```
 The worker then needs about two minutes for the images, the seeded orders' PDFs and e-mails.
 
@@ -472,11 +498,11 @@ Environment **`staging`** (Settings → Environments; deployment branches: `main
 |---|---|
 | `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE` | from the Tailscale federated-identity credential (identifiers, not sensitive) |
 | `DEPLOY_HOST` | the server's Tailscale IP or MagicDNS name (never in the repo) |
-| `DEPLOY_SSH_KEY` | private half of the deploy key (ed25519, no passphrase) |
+| `DEPLOY_SSH_KEY` | private half of the **staging** deploy key (ed25519, no passphrase) — on the server it may run only `staging` and `staging-reset` |
 | `DEPLOY_KNOWN_HOSTS` | the server's host-key line for `DEPLOY_HOST` (`ssh-keyscan`, fingerprint checked on the server) |
 | `STAGING_BASIC_AUTH_USER`, `STAGING_BASIC_AUTH_PASS` | the staging Nginx basic-auth login (used by the smoke test) |
 
-Environment **`production`** (deployment branches: `main` only; **required reviewers** = both team members — the approval gate; "prevent self-review" off, so either member can approve) with the **same five deploy secrets** as staging: `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE`, `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (same server, same forced-command key; the federated credential's `environment:*` subject already covers it). No basic-auth secrets: the production smoke test needs none. The `release` job uses only the workflow token (`contents: write`); a tag-protection ruleset on `v*` would have to allow GitHub Actions.
+Environment **`production`** (deployment branches: `main` only; **required reviewers** = both team members — the approval gate; "prevent self-review" off, so either member can approve) with the same five deploy secret **names** as staging: `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` with the same values (same server; the federated credential's `environment:*` subject already covers it) and **its own `DEPLOY_SSH_KEY`** — the private half of the **production** deploy key, which may run only `production <sha>`. A secret of one Environment is visible only to the jobs that name that Environment, so the staging jobs never see the production key. No basic-auth secrets: the production smoke test needs none. The `release` job uses only the workflow token (`contents: write`); a tag-protection ruleset on `v*` would have to allow GitHub Actions.
 
 GHCR: the image package `horeca-marketplace` is **public** (the server pulls without a login).
 
@@ -485,9 +511,15 @@ Done already: user `deploy` (docker group), `/opt/horeca/{staging,production,bin
 1. Packages: `apt install curl apache2-utils` (curl for `deploy.sh`'s health wait, `htpasswd`).
 2. Deploy files: copy `deploy/compose.yml` → `/opt/horeca/deploy/compose.yml`, `deploy/postgres/init/01-roles.sh` → `/opt/horeca/deploy/postgres/init/` (world-readable: the Postgres container reads it), `deploy.sh` + `backup.sh` → `/opt/horeca/bin/` (root:root, 755).
 3. Secrets: `/opt/horeca/staging/.env` from `deploy/env.staging.example` with generated values (`chown deploy: … && chmod 600`); `/opt/horeca/staging` owned by `deploy` (lock, log, `deployed-sha`).
-4. Deploy key: `ssh-keygen -t ed25519 -N '' -C horeca-ci-deploy -f horeca-deploy` (on a laptop); append to `~deploy/.ssh/authorized_keys`: `command="/opt/horeca/bin/deploy.sh",restrict ssh-ed25519 AAAA… horeca-ci-deploy`.
+4. Deploy keys, **one per environment** (mentor review E1) — on a laptop, outside the repository: `ssh-keygen -t ed25519 -N '' -C horeca-ci-deploy-staging -f horeca-deploy-staging` and the same with `production`. Append both public keys to `~deploy/.ssh/authorized_keys`, each forced to the script **with its scope**:
+   ```
+   command="/opt/horeca/bin/deploy.sh --only staging",restrict ssh-ed25519 AAAA… horeca-ci-deploy-staging
+   command="/opt/horeca/bin/deploy.sh --only production",restrict ssh-ed25519 AAAA… horeca-ci-deploy-production
+   ```
+   The private halves go into the `DEPLOY_SSH_KEY` secret of the GitHub Environment of the same name, then the files are deleted. What the job sends (`staging <sha>`) arrives as `$SSH_ORIGINAL_COMMAND`; `--only` comes from this file, so the key's holder cannot change it. `deploy.sh` refuses a request for the other environment and every SSH request of a line without `--only`. Check: `ssh -i horeca-deploy-staging deploy@<host> "production <40 hex>"` → `this SSH key may not deploy that environment`, exit 2.
 5. Nginx: map → `conf.d`, site → `sites-available` (fill in the two Tailscale IPs) + symlink in `sites-enabled`; `htpasswd -c -B /etc/nginx/htpasswd/horeca-staging <user>` (root:www-data, 640). Because the site listens on the Tailscale address only, Nginx must be able to start before `tailscaled` is up at boot: `net.ipv4.ip_nonlocal_bind = 1` in `/etc/sysctl.d/` (then `sysctl --system`). `nginx -t && systemctl reload nginx`; `ss -ltnp | grep 8081` must show only the Tailscale address.
 6. Backups: `/var/backups/horeca` owned by `deploy`; `deploy/cron.example` → `/etc/cron.d/horeca-backup` (production line stays commented until D5-A1).
+   Meilisearch keys: after the first deploy (Meilisearch must be running), create the two scoped keys — "Meilisearch keys" above; until then the placeholders from the template keep Compose happy and search answers 403.
 7. Garage (D5-A5, decision 013; per environment — production the same with `production` paths):
    1. `.env`: add `GARAGE_RPC_SECRET` (`openssl rand -hex 32`), `GARAGE_ADMIN_TOKEN` (any random string), the `S3_*` keys from `deploy/env.staging.example` with the **placeholder** key pair (Compose needs every key set, even to start Garage). Do this **before** copying the new `compose.yml`, or every `docker compose` call on it fails.
    2. Copy `deploy/garage/garage.toml` → `/opt/horeca/deploy/garage/garage.toml` (world-readable) and `scripts/garage-setup.sh` → `/opt/horeca/bin/` (root:root, 755).
@@ -502,7 +534,7 @@ Done already: user `deploy` (docker group), `/opt/horeca/{staging,production,bin
    5. The old `horeca-<env>_media` volume is no longer used; remove it with `docker volume rm` once you have checked it is empty.
 
 ### One-time server setup (production)
-Same server, same `deploy` user and key; as an admin user:
+Same server and `deploy` user, **its own deploy key** (step 4 above) and its own Meilisearch keys ("Meilisearch keys" above, with `E=production`, after the first deploy); as an admin user:
 1. Files: `deploy/restore-test.sh` → `/opt/horeca/bin/` (root:root, 755); re-copy `deploy.sh`, `backup.sh` and `compose.yml` (drift rule above). `/opt/horeca/production` owned by `deploy`.
 2. Secrets: `/opt/horeca/production/.env` from `deploy/env.production.example` — **every secret new** (never staging's), placeholder S3 key pair for now; `chown deploy: … && chmod 600`.
 3. Nginx: `deploy/nginx/horeca-production.conf.example` → `/etc/nginx/sites-available/horeca-production` (fill in the two Tailscale IPs, **no** `default_server`) + symlink; `htpasswd -c -B /etc/nginx/htpasswd/horeca-production-mail <user>` (root:www-data, 640); `nginx -t && systemctl reload nginx`.
@@ -632,6 +664,8 @@ Set by the app itself, so they are the same in local, staging and production and
 
 ## Known limitations *(keep honest; update before the demo)*
 - No HSTS header: TLS ends at an external proxy we do not control (Server & infrastructure → Security headers).
+- Deploy keys (mentor review E1): each environment has its own SSH key and `deploy.sh` refuses the other environment, but both keys log in as the same Unix user `deploy` (docker group) — the separation is that script's check, not the operating system's. The **Tailscale identity is shared**: both deploy jobs join as `tag:ci` through one federated credential (`environment:*`) and both must reach the same server on `tcp:22`, so a tag per environment would separate nothing on the network. Two credentials with exact `environment:staging` / `environment:production` subjects would only stop a newly created GitHub Environment from joining the tailnet — not done.
+- After a `staging-reset` search answers 403 until the two Meilisearch keys are created again by hand, and `/api/health` does not show it (Deployment → Meilisearch keys).
 - No real payments, payouts or licensing; **holding third-party funds is a regulated activity** and needs legal review before any real launch.
 - No fiscalization (Montenegrin Tax Administration); VAT rates and PIB rules are configuration and must be verified before real use.
 - Single currency (EUR); Montenegrin UI only (English only if time allows).
