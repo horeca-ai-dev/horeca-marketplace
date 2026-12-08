@@ -19,7 +19,9 @@
  *               alert that takes the focus, and the buyer confirms again.
  *   an error  → its text above the button (src/lib/checkout/errors.ts).
  * The idempotency key belongs to the order draft (src/lib/checkout/attempt.ts): a double click or a retry after
- * a lost answer sends the same key, so the server answers the same order. The button is also off while sending.
+ * a lost answer sends the same key, so the server answers the same order. The key is chosen inside the submit
+ * hook's lock (useActionSubmit), so a second click is dropped before it could choose one; the button is also off
+ * while sending.
  *
  * The server's view (`view`, a new object on every render of the page) wins over a `changed` answer kept
  * here: "Provjerite ponovo" renders the page again, which asks every supplier's stock API again.
@@ -36,6 +38,7 @@ import {
   CART_SUMMARY,
 } from "@/components/domain/cart/cart-page-view";
 import { ModeOptions } from "@/components/domain/cart/mode-options";
+import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { MoneyText } from "@/components/domain/money-text";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { Button } from "@/components/ui/button";
@@ -52,14 +55,12 @@ import { CART_HREF } from "@/lib/cart/href";
 import { DIRECT_PARAM, readDirectChoice } from "@/lib/cart/modes";
 import { attemptFor, type Attempt } from "@/lib/checkout/attempt";
 import { checkoutChanges, type GroupChange } from "@/lib/checkout/changes";
-import {
-  mapCheckoutActionError,
-  type CheckoutErrorKey,
-} from "@/lib/checkout/errors";
+import { checkoutFailure, type CheckoutErrorKey } from "@/lib/checkout/errors";
 import { orderConfirmationHref, withDirectChoice } from "@/lib/checkout/href";
 import {
   orderDraftOf,
   selectCheckout,
+  type OrderDraft,
   type SelectedGroup,
 } from "@/lib/checkout/selection";
 import { formatMoney, formatNumber } from "@/lib/format";
@@ -77,6 +78,9 @@ export type CheckoutLocation = {
   postalCode: string;
   isDefault: boolean;
 };
+
+/** What the buyer confirmed with one click: the draft, and the views it was read from. */
+type Confirmed = { draft: OrderDraft; base: CheckoutView; shown: CheckoutView };
 
 const COMPANY_HREF = "/buyer/company";
 const NEW_LOCATION_HREF = "/buyer/company?open=new";
@@ -304,63 +308,56 @@ export function CheckoutScreen({
   const location =
     locations.find((l) => l.id === chosenLocation) ?? locations[0] ?? null;
 
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState<CheckoutErrorKey | null>(null);
-  // Same-tick guard: a second click arrives before `sending` is rendered.
-  const busy = useRef(false);
   const attempt = useRef<Attempt | null>(null);
+  const { submit, pending: sending } = useActionSubmit(
+    // Runs inside the hook's lock: a double click chooses one key, a retry of the same draft reuses it.
+    ({ draft }: Confirmed) => {
+      setError(null);
+      attempt.current = attemptFor(attempt.current, draft, () =>
+        crypto.randomUUID(),
+      );
+      return placeOrderAction({
+        idempotencyKey: attempt.current.key,
+        ...draft,
+      });
+    },
+    {
+      onSuccess(answer, confirmed) {
+        if (answer.status === "placed") {
+          const { id, paymentRedirectUrl } = answer.order;
+          if (paymentRedirectUrl) window.location.assign(paymentRedirectUrl);
+          else loadPage(orderConfirmationHref(id));
+          // The page is leaving: the button stays "sending".
+          return "leaving";
+        }
+        // `changed`: nothing was ordered. Compared with the views the buyer confirmed, not a later render's.
+        setFresh({
+          base: confirmed.base,
+          view: answer.checkout,
+          changes: checkoutChanges(confirmed.shown, answer.checkout),
+        });
+        return undefined;
+      },
+      onFailure(failure) {
+        const { key } = checkoutFailure(failure);
+        setError(key);
+        // Something on the page is stale (a location, a contract, the cart): read it again.
+        if (
+          key !== "checkout.errors.generic" &&
+          key !== "checkout.errors.forbidden"
+        ) {
+          router.refresh();
+        }
+      },
+    },
+  );
 
   const selection = selectCheckout(view, readDirectChoice(direct));
   const draft = location ? orderDraftOf(selection, location.id) : null;
   const activeSupplierIds = view.groups
     .filter((group) => group.agreement.status === "active")
     .map((group) => group.supplierOrgId);
-
-  async function submit() {
-    if (busy.current || !draft) return;
-    busy.current = true;
-    setSending(true);
-    setError(null);
-    attempt.current = attemptFor(attempt.current, draft, () =>
-      crypto.randomUUID(),
-    );
-    const result = await placeOrderAction({
-      idempotencyKey: attempt.current.key,
-      ...draft,
-    }).catch(() => undefined);
-
-    const answer = result?.data;
-    if (answer?.status === "placed") {
-      // The page is leaving: the button stays "sending".
-      const { id, paymentRedirectUrl } = answer.order;
-      if (paymentRedirectUrl) window.location.assign(paymentRedirectUrl);
-      else loadPage(orderConfirmationHref(id));
-      return;
-    }
-    busy.current = false;
-    setSending(false);
-    if (answer?.status === "changed") {
-      setFresh({
-        base: serverView,
-        view: answer.checkout,
-        changes: checkoutChanges(view, answer.checkout),
-      });
-      return;
-    }
-    const failure = mapCheckoutActionError(result);
-    if (failure.kind === "unauthenticated") {
-      loadPage("/login");
-      return;
-    }
-    setError(failure.key);
-    // Something on the page is stale (a location, a contract, the cart): read it again.
-    if (
-      failure.key !== "checkout.errors.generic" &&
-      failure.key !== "checkout.errors.forbidden"
-    ) {
-      router.refresh();
-    }
-  }
 
   const blockedReason = !location
     ? t("checkout.summary.noLocation")
@@ -494,7 +491,9 @@ export function CheckoutScreen({
             type="button"
             variant="primary"
             disabled={sending}
-            onClick={submit}
+            onClick={() => {
+              if (draft) void submit({ draft, base: serverView, shown: view });
+            }}
             className={SUBMIT}
           >
             {sending ? <ButtonSpinner /> : null}
