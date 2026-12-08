@@ -7,6 +7,11 @@
  *   importing               the products are being written    → the page polls; nothing to click (it cannot stop halfway)
  *   completed / failed / cancelled                            → final
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import type { CsvIssue } from "@/lib/schemas/csv-import";
 import type { ConflictReason } from "@/server/domain/errors";
 import type { importStatus } from "@/server/db/schema";
@@ -75,24 +80,17 @@ export type ImportActionFailure =
 
 type ActionErrorLike = { code: string; reason?: ConflictReason };
 
-/** The result of confirmCsvImportAction / cancelCsvImportAction that has no `data` → what to tell the user. */
-export function importActionFailure(
-  result: { serverError?: ActionErrorLike } | undefined,
-): ImportActionFailure {
+/** One failure (src/lib/actions/classify.ts) → what the import screen says. Every code is a case: a new one fails lint. */
+export function importFailure(failure: HandledFailure): ImportActionFailure {
   const message = (key: ImportActionErrorKey) =>
     ({ kind: "message", key }) as const;
-  const error = result?.serverError;
-  // No result (network), or the input itself was rejected (the screen only sends ids it was given).
-  if (!error) return message("imports.report.errors.generic");
-  switch (error.code) {
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
+  switch (failure.code) {
     case "NOT_FOUND":
       return message("imports.report.errors.notFound");
     case "FORBIDDEN":
       return message("imports.report.errors.forbidden");
     case "CONFLICT":
-      switch (error.reason) {
+      switch (failure.reason) {
         case "CSV_IMPORT_STATE_INVALID":
           return message("errors.conflict.reason.CSV_IMPORT_STATE_INVALID");
         case "SUPPLIER_SUSPENDED":
@@ -100,7 +98,24 @@ export function importActionFailure(
         default:
           return message("errors.conflict.message");
       }
-    default:
+    // No answer (network), the input itself rejected (the screen only sends ids it was given), or unexpected.
+    case "VALIDATION":
+    case "NETWORK":
+    case "INTERNAL":
       return message("imports.report.errors.generic");
   }
+}
+
+/** The result of confirmCsvImportAction / cancelCsvImportAction that has no `data` → what to tell the user. */
+export function importActionFailure(
+  result: { serverError?: ActionErrorLike } | undefined,
+): ImportActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return importFailure(failure);
 }
