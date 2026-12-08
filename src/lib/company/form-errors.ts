@@ -80,7 +80,9 @@ export type CompanyActionFailure =
 type ActionErrorLike = { code: string; reason?: ConflictReason };
 
 /** One failure (src/lib/actions/classify.ts) → what the company form does. Every code is a case: a new one fails lint. */
-export function companyFailure(failure: HandledFailure): CompanyActionFailure {
+export function companyFailure(
+  failure: HandledFailure,
+): Exclude<CompanyActionFailure, { kind: "unauthenticated" }> {
   switch (failure.code) {
     // Zod rejected it, or the domain validated again with the same schema: the browser finds the same fields.
     case "VALIDATION":
