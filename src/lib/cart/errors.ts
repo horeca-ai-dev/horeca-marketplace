@@ -13,6 +13,12 @@
  *   CONFLICT                       → the shared "it changed meanwhile" message (the cart services give no reason)
  *   UNAUTHENTICATED                → the caller sends the user to the login page
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
+
 export type CartErrorKey =
   | `cart.errors.${"quantity" | "notFound" | "forbidden" | "generic"}`
   | "errors.conflict.message";
@@ -22,26 +28,34 @@ export type CartActionFailure =
 
 type ActionErrorLike = { code: string };
 
-export function mapCartActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
-): CartActionFailure {
+/** One failure (src/lib/actions/classify.ts) → the cart's message. Every code is a case: a new one fails lint. */
+export function cartFailure(failure: HandledFailure): CartActionFailure {
   const failed = (key: CartErrorKey) => ({ kind: "failed", key }) as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("cart.errors.generic");
-  if (result.validationErrors) return failed("cart.errors.quantity");
-  switch (result.serverError?.code) {
+  switch (failure.code) {
     case "VALIDATION":
       return failed("cart.errors.quantity");
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     case "NOT_FOUND":
       return failed("cart.errors.notFound");
     case "FORBIDDEN":
       return failed("cart.errors.forbidden");
     case "CONFLICT":
       return failed("errors.conflict.message");
-    default:
+    case "NETWORK":
+    case "INTERNAL":
       return failed("cart.errors.generic");
   }
+}
+
+export function mapCartActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): CartActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return cartFailure(failure);
 }
