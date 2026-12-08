@@ -16,10 +16,12 @@
  * the list is read again. Any other failure is shown inside the dialog.
  */
 import { useId, useState, type FormEvent } from "react";
+import type { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Field } from "@/components/domain/form/field";
 import { TextField } from "@/components/domain/form/text-field";
+import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,10 +35,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { ContractRow } from "@/lib/agreements/contract-row";
 import {
-  mapAgreementActionError,
+  agreementFailure,
   type AgreementErrorKey,
 } from "@/lib/agreements/errors";
-import { loadPage } from "@/lib/auth/load-page";
 import { acceptAgreementSchema } from "@/lib/schemas/agreement";
 import {
   acceptAgreementAction,
@@ -45,6 +46,13 @@ import {
 
 export type Decision = "accept" | "reject";
 type Target = { request: ContractRow; decision: Decision };
+/** What is sent: the accept schema's output, or the reject action's two fields. */
+type DecisionInput =
+  | { decision: "accept"; input: z.output<typeof acceptAgreementSchema> }
+  | {
+      decision: "reject";
+      input: { agreementId: string; supplierNote: string };
+    };
 
 /** `acceptAgreementSchema` / `rejectAgreementSchema`: the note's limit. */
 const NOTE_MAX = 500;
@@ -62,63 +70,66 @@ function DecideForm({
   const [note, setNote] = useState("");
   const [termInvalid, setTermInvalid] = useState(false);
   const [termUnreadable, setTermUnreadable] = useState(false);
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<AgreementErrorKey | null>(null);
+  const { submit, pending } = useActionSubmit(
+    (sent: DecisionInput) =>
+      sent.decision === "accept"
+        ? acceptAgreementAction(sent.input)
+        : rejectAgreementAction(sent.input),
+    {
+      onSuccess() {
+        notify.success(
+          t(`agreements.decide.${decision}.done`, { name: request.buyerName }),
+        );
+        onClose();
+        router.refresh();
+        // The dialog closes with this form in it: the button stays pending until it is gone.
+        return "leaving";
+      },
+      onFailure(failure) {
+        const { key, stale } = agreementFailure(failure);
+        if (stale) {
+          notify.error(t(key));
+          onClose();
+          router.refresh();
+          return;
+        }
+        setError(key);
+      },
+    },
+  );
 
-  async function submit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
     setError(null);
     setTermInvalid(false);
 
-    let call;
-    if (decision === "accept") {
-      // "" = not stated. Anything else must be a whole number the schema accepts (0–365).
-      const input = acceptAgreementSchema.safeParse({
-        agreementId: request.id,
-        paymentTermDays: term.trim() === "" ? null : Number(term),
-        supplierNote: note,
+    if (decision === "reject") {
+      void submit({
+        decision,
+        input: { agreementId: request.id, supplierNote: note },
       });
-      if (!input.success || termUnreadable) {
-        setTermInvalid(true);
-        return;
-      }
-      call = () => acceptAgreementAction(input.data);
-    } else {
-      call = () =>
-        rejectAgreementAction({ agreementId: request.id, supplierNote: note });
-    }
-
-    setPending(true);
-    const result = await call().catch(() => undefined);
-    if (result?.data) {
-      notify.success(
-        t(`agreements.decide.${decision}.done`, { name: request.buyerName }),
-      );
-      onClose();
-      router.refresh();
       return;
     }
-    const failure = mapAgreementActionError(result);
-    if (failure.kind === "unauthenticated") {
-      loadPage("/login");
+    // "" = not stated. Anything else must be a whole number the schema accepts (0–365).
+    const input = acceptAgreementSchema.safeParse({
+      agreementId: request.id,
+      paymentTermDays: term.trim() === "" ? null : Number(term),
+      supplierNote: note,
+    });
+    // An invalid term is refused here, before the submit: it never takes the lock.
+    if (!input.success || termUnreadable) {
+      setTermInvalid(true);
       return;
     }
-    setPending(false);
-    if (failure.stale) {
-      notify.error(t(failure.key));
-      onClose();
-      router.refresh();
-      return;
-    }
-    setError(failure.key);
+    void submit({ decision, input: input.data });
   }
 
   return (
     <form
       // Our own message for the term (min / max / whole days), not the browser's bubble in its language.
       noValidate
-      onSubmit={(event) => void submit(event)}
+      onSubmit={onSubmit}
       className="grid gap-4"
     >
       <DialogHeader>
