@@ -14,7 +14,8 @@
  * Real product images (issue 313) are read here too, before the first connection: `SEED_SCRAPED_DIR/images/` (the
  * scraper's downloads; a scraped product without one is not seeded) and `SEED_IMAGES_DIR` (any seed product by SKU;
  * that file wins). Content decision: the shops' photos are for LOCAL AND STAGING ONLY — on production the seed refuses
- * to run while `SEED_SCRAPED_DIR/images/` exists, and seeds the scraped products with dummy images as before.
+ * to run while `SEED_SCRAPED_DIR/images/` exists or `SEED_IMAGES_DIR` is set, and seeds the scraped products with dummy
+ * images as before.
  */
 import { access } from "node:fs/promises";
 import path from "node:path";
@@ -91,6 +92,12 @@ async function productData(options: SeedOptions): Promise<{
   scraped?: ScrapedSeeds["counts"];
 }> {
   const images = new Map<string, ImageFile>();
+  // The SKU images are shop photos too (tools/scraper/sku-images.ts): local and staging only (issue 313).
+  if (options.appEnv === "production" && options.imagesDir !== undefined) {
+    throw new Error(
+      "SEED_IMAGES_DIR is set: the shops' photos are not used on production — unset it",
+    );
+  }
   if (options.imagesDir !== undefined) {
     const bySku = await loadImageFiles(options.imagesDir, "SEED_IMAGES_DIR");
     logRejected(bySku);
@@ -121,8 +128,7 @@ async function productData(options: SeedOptions): Promise<{
       if (file && !images.has(sku)) images.set(sku, file);
     }
   }
-  for (const s of scraped.skipped)
-    log.warn(s, "scraped product skipped (incomplete: name or image)");
+  for (const s of scraped.skipped) log.warn(s, "scraped product skipped");
   log.info({ scraped: scraped.counts }, "scraped products mapped");
   return {
     data: mergeProductSeeds(DEMO_PRODUCTS, scraped.products),
