@@ -14,6 +14,11 @@
  *   - `parsePercentToBps` reads a percentage with `parseMoneyInput`: "8,5" % → 850 bps is the same ×100 on the text
  *     as "8,5" € → 850 cents.
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import { parseMoneyInput } from "@/lib/number-input";
 import { MAX_LEDGER_AMOUNT_CENTS } from "@/lib/schemas/ledger";
 import type { EntryDirection } from "./ledger-view";
@@ -136,33 +141,40 @@ export type LedgerActionFailure =
 
 type ActionErrorLike = { code: string; reason?: string };
 
-export function mapLedgerActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
-): LedgerActionFailure {
+/** One failure (src/lib/actions/classify.ts) → the ledger dialog's message. Every code is a case: a new one fails lint. */
+export function ledgerFailure(failure: HandledFailure): LedgerActionFailure {
   const failed = (key: LedgerErrorKey, stale = false) =>
     ({ kind: "failed", key, stale }) as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("adminLedger.errors.generic");
-  if (result.validationErrors) return failed("adminLedger.errors.invalid");
-  const error = result.serverError;
-  switch (error?.code) {
+  switch (failure.code) {
     case "VALIDATION":
       return failed("adminLedger.errors.invalid");
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     case "NOT_FOUND":
       return failed("adminLedger.errors.notFound", true);
     case "FORBIDDEN":
       return failed("errors.forbidden.message");
     case "CONFLICT":
-      return error.reason === "PAYOUT_EXCEEDS_BALANCE"
+      return failure.reason === "PAYOUT_EXCEEDS_BALANCE"
         ? {
             ...failed("errors.conflict.reason.PAYOUT_EXCEEDS_BALANCE", true),
             field: "amount",
           }
         : failed("errors.conflict.message", true);
-    default:
+    case "NETWORK":
+    case "INTERNAL":
       return failed("adminLedger.errors.generic");
   }
+}
+
+export function mapLedgerActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): LedgerActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return ledgerFailure(failure);
 }
