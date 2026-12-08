@@ -98,12 +98,16 @@ tracker for the programme's tasks; these items are ticked **here**.
   (with MR-C1's lint rule). Migrate the forms the review lists (`location-form.tsx`, `company-profile.tsx`,
   `decide-dialog.tsx`, `request-agreement.tsx`, `checkout-screen.tsx`, the `lib/*/errors.ts` /
   `form-errors.ts` maps). *Done when* a new form needs no copied handler and an unknown error code is a type error.
-- [ ] **MR-E1** (A · 2h · Medium) **Staging cannot deploy production; web cannot change the index.** One SSH deploy
+- [x] **MR-E1** (A · 2h · Medium) **Staging cannot deploy production; web cannot change the index.** One SSH deploy
   key per environment, each forced to its own command (`deploy/deploy.sh staging|production`), each stored in its
   GitHub Environment; a narrower Tailscale identity if possible. Meilisearch: a search-only key for web, a scoped key
   for the worker (documents + settings), the master key only on the Meilisearch container
   (`deploy/compose.yml`, `deploy/env.*.example`, README). *Done when* the staging key cannot deploy production and
-  the web container's key cannot change index settings.
+  the web container's key cannot change index settings. *Done (issue 309): `deploy.sh --only <env>` from each key's
+  `authorized_keys` line (the workflow did not change — each Environment already reads its own `DEPLOY_SSH_KEY`);
+  the worker key also needs `tasks.get` and `indexes.create`; `tests/integration/search-keys.test.ts` proves both
+  keys. A narrower Tailscale identity is not done — both jobs need the same server and port (README → Known
+  limitations). The keys are created by hand, again after a `staging-reset` (README → Meilisearch keys).*
 
 *Phase 2: A ≈ 5h, B ≈ 7.5h.*
 
