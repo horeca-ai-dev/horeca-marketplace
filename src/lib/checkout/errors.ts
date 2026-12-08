@@ -38,7 +38,7 @@ type ActionErrorLike = { code: string; reason?: string };
 /** One failure (src/lib/actions/classify.ts) → the checkout's message. Every code is a case: a new one fails lint. */
 export function checkoutFailure(
   failure: HandledFailure,
-): CheckoutActionFailure {
+): Extract<CheckoutActionFailure, { kind: "failed" }> {
   const failed = (key: CheckoutErrorKey) => ({ kind: "failed", key }) as const;
   switch (failure.code) {
     case "VALIDATION":
