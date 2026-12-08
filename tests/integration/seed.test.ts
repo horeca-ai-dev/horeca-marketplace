@@ -658,6 +658,13 @@ describe("real product images (issue 313)", () => {
         scrapedDir,
       }),
     ).rejects.toThrow(/not used on production/);
+    await expect(
+      runSeed({
+        appEnv: "production",
+        password: "Prod-seed-test-pw-1!",
+        imagesDir,
+      }),
+    ).rejects.toThrow(/SEED_IMAGES_DIR is set/);
     expect(await demoImages()).toHaveLength(before.length);
   });
 });
