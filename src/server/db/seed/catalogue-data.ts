@@ -90,7 +90,7 @@ const node = (
 
 /**
  * The roots in the order buyers see them (decision 016): a root's `position` is its index HERE, not its place in
- * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`drinks` … `metal`), so
+ * `CATEGORY_TREE`. The list already names the roots that come later, each with its products (`furniture` … `metal`), so
  * a new root gets its final place whichever is added first and no existing root has to move again.
  */
 export const ROOT_ORDER = [
@@ -399,6 +399,53 @@ export const CATEGORY_TREE: CategorySeed[] = [
           ["herbs", "Začinsko bilje"],
         ]),
         yesNo("organic", "Organsko", "F"),
+      ]),
+    ],
+  ),
+  // Decision 016, step 2: drinks. Its products are in product-data.ts (supplier-e). The volume is on the two
+  // leaves that are sold by volume, not on the root: coffee and tea are sold by weight.
+  node(
+    "drinks",
+    "Pića",
+    [
+      choice("packaging", "Ambalaža", "FR", [
+        ["glass_bottle", "Staklena boca"],
+        ["pet_bottle", "PET boca"],
+        ["can", "Limenka"],
+        ["carton", "Tetrapak"],
+        ["bag", "Kesa"],
+        ["box", "Kutija"],
+        ["keg", "Bure"],
+      ]),
+    ],
+    [
+      node("water_juices", "Voda i sokovi", [
+        choice("drink_type", "Vrsta", "FR", [
+          ["still_water", "Negazirana voda"],
+          ["sparkling_water", "Gazirana voda"],
+          ["juice", "Sok"],
+          ["soft_drink", "Gazirani sok"],
+        ]),
+        num("volume_ml", "Zapremina", "ml", "FSR", 100, 20000),
+      ]),
+      node("coffee_tea", "Kafa i čaj", [
+        choice("coffee_tea_type", "Vrsta", "FR", [
+          ["coffee_beans", "Kafa u zrnu"],
+          ["ground_coffee", "Mljevena kafa"],
+          ["instant_coffee", "Instant kafa"],
+          ["tea", "Čaj"],
+        ]),
+        num("weight_g", "Neto masa", "g", "FSR", 10, 5000),
+      ]),
+      node("alcohol", "Alkoholna pića", [
+        choice("alcohol_type", "Vrsta", "FR", [
+          ["wine", "Vino"],
+          ["beer", "Pivo"],
+          ["spirits", "Žestoka pića"],
+          ["liqueur", "Liker"],
+        ]),
+        num("volume_ml", "Zapremina", "ml", "FSR", 20, 50000),
+        num("abv_pct", "Alkohol", "%", "FSR", 0.5, 80),
       ]),
     ],
   ),

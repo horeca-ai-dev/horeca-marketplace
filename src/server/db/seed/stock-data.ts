@@ -110,6 +110,20 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "DT-5011", startingQty: 250 },
     { sku: "DT-5012", startingQty: 0 },
   ],
+  // Zlatna Kap — drinks: crates, bottles and packs.
+  "supplier-e": [
+    { sku: "ZK-6001", startingQty: 160 },
+    { sku: "ZK-6002", startingQty: 140 },
+    { sku: "ZK-6003", startingQty: 600 },
+    { sku: "ZK-6004", startingQty: 60 },
+    { sku: "ZK-6005", startingQty: 85 },
+    { sku: "ZK-6006", startingQty: 120 },
+    { sku: "ZK-6007", startingQty: 240 },
+    { sku: "ZK-6008", startingQty: 180 },
+    { sku: "ZK-6009", startingQty: 24 },
+    { sku: "ZK-6010", startingQty: 70 },
+    { sku: "ZK-6011", startingQty: 0 },
+  ],
   // Multi Trade — a small mixed range (the same leaf categories as the others: two suppliers per leaf).
   "multi-supplier": [
     { sku: "MT-4001", startingQty: 30 },
