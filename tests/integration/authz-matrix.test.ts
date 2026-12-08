@@ -38,6 +38,7 @@ import {
 } from "@/server/domain/agreements";
 import {
   getBankDetails,
+  getSupplierBankDetails,
   updateBankDetails,
 } from "@/server/domain/bank-details";
 import {
@@ -268,9 +269,16 @@ const CASES: Case[] = [
     deviations: {
       platform: {
         outcome: "not_found",
-        why: "getBankDetails reads the ACTOR's own IBAN and the platform has none; no service reads a supplier's IBAN for the platform yet (found 05.12.2026, D14-B1)",
+        why: "getBankDetails reads the ACTOR's own IBAN and the platform has none; it reads a supplier's with getSupplierBankDetails (the next case)",
       },
     },
+  },
+  {
+    action: "supplierProfile.viewBankDetails",
+    label: "a supplier's bank details (getSupplierBankDetails)",
+    target: { owners: [ORG.supplierA] },
+    call: (tx, a) =>
+      getSupplierBankDetails(tx, a, { supplierId: ORG.supplierA }),
   },
   {
     action: "supplierProfile.updateBankDetails",

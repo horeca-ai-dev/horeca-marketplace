@@ -90,9 +90,17 @@ export const ibanSchema = z
 
 export const updateBankDetailsSchema = z.strictObject({ iban: ibanSchema });
 
+/** The platform names the supplier whose bank details it reads (a supplier owner may name only itself). */
+export const getSupplierBankDetailsSchema = z.strictObject({
+  supplierId: z.string().min(1).max(64),
+});
+
 export type UpdateOrgProfileInput = z.input<typeof updateOrgProfileSchema>;
 export type CreateLocationInput = z.input<typeof createLocationSchema>;
 export type UpdateLocationInput = z.input<typeof updateLocationSchema>;
 export type ArchiveLocationInput = z.input<typeof archiveLocationSchema>;
 export type ListLocationsInput = z.input<typeof listLocationsSchema>;
 export type UpdateBankDetailsInput = z.input<typeof updateBankDetailsSchema>;
+export type GetSupplierBankDetailsInput = z.input<
+  typeof getSupplierBankDetailsSchema
+>;

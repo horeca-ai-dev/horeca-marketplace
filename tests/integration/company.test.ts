@@ -19,6 +19,7 @@ import { withTx, type Tx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
 import {
   getBankDetails,
+  getSupplierBankDetails,
   updateBankDetails,
 } from "@/server/domain/bank-details";
 import {
@@ -723,6 +724,67 @@ describe("supplier bank details", () => {
       tx.select().from(supplierProfiles),
     );
     expect(ownerRows).toHaveLength(1);
+  });
+
+  it("getSupplierBankDetails: the platform reads a named supplier's IBAN; the owner may name only itself", async () => {
+    const own = await as(sOwner, (tx) => getBankDetails(tx, sOwner));
+    expect(own.iban).not.toBeNull();
+    expect(
+      await as(platform, (tx) =>
+        getSupplierBankDetails(tx, platform, { supplierId: supplierS }),
+      ),
+    ).toEqual(own);
+    expect(
+      await as(sOwner, (tx) =>
+        getSupplierBankDetails(tx, sOwner, { supplierId: supplierS }),
+      ),
+    ).toEqual(own);
+
+    // Not a supplier (a buyer, the platform itself) or no such organization → NotFound.
+    for (const supplierId of [buyerA, platformP, `t_none_${run}`]) {
+      expect(
+        await failure(
+          as(platform, (tx) =>
+            getSupplierBankDetails(tx, platform, { supplierId }),
+          ),
+        ),
+      ).toBeInstanceOf(NotFound);
+    }
+    // A member → 403; a buyer → NotFound (not its area); the supplier naming another organization → NotFound.
+    expect(
+      await failure(
+        as(sMember, (tx) =>
+          getSupplierBankDetails(tx, sMember, { supplierId: supplierS }),
+        ),
+      ),
+    ).toBeInstanceOf(Forbidden);
+    expect(
+      await failure(
+        as(aOwner, (tx) =>
+          getSupplierBankDetails(tx, aOwner, { supplierId: supplierS }),
+        ),
+      ),
+    ).toBeInstanceOf(NotFound);
+    expect(
+      await failure(
+        as(sOwner, (tx) =>
+          getSupplierBankDetails(tx, sOwner, { supplierId: buyerA }),
+        ),
+      ),
+    ).toBeInstanceOf(NotFound);
+    // The input is checked: an empty id or an unknown key.
+    for (const bad of [
+      { supplierId: "" },
+      { supplierId: supplierS, iban: IBAN },
+    ]) {
+      expect(
+        await failure(
+          as(platform, (tx) =>
+            getSupplierBankDetails(tx, platform, bad as never),
+          ),
+        ),
+      ).toBeInstanceOf(Validation);
+    }
   });
 
   it("the organization cannot be named in the input", async () => {
