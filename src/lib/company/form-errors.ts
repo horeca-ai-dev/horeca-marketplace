@@ -9,6 +9,11 @@
  * Field messages reuse the register form's keys (auth.errors.*) where the rule is the same field rule.
  */
 import type { ConflictReason } from "@/server/domain/errors";
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import { fieldErrorKey } from "@/lib/auth/form-errors";
 
 /** Every field of the three company forms (profile, delivery location, bank details). */
@@ -74,35 +79,19 @@ export type CompanyActionFailure =
 
 type ActionErrorLike = { code: string; reason?: ConflictReason };
 
-export function mapCompanyActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
-): CompanyActionFailure {
-  const generic = {
-    kind: "form",
-    formKey: "company.errors.form.generic",
-  } as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return generic;
-  if (result.validationErrors) {
-    return { kind: "fields", formKey: "company.errors.form.validation" };
-  }
-  const error = result.serverError;
-  if (!error) return generic;
-
-  switch (error.code) {
-    // The domain validates again with the same schema; the browser finds the same fields.
+/** One failure (src/lib/actions/classify.ts) → what the company form does. Every code is a case: a new one fails lint. */
+export function companyFailure(failure: HandledFailure): CompanyActionFailure {
+  switch (failure.code) {
+    // Zod rejected it, or the domain validated again with the same schema: the browser finds the same fields.
     case "VALIDATION":
       return { kind: "fields", formKey: "company.errors.form.validation" };
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     // The pages offer owner-only edits to owners only; a 403 means the role changed meanwhile.
     case "FORBIDDEN":
       return { kind: "form", formKey: "company.errors.form.ownerOnly" };
     case "NOT_FOUND":
       return { kind: "form", formKey: "company.errors.form.notFound" };
     case "CONFLICT":
-      switch (error.reason) {
+      switch (failure.reason) {
         case "DEFAULT_LOCATION_ARCHIVE":
           return {
             kind: "form",
@@ -119,9 +108,25 @@ export function mapCompanyActionError(
         default:
           return { kind: "form", formKey: "errors.conflict.message" };
       }
-    default:
-      return generic;
+    // No answer (network), or an unexpected server error.
+    case "NETWORK":
+    case "INTERNAL":
+      return { kind: "form", formKey: "company.errors.form.generic" };
   }
+}
+
+export function mapCompanyActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): CompanyActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return companyFailure(failure);
 }
 
 /** `ME25505000012345678951` → `ME25 5050 0001 2345 6789 51`: easier to read and compare. */
