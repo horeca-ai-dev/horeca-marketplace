@@ -13,7 +13,8 @@
 #
 # Rules (CLAUDE.md → Infrastructure): every ports entry starts with 127.0.0.1; Postgres, Meilisearch and
 # Garage have no ports; mem_limit and log rotation on every container; each container gets ONLY the variables
-# its entry point needs (DATABASE_WORKER_URL → worker only, DATABASE_MIGRATE_URL → migrate only).
+# its entry point needs (DATABASE_WORKER_URL → worker only, DATABASE_MIGRATE_URL → migrate only;
+# MEILI_API_KEY = the search-only key in web, the index-writing key in worker, the master key in neither).
 # Image versions are the same exact pins as docker-compose.dev.yml.
 name: horeca-${APP_ENV:?set APP_ENV}
 
@@ -30,7 +31,7 @@ x-app-env: &app-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
   MEILI_HOST: ${MEILI_HOST:?set MEILI_HOST}
-  MEILI_API_KEY: ${MEILI_API_KEY:?set MEILI_API_KEY}
+  # MEILI_API_KEY is NOT shared: web and worker each get their own scoped key below (mentor review E1).
   EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM}
   SMTP_URL: ${SMTP_URL:?set SMTP_URL}
   PAYMENT_GATEWAY_URL: ${PAYMENT_GATEWAY_URL:?set PAYMENT_GATEWAY_URL}
@@ -61,6 +62,8 @@ services:
     <<: *app
     environment:
       <<: *app-env
+      # Search only, index `products`: this key cannot change settings or documents.
+      MEILI_API_KEY: ${MEILI_SEARCH_KEY:?set MEILI_SEARCH_KEY (README → Meilisearch keys)}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
@@ -90,6 +93,9 @@ services:
     command: ["node", "dist/worker.mjs"]
     environment:
       <<: *app-env
+      # Documents + settings of index `products` (sync jobs, nightly reindex, `node dist/search-reindex.mjs`
+      # run in this container). It cannot search, and reaches no other index and no keys.
+      MEILI_API_KEY: ${MEILI_WORKER_KEY:?set MEILI_WORKER_KEY (README → Meilisearch keys)}
       DATABASE_WORKER_URL: ${DATABASE_WORKER_URL:?set DATABASE_WORKER_URL}
     mem_limit: ${WORKER_MEM_LIMIT:-768m} # Chromium renders PDFs here
     depends_on:
@@ -141,8 +147,8 @@ services:
     restart: unless-stopped
     environment:
       MEILI_ENV: production
-      # TODO(search): give the app a scoped API key instead of the master key (README → Server).
-      # For now MEILI_API_KEY in .env is the master key.
+      # The master key stays in THIS container only. It creates the two scoped keys (README →
+      # Meilisearch keys); the keys live in meili-data, so a staging-reset needs them created again.
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY}
       MEILI_NO_ANALYTICS: "true"
     volumes:
