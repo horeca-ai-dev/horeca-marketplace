@@ -74,8 +74,8 @@ Professional machines stay under the equipment roots; household ones go to `smal
 - No schema change, no migration, no new action (no matrix row).
 - `catalogue-data.ts`: new names, `ROOT_ORDER`, `PREVIOUS_SEED`; `catalogue.ts`: the rename / reorder step and the
   result fields `categoriesRenamed`, `categoriesReordered`.
-- `docs/decisions-9-11/seed-categories.md` stays as the source of the attribute definitions; its root names (English
-  working names) and "six roots" are superseded by the table above.
+- `docs/decisions-9-11/seed-categories.md` stays as the source of the attribute definitions; its tree shows the
+  root names and order of step 1 and points to this decision.
 - README → Demo accounts: seed, then reindex, on each server. `TASKS.md`: D16-A3.
 - Known gap: sibling names are unique only in the category service. A root made by hand with one of the new names
   would stand next to the renamed one — check each server before the first run.
