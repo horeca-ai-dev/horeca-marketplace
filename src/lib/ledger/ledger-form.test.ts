@@ -178,6 +178,22 @@ describe("mapLedgerActionError", () => {
     });
   });
 
+  it("a commission payment above the debt: its own text at the amount field, and the page is read again", () => {
+    expect(
+      mapLedgerActionError({
+        serverError: {
+          code: "CONFLICT",
+          reason: "COMMISSION_PAYMENT_EXCEEDS_DEBT",
+        },
+      }),
+    ).toEqual({
+      kind: "failed",
+      key: "errors.conflict.reason.COMMISSION_PAYMENT_EXCEEDS_DEBT",
+      stale: true,
+      field: "amount",
+    });
+  });
+
   it("another conflict: the shared text, and the page is read again", () => {
     expect(mapLedgerActionError({ serverError: { code: "CONFLICT" } })).toEqual(
       { kind: "failed", key: "errors.conflict.message", stale: true },

@@ -119,13 +119,15 @@ export function optionalText(text: string): string | undefined {
  *   FORBIDDEN                        → the shared "your role does not allow this" text
  *   CONFLICT PAYOUT_EXCEEDS_BALANCE  → its own text, at the amount field   stale (the balance on the page is old:
  *                                      somebody recorded a payout, or a sub-order was cancelled meanwhile)
+ *   CONFLICT COMMISSION_PAYMENT_EXCEEDS_DEBT → its own text, at the amount field   stale (the debt on the page is
+ *                                      old: somebody recorded a commission payment meanwhile; issue #256)
  *   CONFLICT without / other         → the shared "it changed meanwhile" message   stale
  *   UNAUTHENTICATED                  → the caller sends the user to the login page
  */
 export type LedgerErrorKey =
   | `adminLedger.errors.${"generic" | "invalid" | "notFound"}`
   | "errors.forbidden.message"
-  | "errors.conflict.reason.PAYOUT_EXCEEDS_BALANCE"
+  | `errors.conflict.reason.${AmountConflictReason}`
   | "errors.conflict.message";
 
 export type LedgerActionFailure =
@@ -141,6 +143,13 @@ export type LedgerActionFailure =
 
 type ActionErrorLike = { code: string; reason?: string };
 
+/** The conflicts that refuse the AMOUNT: each has its own catalogue text, shown at the amount field. */
+const AMOUNT_CONFLICT_REASONS = [
+  "PAYOUT_EXCEEDS_BALANCE",
+  "COMMISSION_PAYMENT_EXCEEDS_DEBT",
+] as const;
+type AmountConflictReason = (typeof AMOUNT_CONFLICT_REASONS)[number];
+
 /** One failure (src/lib/actions/classify.ts) → the ledger dialog's message. Every code is a case: a new one fails lint. */
 export function ledgerFailure(failure: HandledFailure): LedgerActionFailure {
   const failed = (key: LedgerErrorKey, stale = false) =>
@@ -152,13 +161,15 @@ export function ledgerFailure(failure: HandledFailure): LedgerActionFailure {
       return failed("adminLedger.errors.notFound", true);
     case "FORBIDDEN":
       return failed("errors.forbidden.message");
-    case "CONFLICT":
-      return failure.reason === "PAYOUT_EXCEEDS_BALANCE"
+    case "CONFLICT": {
+      const reason = AMOUNT_CONFLICT_REASONS.find((r) => r === failure.reason);
+      return reason
         ? {
-            ...failed("errors.conflict.reason.PAYOUT_EXCEEDS_BALANCE", true),
+            ...failed(`errors.conflict.reason.${reason}`, true),
             field: "amount",
           }
         : failed("errors.conflict.message", true);
+    }
     case "NETWORK":
     case "INTERNAL":
       return failed("adminLedger.errors.generic");

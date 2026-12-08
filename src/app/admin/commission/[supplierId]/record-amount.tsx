@@ -21,8 +21,8 @@
  *     refused at the field before anything is sent (`parseLedgerAmount`). The page's number can be stale, so the
  *     domain's 409 is still handled and shown at the same field (use-record-result.ts).
  * A commission payment is limited to what the supplier owes (`maxCents` = the debt on the page), with its own text
- * above it (`amountErrorKey`). That limit is the form's only: the domain accepts more than is owed, so a stale page
- * can still record more.
+ * above it (`amountErrorKey`). The page's number can be stale here too, so the domain's 409
+ * (`COMMISSION_PAYMENT_EXCEEDS_DEBT`, issue #256) is handled and shown at the same field (use-record-result.ts).
  *
  * The amount is typed without a sign and becomes integer cents in `parseLedgerAmount` (no float). The description
  * names `statedCents` — the payout's maximum, or what the supplier owes — so the admin has the number in front of
