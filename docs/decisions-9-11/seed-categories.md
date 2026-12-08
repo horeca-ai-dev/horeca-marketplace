@@ -52,8 +52,12 @@ furniture                         Namještaj              (new, decision 016 ste
 ├── chairs 🍃                     Stolice
 ├── bar_stools 🍃                 Barske stolice
 └── outdoor 🍃                    Terasni namještaj
+electronics                       Tehnika i elektronika  (new, decision 016 step 2)   position 9
+├── pos 🍃                        POS kase i terminali
+├── tv_screens 🍃                 TV i ekrani
+└── small_electronics 🍃          Mala elektronika
 ```
-`ROOT_ORDER` continues with the roots that come later, each with its products: `electronics` (9), `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
+`ROOT_ORDER` continues with the roots that come later, each with its products: `home_appliances_decor` (10), `wood` (11), `metal` (12). **The final tree — those roots, their
 leaves and the new leaves under the roots above — is in ADR 016**, not here.
 
 `path` = the keys joined with dots, e.g. `kitchen_equipment.cooking.combi_ovens`; `slug` = path with `-` (unique).
@@ -136,6 +140,15 @@ Inherited definitions are listed once, on the highest category they belong to.
 | bar_stools | `backrest` | Backrest | boolean | — | F | |
 | outdoor | `outdoor_type` | Kind | enum | — | F R | chair, armchair, table, lounger, parasol |
 | outdoor | `foldable` | Foldable | boolean | — | F | |
+| electronics | `warranty_months` | Warranty | number | mj. | F S R | 6–60 |
+| electronics | `power_w` | Power | number | W | F S | 1–2000 |
+| pos | `pos_type` | Kind of device | enum | — | F R | pos_computer, receipt_printer, barcode_scanner, handheld |
+| pos | `connection` | Connection | enum | — | F R | usb, ethernet, bluetooth, wifi |
+| tv_screens | `screen_size_in` | Screen size (diagonal) | number | in | F S R | 19–100 |
+| tv_screens | `resolution` | Resolution | enum | — | F R | hd, full_hd, uhd_4k |
+| tv_screens | `smart_tv` | Smart TV | boolean | — | F | |
+| small_electronics | `device_type` | Kind of device | enum | — | F R | bluetooth_speaker, power_bank, wifi_router, charger |
+| small_electronics | `battery_powered` | Battery powered | boolean | — | F | |
 
 `material`, `power_w`, `capacity_l`, `volume_ml` and `pack_qty` appear in more than one branch. That is allowed: the
 key only has to be unique **along one path** (`refrigeration.power_w` and `bar.power_w` are separate definitions).
@@ -146,6 +159,11 @@ Under `furniture` the root's only required attribute is the material, which ever
 leaves. `seat_height_cm` is defined twice, on the sibling leaves `chairs` and `bar_stools`, each with its own range
 (a bar stool's seat is higher than a chair's allowed maximum). There is no indoor / outdoor attribute: the leaf
 `outdoor` says it. Furniture is sold per piece, at 2100 bps.
+Under `electronics` the root's only required attribute is the warranty, which every product has; `power_w` is
+optional there (a power bank has no power worth naming) and is a third, separate definition next to the ones under
+`refrigeration` and `bar`. The `pos` leaf lists plain hardware only — no fiscal cash register, because fiscalization
+is out of scope; the required `connection` is why a cash drawer is not among the kinds. Electronics are sold per
+piece, at 2100 bps.
 
 ## Demo suppliers and CSV files (D6-A2)
 | Supplier | Categories | File(s) | Rows |
