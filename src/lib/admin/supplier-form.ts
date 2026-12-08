@@ -12,6 +12,11 @@
  */
 import { z } from "zod";
 import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
+import {
   COMPANY_FIELDS,
   fieldErrorKey,
   TAKEN,
@@ -82,19 +87,45 @@ export type CreateSupplierFailure =
   | { kind: "login" }
   | { kind: "form"; formKey: FormErrorKey };
 
+/** One failure (src/lib/actions/classify.ts) → what the form does. Every code is a case: a new one fails lint. */
+export function createSupplierFailure(
+  failure: HandledFailure,
+): CreateSupplierFailure {
+  const generic = {
+    kind: "form",
+    formKey: "auth.errors.form.generic",
+  } as const;
+  switch (failure.code) {
+    case "CONFLICT":
+      switch (failure.reason) {
+        case "EMAIL_TAKEN":
+          return { kind: "field", path: "owner.email" };
+        case "TAX_ID_TAKEN":
+          return { kind: "field", path: "company.taxId" };
+        default:
+          return generic;
+      }
+    case "VALIDATION":
+      return { kind: "form", formKey: "auth.errors.form.validation" };
+    // No answer at all (network), NOT_FOUND (no longer a platform member), FORBIDDEN, INTERNAL.
+    case "NOT_FOUND":
+    case "FORBIDDEN":
+    case "NETWORK":
+    case "INTERNAL":
+      return generic;
+  }
+}
+
 export function mapCreateSupplierError(
   error: { code: string; reason?: string } | undefined,
 ): CreateSupplierFailure {
-  if (error?.code === "CONFLICT" && error.reason === "EMAIL_TAKEN") {
-    return { kind: "field", path: "owner.email" };
-  }
-  if (error?.code === "CONFLICT" && error.reason === "TAX_ID_TAKEN") {
-    return { kind: "field", path: "company.taxId" };
-  }
-  if (error?.code === "UNAUTHENTICATED") return { kind: "login" };
-  if (error?.code === "VALIDATION") {
-    return { kind: "form", formKey: "auth.errors.form.validation" };
-  }
-  // No answer at all (network), NOT_FOUND (no longer a platform member), INTERNAL, an unknown conflict.
-  return { kind: "form", formKey: "auth.errors.form.generic" };
+  // Only the serverError is passed in: without one, the classifier answers NETWORK (as before: generic).
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult({
+    serverError: error,
+  } as ActionResultLike<unknown>);
+  // Without data this is never a success; the old code answered such a result like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "login" };
+  return createSupplierFailure(failure);
 }
