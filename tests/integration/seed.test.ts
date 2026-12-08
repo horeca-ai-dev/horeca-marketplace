@@ -128,11 +128,11 @@ afterAll(async () => {
 });
 
 describe("first run on an empty database", () => {
-  it("creates 8 users and 9 organizations", () => {
+  it("creates 9 users and 10 organizations", () => {
     expect(first.usersCreated).toBe(demoUsers().length);
-    expect(first.usersCreated).toBe(8);
+    expect(first.usersCreated).toBe(9);
     expect(first.organizationsCreated).toBe(DEMO_ORGS.length);
-    expect(first.organizationsCreated).toBe(9);
+    expect(first.organizationsCreated).toBe(10);
   });
 
   it("seeds the platform settings (they may already exist from an earlier test file)", async () => {
@@ -170,7 +170,7 @@ describe("first run on an empty database", () => {
     expect(rows).toEqual(
       expect.arrayContaining([
         { type: "platform", status: "approved", n: 1 },
-        { type: "supplier", status: "approved", n: 5 }, // A, B, C, D + the multi-user's supplier
+        { type: "supplier", status: "approved", n: 6 }, // A, B, C, D, E + the multi-user's supplier
         { type: "buyer", status: "approved", n: 3 }, // hotel, café + the multi-user's buyer
       ]),
     );
@@ -193,7 +193,7 @@ describe("first run on an empty database", () => {
 
   it("stores every demo supplier with a valid IBAN (#82)", async () => {
     const suppliers = DEMO_ORGS.filter((o) => o.type === "supplier");
-    expect(suppliers).toHaveLength(5);
+    expect(suppliers).toHaveLength(6);
     for (const { key, iban } of suppliers) {
       const [row] = await owner
         .select({ iban: supplierProfiles.iban })
@@ -267,7 +267,18 @@ describe("demo accounts", () => {
 describe("generated demo products (D8-A3)", () => {
   it("creates every product of the data, once", () => {
     expect(first.productsCreated).toBe(demoProductTotal);
-    expect(demoProductTotal).toBe(82);
+    expect(demoProductTotal).toBe(93);
+  });
+
+  it("stores every drink at the standard VAT rate, alcohol included (decision 016)", async () => {
+    const rows = await owner
+      .select({ vat: schema.products.vatRateBps })
+      .from(schema.products)
+      .where(
+        eq(schema.products.supplierOrgId, (await orgBySlug("supplier-e")).id),
+      );
+    expect(rows).toHaveLength(11);
+    expect(new Set(rows.map((r) => r.vat))).toEqual(new Set([2100]));
   });
 
   it("stores the reduced VAT rate on dairy and the standard one on other food (decision 016)", async () => {

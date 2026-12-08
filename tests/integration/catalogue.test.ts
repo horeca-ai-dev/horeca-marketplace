@@ -395,6 +395,7 @@ describe("catalogue seed", () => {
       { path: "hygiene_cosmetics", name: "Higijena i čišćenje" },
       { path: "textiles", name: "Hotelski tekstil" },
       { path: "food", name: "Hrana" },
+      { path: "drinks", name: "Pića" },
     ]);
   });
 
