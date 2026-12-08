@@ -20,13 +20,12 @@ import {
 } from "./client";
 import { crawlSource } from "./crawl";
 import { downloadImages } from "./images";
+import { isContact, MIN_DELAY_MS } from "./options";
 import { realClock } from "./rate-limit";
 import { kips } from "./sources/kips";
 import { tehnomax } from "./sources/tehnomax";
 import type { ScrapedProduct, Source } from "./types";
 
-/** The delay can be raised with --delay-ms, never lowered. */
-const MIN_DELAY_MS = 3000;
 const MAX_LIMIT = 60;
 const SOURCES: Record<string, Source> = { tehnomax, kips };
 
@@ -49,7 +48,7 @@ async function main(): Promise<void> {
 
   // An honest User-Agent needs a way to reach us; the address is given per run and never committed.
   const contact = values.contact?.trim() ?? "";
-  if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$|^https:\/\/[^\s()]+$/.test(contact)) {
+  if (!isContact(contact)) {
     fail(
       "--contact <e-mail or https URL> is required (sent in the User-Agent)",
     );
