@@ -2,6 +2,11 @@
  * The admin's category dialogs as pure logic (D14-A3): the name as typed, and what a failed action means. No
  * React, no server — the dialogs only draw what these functions answer.
  */
+import {
+  classifyActionResult,
+  type ActionResultLike,
+  type HandledFailure,
+} from "@/lib/actions/classify";
 import { CATEGORY_NAME_MAX } from "@/lib/schemas/category";
 
 /** The shortest name the shared schema takes (`src/lib/schemas/category.ts`; the test checks they agree). */
@@ -58,29 +63,24 @@ type ActionErrorLike = {
   fieldErrors?: Record<string, string[] | undefined>;
 };
 
-export function mapCategoryActionError(
-  result:
-    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+/** One failure (src/lib/actions/classify.ts) → the category dialog's message. Every code is a case: a new one fails lint. */
+export function categoryFailure(
+  failure: HandledFailure,
 ): CategoryActionFailure {
   const failed = (key: CategoryErrorKey, stale = false) =>
     ({ kind: "failed", key, stale }) as const;
-  // undefined: the request itself failed (network) — nothing more is known.
-  if (!result) return failed("adminCategories.errors.generic");
-  if (result.validationErrors) return failed("adminCategories.errors.invalid");
-  const error = result.serverError;
-  switch (error?.code) {
+  switch (failure.code) {
+    // Only the domain's check names `parentId` (a fourth level); a Zod rejection is always "invalid".
     case "VALIDATION":
-      return error.fieldErrors?.parentId
+      return failure.source === "domain" && failure.fieldErrors.parentId
         ? failed("adminCategories.errors.tooDeep", true)
         : failed("adminCategories.errors.invalid");
-    case "UNAUTHENTICATED":
-      return { kind: "unauthenticated" };
     case "NOT_FOUND":
       return failed("adminCategories.errors.notFound", true);
     case "FORBIDDEN":
       return failed("errors.forbidden.message");
     case "CONFLICT":
-      switch (error.reason) {
+      switch (failure.reason) {
         case "CATEGORY_NAME_TAKEN":
           return {
             ...failed("errors.conflict.reason.CATEGORY_NAME_TAKEN"),
@@ -93,7 +93,22 @@ export function mapCategoryActionError(
         default:
           return failed("errors.conflict.message", true);
       }
-    default:
+    case "NETWORK":
+    case "INTERNAL":
       return failed("adminCategories.errors.generic");
   }
+}
+
+export function mapCategoryActionError(
+  result:
+    { validationErrors?: unknown; serverError?: ActionErrorLike } | undefined,
+): CategoryActionFailure {
+  // The loose type above is what callers and tests pass; the classifier checks the code at run time.
+  const outcome = classifyActionResult(
+    result as ActionResultLike<unknown> | undefined,
+  );
+  // A result with data never reaches a map; the old code answered it like no answer.
+  const failure = outcome.ok ? ({ code: "NETWORK" } as const) : outcome.failure;
+  if (failure.code === "UNAUTHENTICATED") return { kind: "unauthenticated" };
+  return categoryFailure(failure);
 }
