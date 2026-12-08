@@ -10,7 +10,14 @@
  * mapped before the first connection, so an unreadable directory stops the seed before it changes anything.
  * They SUPPLEMENT the generated products (same suppliers, own SKUs); what the names do not describe is skipped
  * and logged one line per product.
+ *
+ * Real product images (issue 313) are read here too, before the first connection: `SEED_SCRAPED_DIR/images/` (the
+ * scraper's downloads; a scraped product without one is not seeded) and `SEED_IMAGES_DIR` (any seed product by SKU;
+ * that file wins). Content decision: the shops' photos are for LOCAL AND STAGING ONLY — on production the seed refuses
+ * to run while `SEED_SCRAPED_DIR/images/` exists, and seeds the scraped products with dummy images as before.
  */
+import { access } from "node:fs/promises";
+import path from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "@/env.core";
@@ -24,6 +31,7 @@ import {
   seedProductImages,
   type ProductImageSeedResult,
 } from "./product-images";
+import { loadImageFiles, type ImageFile, type ImageFiles } from "./image-files";
 import { DEMO_PRODUCTS, type ProductSeed } from "./product-data";
 import { seedProducts, type ProductSeedResult } from "./products";
 import { loadScrapedFiles } from "./scraped";
@@ -41,6 +49,8 @@ export type SeedOptions = {
   password: string | undefined;
   /** `SEED_SCRAPED_DIR`: also seed the scraped products from here (D13-A3). Unset = generated products only. */
   scrapedDir?: string;
+  /** `SEED_IMAGES_DIR`: product images by SKU (issue 313). Unset = none. */
+  imagesDir?: string;
 };
 
 export type ScrapedSeedResult = {
@@ -59,25 +69,71 @@ export type SeedResult = CatalogueSeedResult &
 
 const log = getLogger("seed");
 
-/** The generated products, plus the scraped ones when a directory is given. */
-async function productData(scrapedDir: string | undefined): Promise<{
+/** Logs the files that broke an upload rule; they count as missing. */
+function logRejected(images: ImageFiles): void {
+  for (const r of images.rejected)
+    log.warn(r, "seed image file not used (upload rules)");
+}
+
+async function exists(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * The generated products, plus the scraped ones when a directory is given, and the real image file per SKU.
+ */
+async function productData(options: SeedOptions): Promise<{
   data: Record<string, ProductSeed[]>;
+  images: Map<string, ImageFile>;
   scraped?: ScrapedSeeds["counts"];
 }> {
-  if (scrapedDir === undefined) return { data: DEMO_PRODUCTS };
-  const scraped = toScrapedSeeds(await loadScrapedFiles(scrapedDir));
+  const images = new Map<string, ImageFile>();
+  if (options.imagesDir !== undefined) {
+    const bySku = await loadImageFiles(options.imagesDir, "SEED_IMAGES_DIR");
+    logRejected(bySku);
+    for (const [sku, file] of bySku.files) images.set(sku, file);
+  }
+  if (options.scrapedDir === undefined) return { data: DEMO_PRODUCTS, images };
+
+  const files = await loadScrapedFiles(options.scrapedDir);
+  const scrapedImagesDir = path.join(options.scrapedDir, "images");
+  let scraped: ScrapedSeeds;
+  if (options.appEnv === "production") {
+    // The shops' photos are for local and staging only (issue 313): never seed them on production.
+    if (await exists(scrapedImagesDir)) {
+      throw new Error(
+        `${scrapedImagesDir} exists: the shops' photos are not used on production — copy only the .json files`,
+      );
+    }
+    scraped = toScrapedSeeds(files);
+  } else {
+    const byKey = await loadImageFiles(
+      scrapedImagesDir,
+      "SEED_SCRAPED_DIR/images (run the scraper with --images-only)",
+    );
+    logRejected(byKey);
+    scraped = toScrapedSeeds(files, new Set(byKey.files.keys()));
+    for (const [sku, key] of Object.entries(scraped.imageKeyBySku)) {
+      const file = byKey.files.get(key);
+      if (file && !images.has(sku)) images.set(sku, file);
+    }
+  }
   for (const s of scraped.skipped)
-    log.warn(s, "scraped product skipped (the name does not describe it)");
+    log.warn(s, "scraped product skipped (incomplete: name or image)");
   log.info({ scraped: scraped.counts }, "scraped products mapped");
   return {
     data: mergeProductSeeds(DEMO_PRODUCTS, scraped.products),
+    images,
     scraped: scraped.counts,
   };
 }
 
 export async function runSeed(options: SeedOptions): Promise<SeedResult> {
   const password = resolveSeedPassword(options.appEnv, options.password);
-  const { data, scraped } = await productData(options.scrapedDir);
+  const { data, images: realImages, scraped } = await productData(options);
 
   // horeca_owner: reference rows are not created by a user. (Better Auth uses the app pool itself.)
   const pool = new Pool({
@@ -92,8 +148,8 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     const demo = await seedDemo(db, password);
     // Not as the owner: each supplier's owner creates its products through the app login (withTx).
     const products = await seedProducts(db, data);
-    // Originals into the bucket + `image.resize` jobs; the running worker writes the sizes (D10-A4).
-    const images = await seedProductImages(db, data);
+    // Originals into the bucket + `image.resize` jobs; the running worker writes the sizes (D10-A4, issue 313).
+    const images = await seedProductImages(db, data, realImages);
     const agreements = await seedAgreements(db);
     // After the contract: the hotel's direct orders need it.
     const demoOrders = await seedOrders(db);

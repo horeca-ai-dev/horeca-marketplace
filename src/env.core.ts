@@ -63,6 +63,11 @@ const schema = {
    * products. Set = the seed also adds the scraped ones, and fails if the directory cannot be read.
    */
   SEED_SCRAPED_DIR: z.string().min(1).optional(),
+  /**
+   * Directory of product images by SKU (issue 313), e.g. `.seed-private/images` with `GO-1001.jpg`. Optional: a seed
+   * product with a file here gets that image instead of the dummy. Set = the seed fails if it cannot be read.
+   */
+  SEED_IMAGES_DIR: z.string().min(1).optional(),
 
   MEILI_HOST: url,
   MEILI_API_KEY: z.string().min(16, "must be at least 16 characters"),
@@ -346,6 +351,10 @@ export const env = {
   /** Scraped products for the seed (D13-A3); undefined = generated products only. */
   get SEED_SCRAPED_DIR() {
     return read("SEED_SCRAPED_DIR");
+  },
+  /** Product images by SKU for the seed (issue 313); undefined = none. */
+  get SEED_IMAGES_DIR() {
+    return read("SEED_IMAGES_DIR");
   },
 
   /** Meilisearch base URL — server-side only. */
