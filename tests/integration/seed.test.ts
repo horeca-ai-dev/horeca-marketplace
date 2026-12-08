@@ -128,11 +128,11 @@ afterAll(async () => {
 });
 
 describe("first run on an empty database", () => {
-  it("creates 10 users and 11 organizations", () => {
+  it("creates 11 users and 12 organizations", () => {
     expect(first.usersCreated).toBe(demoUsers().length);
-    expect(first.usersCreated).toBe(10);
+    expect(first.usersCreated).toBe(11);
     expect(first.organizationsCreated).toBe(DEMO_ORGS.length);
-    expect(first.organizationsCreated).toBe(11);
+    expect(first.organizationsCreated).toBe(12);
   });
 
   it("seeds the platform settings (they may already exist from an earlier test file)", async () => {
@@ -170,7 +170,7 @@ describe("first run on an empty database", () => {
     expect(rows).toEqual(
       expect.arrayContaining([
         { type: "platform", status: "approved", n: 1 },
-        { type: "supplier", status: "approved", n: 7 }, // A, B, C, D, E, F + the multi-user's supplier
+        { type: "supplier", status: "approved", n: 8 }, // A, B, C, D, E, F, G + the multi-user's supplier
         { type: "buyer", status: "approved", n: 3 }, // hotel, café + the multi-user's buyer
       ]),
     );
@@ -193,7 +193,7 @@ describe("first run on an empty database", () => {
 
   it("stores every demo supplier with a valid IBAN (#82)", async () => {
     const suppliers = DEMO_ORGS.filter((o) => o.type === "supplier");
-    expect(suppliers).toHaveLength(7);
+    expect(suppliers).toHaveLength(8);
     for (const { key, iban } of suppliers) {
       const [row] = await owner
         .select({ iban: supplierProfiles.iban })
@@ -267,7 +267,19 @@ describe("demo accounts", () => {
 describe("generated demo products (D8-A3)", () => {
   it("creates every product of the data, once", () => {
     expect(first.productsCreated).toBe(demoProductTotal);
-    expect(demoProductTotal).toBe(104);
+    expect(demoProductTotal).toBe(115);
+  });
+
+  it("stores every electronic device at the standard VAT rate, sold per piece (decision 016)", async () => {
+    const rows = await owner
+      .select({ vat: schema.products.vatRateBps, unit: schema.products.unit })
+      .from(schema.products)
+      .where(
+        eq(schema.products.supplierOrgId, (await orgBySlug("supplier-g")).id),
+      );
+    expect(rows).toHaveLength(11);
+    expect(new Set(rows.map((r) => r.vat))).toEqual(new Set([2100]));
+    expect(new Set(rows.map((r) => r.unit))).toEqual(new Set(["piece"]));
   });
 
   it("stores every piece of furniture at the standard VAT rate, sold per piece (decision 016)", async () => {

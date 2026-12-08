@@ -138,6 +138,20 @@ export const DEMO_STOCK: Record<string, StockSeedLine[]> = {
     { sku: "BG-7010", startingQty: 36 },
     { sku: "BG-7011", startingQty: 54 },
   ],
+  // Digitalni Žal — electronics: single devices.
+  "supplier-g": [
+    { sku: "DZ-8001", startingQty: 18 },
+    { sku: "DZ-8002", startingQty: 45 },
+    { sku: "DZ-8003", startingQty: 60 },
+    { sku: "DZ-8004", startingQty: 10 },
+    { sku: "DZ-8005", startingQty: 32 },
+    { sku: "DZ-8006", startingQty: 20 },
+    { sku: "DZ-8007", startingQty: 6 },
+    { sku: "DZ-8008", startingQty: 0 },
+    { sku: "DZ-8009", startingQty: 80 },
+    { sku: "DZ-8010", startingQty: 400 },
+    { sku: "DZ-8011", startingQty: 55 },
+  ],
   // Multi Trade — a small mixed range (the same leaf categories as the others: two suppliers per leaf).
   "multi-supplier": [
     { sku: "MT-4001", startingQty: 30 },

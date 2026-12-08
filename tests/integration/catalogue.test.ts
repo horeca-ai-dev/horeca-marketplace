@@ -397,6 +397,7 @@ describe("catalogue seed", () => {
       { path: "food", name: "Hrana" },
       { path: "drinks", name: "Pića" },
       { path: "furniture", name: "Namještaj" },
+      { path: "electronics", name: "Tehnika i elektronika" },
     ]);
   });
 

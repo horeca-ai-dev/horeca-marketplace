@@ -22,10 +22,22 @@ function effectiveKeys(path: string): string[] {
 }
 
 describe("catalogue seed data", () => {
-  it("has 9 roots, 29 leaves and 73 attribute definitions", () => {
-    expect(flat.filter((c) => c.depth === 1)).toHaveLength(9);
-    expect(leaves).toHaveLength(29);
-    expect(flat.flatMap((c) => c.attributes)).toHaveLength(73);
+  it("has 10 roots, 32 leaves and 82 attribute definitions", () => {
+    expect(flat.filter((c) => c.depth === 1)).toHaveLength(10);
+    expect(leaves).toHaveLength(32);
+    expect(flat.flatMap((c) => c.attributes)).toHaveLength(82);
+  });
+
+  it("has the root Tehnika i elektronika with the three leaves of decision 016, slugs from the paths", () => {
+    expect(
+      flat
+        .filter((c) => c.parentPath === "electronics")
+        .map((c) => [c.slug, c.name, c.isLeaf]),
+    ).toEqual([
+      ["electronics-pos", "POS kase i terminali", true],
+      ["electronics-tv_screens", "TV i ekrani", true],
+      ["electronics-small_electronics", "Mala elektronika", true],
+    ]);
   });
 
   it("has the root Namještaj with the four leaves of decision 016, slugs from the paths", () => {
@@ -81,10 +93,10 @@ describe("catalogue seed data", () => {
       [6, "food", "Hrana"],
       [7, "drinks", "Pića"],
       [8, "furniture", "Namještaj"],
+      [9, "electronics", "Tehnika i elektronika"],
     ]);
     // The roots that come later already have their place, after the existing ones.
-    expect(ROOT_ORDER.slice(9)).toEqual([
-      "electronics",
+    expect(ROOT_ORDER.slice(10)).toEqual([
       "home_appliances_decor",
       "wood",
       "metal",

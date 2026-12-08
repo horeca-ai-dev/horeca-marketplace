@@ -3,7 +3,7 @@
  *
  * Everything is FICTIONAL: company names, tax IDs (PIB), addresses and IBANs. Decision 012 §9: production
  * shows fictional supplier names unless the mentors confirm real companies agreed. The IBANs are made up
- * (account numbers 0…01 to 0…10, no real bank) but their check digits are CORRECT, so the company page accepts
+ * (account numbers 0…01 to 0…11, no real bank) but their check digits are CORRECT, so the company page accepts
  * them unchanged (`demo-ibans.test.ts`). Until 28.11 they were wrong on purpose (issue #82).
  *
  * Suppliers are created directly as `approved` (registration is for buyers only, decision 012 §8; the
@@ -124,6 +124,18 @@ export const DEMO_ORGS: DemoOrg[] = [
     postalCode: "84300",
     owner: owner("supplier-f@demo.local", "Dobavljač F Demo"),
     iban: "ME73000000000000000010",
+  },
+  // Electronics (decision 016, step 2): the supplier of the root `electronics`.
+  {
+    key: "supplier-g",
+    type: "supplier",
+    legalName: "Digitalni Žal d.o.o.",
+    taxId: "02000011",
+    addressLine: "Obala Pine 14",
+    city: "Tivat",
+    postalCode: "85320",
+    owner: owner("supplier-g@demo.local", "Dobavljač G Demo"),
+    iban: "ME46000000000000000011",
   },
   {
     key: "buyer-hotel",

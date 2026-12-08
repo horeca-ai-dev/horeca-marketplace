@@ -26,6 +26,7 @@ const PALETTES: Record<string, { bg: string; fg: string; accent: string }> = {
   food: { bg: "#f7ebe3", fg: "#b0553a", accent: "#ecc9b6" },
   drinks: { bg: "#f6e9ee", fg: "#8c3554", accent: "#e6c3d0" },
   furniture: { bg: "#efeadd", fg: "#7a6234", accent: "#d9cfb4" },
+  electronics: { bg: "#e4e8f3", fg: "#3f4f8c", accent: "#c3cbe6" },
 };
 const FALLBACK = { bg: "#eeeeee", fg: "#666666", accent: "#d4d4d4" };
 
