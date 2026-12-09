@@ -66,6 +66,8 @@ export const PERMISSIONS = {
   "attribute.create": platformOnly,
   "attribute.update": platformOnly,
   "attribute.deactivate": platformOnly,
+  // Stretch S3 (D17-B1): AI attribute suggestions for the product form.
+  "ai.suggestAttributes": supplierSide,
 
   // ── Orders & money
   "cart.view": buyerSide,

@@ -292,7 +292,10 @@
         "PAYMENT_PENDING": "Plaćanje karticom za ovu porudžbinu je u toku. Ovaj dio možete otkazati kada se plaćanje završi.",
         "CATEGORY_HAS_PRODUCTS": "U ovoj kategoriji već postoje proizvodi, pa ona ne može dobiti potkategoriju. Proizvodi se nalaze samo u kategorijama bez potkategorija.",
         "CATEGORY_NAME_TAKEN": "Na ovom mjestu u stablu već postoji kategorija sa tim nazivom.",
-        "CATEGORY_INACTIVE": "Ova kategorija je deaktivirana, pa ne može dobiti potkategoriju. Prvo je ponovo aktivirajte."
+        "CATEGORY_INACTIVE": "Ova kategorija je deaktivirana, pa ne može dobiti potkategoriju. Prvo je ponovo aktivirajte.",
+        "AI_DISABLED": "AI prijedlozi trenutno nisu uključeni. Popunite atribute ručno.",
+        "AI_RATE_LIMITED": "Zatražili ste previše AI prijedloga u posljednjih sat vremena. Popunite atribute ručno ili pokušajte kasnije.",
+        "AI_DAILY_CAP_REACHED": "AI prijedlozi za danas više nisu dostupni. Popunite atribute ručno ili pokušajte sjutra."
       }
     },
     "validation": {

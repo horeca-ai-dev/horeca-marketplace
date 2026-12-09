@@ -104,6 +104,12 @@ export const CONFLICT_REASONS = [
   "CATEGORY_NAME_TAKEN",
   /** A new category under a deactivated one: it would be hidden from the start (D14-A3). */
   "CATEGORY_INACTIVE",
+  /** AI features are switched off (`AI_ENABLED=false`): the form offers no AI suggestion (stretch S3). */
+  "AI_DISABLED",
+  /** The supplier asked for too many AI suggestions in the last hour (stretch S3). */
+  "AI_RATE_LIMITED",
+  /** The platform's AI cost cap for today is used up (stretch S3). */
+  "AI_DAILY_CAP_REACHED",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
