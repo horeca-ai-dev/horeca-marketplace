@@ -180,6 +180,11 @@ Buyers only in the MVP: the matrix row "Browse catalogue" is buyer + platform-fo
 ### §9.7 · rate limits
 No Redis: Better Auth's built-in limiter (defaults + one sign-in rule, client-IP header configured); one active CSV import per supplier (database rule). The AI limits of S3/S4 are decided on D16 (one small usage table).
 
+### D17-B1 · AI usage table (stretch S3, decided 09.12)
+- **Migration 0012** `ai_requests`: ONE table is both the usage the limits count and the suggestion row the product form polls (`pending` → `ready` | `failed`). Rejected: a separate suggestions table (a second new table for the same request) and Redis counters (no Redis).
+- **Limits:** `AI_HOURLY_LIMIT_PER_SUPPLIER` (default 30, as §9.7 of the matrix) counted over the supplier's own rows; `AI_DAILY_COST_CAP_USD_CENTS` (default 200 = $2) over the platform's rows since midnight in Podgorica, through the SECURITY DEFINER function `app.ai_cost_today_micro_usd()` (a supplier cannot read other suppliers' rows). Cost in integer micro-US-dollars, rounded up, from the token usage and the price table in `src/server/ai/pricing.ts` — not platform money, so not in money.ts.
+- **Grants:** web inserts `pending` rows through column grants only (no id, status, result or cost); worker updates the result columns only; nobody deletes. The description (`input_text`) is cleared when the request finishes. RLS tests: section 13 of `tests/rls_tests.sql`.
+
 ### Packages
 Pin exact versions (the drafts' `package.json` uses `^` ranges).
 
