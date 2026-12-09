@@ -44,7 +44,11 @@ async function cardOrderToGateway(page: Page) {
 }
 
 async function payOnGateway(page: Page, card: string) {
+  // The hosted page checks all four fields in the browser (D17-A3); only the card number is sent and decides.
+  await page.getByLabel("Ime i prezime na kartici").fill("Test Kupac");
   await page.getByLabel("Broj kartice").fill(card);
+  await page.getByLabel("Važi do (MM/GG)").fill("12/40");
+  await page.getByLabel("CVC", { exact: true }).fill("123");
   await page.getByRole("button", { name: /^Platite / }).click();
 }
 
