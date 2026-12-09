@@ -132,7 +132,11 @@ test.describe.serial("Definition of Done (G3)", () => {
 
     // The gateway's hosted card page (mock-services), then back to our return page and the confirmation.
     await expect(buyer).toHaveURL(/\/gateway\/pay\//);
+    // The hosted page checks all four fields in the browser (D17-A3); only the card number is sent and decides.
+    await buyer.getByLabel("Ime i prezime na kartici").fill("Test Kupac");
     await buyer.getByLabel("Broj kartice").fill(TEST_CARD);
+    await buyer.getByLabel("Važi do (MM/GG)").fill("12/40");
+    await buyer.getByLabel("CVC", { exact: true }).fill("123");
     await buyer.getByRole("button", { name: /^Platite / }).click();
     await expect(buyer).toHaveURL(
       /\/buyer\/orders\/[0-9a-f-]{36}\/(payment|confirmation)/,
