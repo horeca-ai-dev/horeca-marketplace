@@ -68,6 +68,8 @@ export const PERMISSIONS = {
   "attribute.deactivate": platformOnly,
   // Stretch S3 (D17-B1): AI attribute suggestions for the product form.
   "ai.suggestAttributes": supplierSide,
+  // Stretch S4 (D18-B1): AI natural-language search — whoever may search the catalogue.
+  "search.naturalLanguage": everyone,
 
   // ── Orders & money
   "cart.view": buyerSide,
