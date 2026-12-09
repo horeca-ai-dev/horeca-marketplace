@@ -18,7 +18,6 @@
  */
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "@/env.core";
 import {
   getAttributeSuggestionSchema,
   requestAttributeSuggestionSchema,
@@ -30,7 +29,7 @@ import {
 import { aiRequests } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
-import { Conflict, NotFound } from "@/server/domain/errors";
+import { NotFound } from "@/server/domain/errors";
 import { assertCan } from "@/server/domain/policy";
 import {
   assertActiveLeafCategory,
@@ -40,7 +39,7 @@ import { parseInput } from "@/server/domain/validation";
 import { enqueue } from "@/server/jobs/enqueue";
 import { AI_SUGGEST_RETRY } from "@/server/jobs/queues";
 import { scrubPersonalData } from "./prompt";
-import { assertAiLimits } from "./usage";
+import { assertAiEnabled, assertAiLimits } from "./usage";
 
 /**
  * A request still `pending` this long after it was made is answered as failed (TIMEOUT). The worker needs at most
@@ -59,14 +58,6 @@ const storedResultSchema = z.object({
   droppedCount: z.number().int().min(0),
 });
 export type StoredSuggestion = z.infer<typeof storedResultSchema>;
-
-function assertAiEnabled() {
-  if (!env.AI_ENABLED) {
-    throw new Conflict("AI suggestions are switched off.", {
-      reason: "AI_DISABLED",
-    });
-  }
-}
 
 /**
  * Asks for a suggestion for the description on the form. Checked: a supplier member, AI on, the supplier not

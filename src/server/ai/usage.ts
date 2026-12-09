@@ -20,6 +20,15 @@ import type { Actor } from "@/server/domain/actor";
 import { Conflict } from "@/server/domain/errors";
 import { capMicroUsd } from "./pricing";
 
+/** 409 AI_DISABLED while the AI features are off (`AI_ENABLED=false`: the default, and production). */
+export function assertAiEnabled(): void {
+  if (!env.AI_ENABLED) {
+    throw new Conflict("AI features are switched off.", {
+      reason: "AI_DISABLED",
+    });
+  }
+}
+
 /** The platform's AI spend today in µUSD (works for the web and the worker login). */
 export async function aiCostTodayMicroUsd(tx: Tx): Promise<number> {
   const result = await tx.execute<{ total: string }>(
