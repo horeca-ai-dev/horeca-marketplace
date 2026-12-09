@@ -204,6 +204,6 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `csvImport.upload` | 10 / hour per supplier org + 1 active import (DB unique index) | Redis cache instance, fixed window |
 | `productImage.upload` (presign) | 60 / hour per supplier org | Redis |
 | `checkout.placeOrder` | 10 / min per buyer org | Redis |
-| `ai.suggestAttributes` (S3) | 30 / hour per supplier org + daily cost cap | the AI usage table (`ai_requests`, D17-B1 part 2) — no Redis |
+| `ai.suggestAttributes` (S3) | 30 / hour per supplier org + daily cost cap | the AI usage table (`ai_requests`, D17-B1) — no Redis |
 | `search.naturalLanguage` (S4) | 20 / min per user | Redis |
 Counters live on the cache Redis: if eviction drops a counter, the limit simply resets (accepted).
