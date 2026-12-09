@@ -193,6 +193,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `payments` (D5-B0, was S6) | buyer | buyer own read + insert `created`, mark `pending` · worker updates status / provider_ref / refunded_cents · P read | `payment.payByCard`, `payment.view`; the worker on gateway events |
 | `payment_events` (D5-B0) | — | worker only (SELECT + INSERT, insert-only); the web login has no grant | none — written by the worker from signed gateway callbacks |
 | `product_stock` (D5-B0) | supplier | visible exactly when the product is visible · written by the worker only | `product.view`, `catalogue.search`, `cart.addItem` (stock badge) |
+| `ai_requests` (0012, stretch S3) | supplier | own read · P read · web inserts a `pending` row for its own organization and user only (column grants: no status, result or cost; supplier not suspended) · no web update / delete · worker reads all and writes the result columns only · day total through `app.ai_cost_today_micro_usd()` | `ai.suggestAttributes` (the rows are the usage the limits count and the suggestion the form reads) |
 
 ## 4. Rate limits (decision 9.7)
 | Action | Limit | Where |
