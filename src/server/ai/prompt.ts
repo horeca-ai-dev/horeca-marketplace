@@ -30,7 +30,7 @@ export function scrubPersonalData(text: string): string {
 }
 
 /** `<` and `>` become look-alikes, so the text can never open or close a tag of the prompt. */
-function neutraliseTags(text: string): string {
+export function neutraliseTags(text: string): string {
   return text.replace(/</g, "‹").replace(/>/g, "›");
 }
 

@@ -83,6 +83,11 @@ export const queues = {
    * carries the description.
    */
   "ai.suggest": z.strictObject({ requestId: z.uuid() }),
+  /**
+   * One natural-language search interpretation (stretch S4, D18-B1). Enqueued with its `ai_requests` row in the same
+   * transaction; the processor (`ai-search.ts`) re-reads the row like `ai.suggest` — the payload never carries the query.
+   */
+  "ai.search": z.strictObject({ requestId: z.uuid() }),
   "csv.import": z.object({
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),
@@ -140,11 +145,11 @@ export const SEARCH_SYNC_RETRY = {
 } as const;
 
 /**
- * pg-boss retries of one AI suggestion: the processor throws only when the database fails (the Claude client answers
- * a failure code instead), so one more try 5 s later; the last attempt marks the row `failed`. The supplier is
- * waiting on the form, so no long backoff.
+ * pg-boss retries of one AI job (`ai.suggest`, `ai.search`): the processor throws only when the database fails (the
+ * Claude client answers a failure code instead), so one more try 5 s later; the last attempt marks the row `failed`.
+ * Somebody is waiting on the screen, so no long backoff.
  */
-export const AI_SUGGEST_RETRY = { retryLimit: 1, retryDelay: 5 } as const;
+export const AI_JOB_RETRY = { retryLimit: 1, retryDelay: 5 } as const;
 
 /** pg-boss retries of one supplier submission: 5 more tries, a minute apart; the last one marks it `failed`. */
 export const SUPPLIER_SUBMIT_RETRY = { retryLimit: 5, retryDelay: 60 } as const;
