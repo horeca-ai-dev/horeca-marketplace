@@ -37,7 +37,7 @@ import {
 } from "@/server/domain/products";
 import { parseInput } from "@/server/domain/validation";
 import { enqueue } from "@/server/jobs/enqueue";
-import { AI_SUGGEST_RETRY } from "@/server/jobs/queues";
+import { AI_JOB_RETRY } from "@/server/jobs/queues";
 import { scrubPersonalData } from "./prompt";
 import { assertAiEnabled, assertAiLimits } from "./usage";
 
@@ -84,7 +84,7 @@ export async function requestAttributeSuggestion(
             ${scrubPersonalData(input.description)})
     returning id`);
   const requestId = inserted.rows[0]!.id;
-  await enqueue(tx, "ai.suggest", { requestId }, AI_SUGGEST_RETRY);
+  await enqueue(tx, "ai.suggest", { requestId }, AI_JOB_RETRY);
   return { requestId };
 }
 

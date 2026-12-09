@@ -1,17 +1,17 @@
 /**
- * The server-side Claude client for attribute suggestions (stretch S3, D17-B1). The ONLY place that calls the AI API;
- * only the worker calls it (the `ai.suggest` job, `src/server/jobs/ai-suggest.ts`) — never a request, never inside a transaction (rule 11).
+ * The server-side Claude client (stretch S3 / S4). The ONLY place that calls the AI API; only the worker calls it (the
+ * `ai.suggest` and `ai.search` jobs) — never a web request, never inside a transaction (rule 11).
  *
  * Key and model from env (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`; required only when `AI_ENABLED=true`). The key is
- * never logged; neither is the description.
+ * never logged; neither is the user's text.
  *
- * One call per request: structured JSON output (`attributeOutputSchema`), effort `low` (extraction is a simple job;
+ * `callModel` makes one call: structured JSON output (the feature's schema), effort `low` (extraction is a simple job;
  * thinking cannot be switched off on Claude Opus 5.5), a server-side fallback model if the first one refuses
  * (`fallbacks: "default"`, beta), 20 s timeout with one SDK retry. It never throws for an expected failure — it
- * answers a failure code, so the request ends `failed` and the form falls back to filling in by hand:
+ * answers a failure code, so the request ends `failed` and the screen falls back (manual entry, plain search):
  *   MODEL_ERROR    — no price for the model (not called), an API error, a refusal
  *   TIMEOUT        — no answer in time (after the retry)
- *   INVALID_OUTPUT — cut off (max_tokens), not JSON, not an object, or every proposed value failed our schema
+ *   INVALID_OUTPUT — cut off (max_tokens) or not JSON; each feature adds its own check of the answer
  * Usage and cost are returned in every case the API answered, so the cap counts failed calls too.
  *
  * Tests pass their own `api` (a fake `beta.messages.create`): CI never calls the real API.
@@ -43,8 +43,7 @@ export type AiUsage = {
 };
 
 export type SuggestionOutcome =
-  | ({ ok: true; usage: AiUsage } & CheckedSuggestion)
-  | { ok: false; failureCode: AiFailureCode; usage: AiUsage };
+  ({ ok: true; usage: AiUsage } & CheckedSuggestion) | Failure;
 
 /** `client.beta.messages.create`, non-streaming — the one method this module uses (tests pass a fake). */
 export type MessagesApi = {
@@ -63,7 +62,8 @@ function realApi(): MessagesApi {
   return defaultApi;
 }
 
-const NO_USAGE: AiUsage = {
+/** Usage of a request that called nothing. */
+export const NO_USAGE: AiUsage = {
   model: null,
   inputTokens: 0,
   outputTokens: 0,
@@ -85,19 +85,35 @@ function usageOf(message: Anthropic.Beta.Messages.BetaMessage): AiUsage {
   };
 }
 
-function failed(failureCode: AiFailureCode, usage: AiUsage): SuggestionOutcome {
+type Failure = { ok: false; failureCode: AiFailureCode; usage: AiUsage };
+
+function failed(failureCode: AiFailureCode, usage: AiUsage): Failure {
   log.warn(
     { failureCode, model: usage.model, outputTokens: usage.outputTokens },
-    "AI attribute suggestion failed",
+    "AI call failed",
   );
   return { ok: false, failureCode, usage };
 }
 
-export async function suggestAttributes(
-  definitions: readonly AttributeDefinition[],
-  description: string,
+/** One structured-output call: the system prompt, the user message, the JSON schema the answer must follow. */
+export type ModelCall = {
+  system: string;
+  user: string;
+  schema: Record<string, unknown>;
+};
+
+/** The parsed JSON answer (still untrusted — each feature checks it with its own schema), or a failure code. */
+export type ModelReply =
+  { ok: true; answer: unknown; usage: AiUsage } | Failure;
+
+/**
+ * Calls the model once and parses its JSON answer. Never throws for an expected failure (see the header); usage and
+ * cost are returned whenever the API answered.
+ */
+export async function callModel(
+  call: ModelCall,
   options: { api?: MessagesApi } = {},
-): Promise<SuggestionOutcome> {
+): Promise<ModelReply> {
   const model = env.ANTHROPIC_MODEL;
   if (!priceOf(model)) {
     log.error(
@@ -116,24 +132,16 @@ export async function suggestAttributes(
       fallbacks: "default",
       output_config: {
         effort: "low",
-        format: {
-          type: "json_schema",
-          schema: attributeOutputSchema(definitions),
-        },
+        format: { type: "json_schema", schema: call.schema },
       },
-      system: ATTRIBUTE_SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: attributeUserMessage(definitions, description),
-        },
-      ],
+      system: call.system,
+      messages: [{ role: "user", content: call.user }],
     });
   } catch (err) {
     if (err instanceof Anthropic.APIConnectionTimeoutError) {
       return failed("TIMEOUT", NO_USAGE);
     }
-    // Every other failure (API error, connection, a bug in the call) ends the same way for the supplier; the log keeps
+    // Every other failure (API error, connection, a bug in the call) ends the same way for the user; the log keeps
     // the details. The SDK's error message never contains the key.
     log.error({ err }, "AI API call failed");
     return failed("MODEL_ERROR", NO_USAGE);
@@ -148,15 +156,31 @@ export async function suggestAttributes(
   const text = message.content
     .flatMap((block) => (block.type === "text" ? [block.text] : []))
     .join("");
-  let answer: unknown;
   try {
-    answer = JSON.parse(text);
+    return { ok: true, answer: JSON.parse(text) as unknown, usage };
   } catch {
     return failed("INVALID_OUTPUT", usage);
   }
-  const checked = checkSuggestion(definitions, answer);
+}
+
+/** S3: attribute values for a product description, checked against the category's attribute schema. */
+export async function suggestAttributes(
+  definitions: readonly AttributeDefinition[],
+  description: string,
+  options: { api?: MessagesApi } = {},
+): Promise<SuggestionOutcome> {
+  const reply = await callModel(
+    {
+      system: ATTRIBUTE_SYSTEM_PROMPT,
+      user: attributeUserMessage(definitions, description),
+      schema: attributeOutputSchema(definitions),
+    },
+    options,
+  );
+  if (!reply.ok) return reply;
+  const checked = checkSuggestion(definitions, reply.answer);
   if (!checked || (checked.fields.length === 0 && checked.droppedCount > 0)) {
-    return failed("INVALID_OUTPUT", usage);
+    return failed("INVALID_OUTPUT", reply.usage);
   }
-  return { ok: true, usage, ...checked };
+  return { ok: true, usage: reply.usage, ...checked };
 }

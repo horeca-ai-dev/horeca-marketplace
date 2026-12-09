@@ -1,18 +1,20 @@
 /**
  * AI natural-language search (stretch S4, D18-B1; matrix: search.naturalLanguage). The contract is
  * `src/lib/schemas/ai-search.ts`; the functions keep the domain's shape `(tx, actor, input)` like S3's
- * `suggestions.ts`.
- *
- * ── STUB (part 1 of D18-B1, the contract for D18-A1) ──
- * Nothing is stored and no model is called yet. Asking answers a fresh request id; reading ANY request id answers a
- * canned `ready` interpretation built from the catalogue as the actor sees it — the first active category with
- * an active filterable enum attribute, its first option, and a price up to 200 € — so the chips and the redirect can be
- * built against the real types and real data. Part 2 (migration 0013: `ai_requests` for every organization, the
- * job, the limits) replaces both bodies; the signatures stay. While AI is off (`AI_ENABLED=false`, the default and
- * production) both refuse with 409 AI_DISABLED, so the canned answer never reaches a real user.
+ * `suggestions.ts`, and follow the same flow (one `ai_requests` row per request, migration 0013):
+ *   1. `interpretSearch` — checks, then the limits (`assertAiLimits`: 60 an hour per organization, the shared daily
+ *      cap), then inserts a `pending` row with the query (personal data already removed) and enqueues `ai.search` in
+ *      the SAME transaction (rule 11). The page shows the plain search meanwhile.
+ *   2. the worker (`src/server/jobs/ai-search.ts`) calls Claude outside any transaction and writes `ready` (the
+ *      checked filters) or `failed` into the row.
+ *   3. `getSearchInterpretation` — the page polls it while `pending`. A row still `pending` after
+ *      `AI_PENDING_STALE_SECONDS` is answered as `failed` / `TIMEOUT`. Stored filters are checked once more against
+ *      the catalogue's own filter schema; anything that does not pass → `failed` / INVALID_OUTPUT.
+ * While AI is off (`AI_ENABLED=false`, the default and production) both refuse with 409 AI_DISABLED. The filters are
+ * never trusted further than any URL: `searchProducts` checks them again as the buyer.
  */
-import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   getSearchInterpretationSchema,
   interpretSearchSchema,
@@ -22,26 +24,49 @@ import {
   type SearchInterpretationRequest,
   type SearchInterpretationView,
 } from "@/lib/schemas/ai-search";
+import { searchProductsSchema } from "@/lib/schemas/search";
+import { aiRequests } from "@/server/db/schema";
 import type { Tx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
+import { NotFound } from "@/server/domain/errors";
 import { assertCan } from "@/server/domain/policy";
 import { parseInput } from "@/server/domain/validation";
-import { assertAiEnabled } from "./usage";
+import { enqueue } from "@/server/jobs/enqueue";
+import { AI_JOB_RETRY } from "@/server/jobs/queues";
+import { scrubPersonalData } from "./prompt";
+import { AI_PENDING_STALE_SECONDS } from "./suggestions";
+import { assertAiEnabled, assertAiLimits } from "./usage";
 
-/** Asks for an interpretation of the query. Every organization type may (matrix: B*, S*, P). */
+/** The `result` column of a `ready` search row, as the worker writes it. */
+export type StoredInterpretation = { filters: InterpretedFilters };
+
+const storedResultSchema = z.object({ filters: z.unknown() });
+
+/**
+ * Asks for an interpretation of the query. Every organization type may (matrix: B*, S*, P). Checked: AI on, then
+ * the hourly limit and the daily cap (409). Answers the id the page polls.
+ */
 export async function interpretSearch(
   tx: Tx,
   actor: Actor,
   rawInput: InterpretSearchInput,
 ): Promise<SearchInterpretationRequest> {
   assertCan(actor, "search.naturalLanguage");
-  parseInput(interpretSearchSchema, rawInput);
+  const { query } = parseInput(interpretSearchSchema, rawInput);
   assertAiEnabled();
-  void tx; // STUB: part 2 checks the limits, inserts an `ai_requests` row and enqueues the job; its id is the request id.
-  return { requestId: randomUUID() };
+  await assertAiLimits(tx, actor, "search_interpretation");
+
+  // Plain SQL on purpose (as in suggestions.ts): the web login may insert only these columns (migration 0012).
+  const inserted = await tx.execute<{ id: string }>(sql`
+    insert into ai_requests (org_id, requested_by_user_id, kind, input_text)
+    values (${actor.orgId}, ${actor.userId}, 'search_interpretation', ${scrubPersonalData(query)})
+    returning id`);
+  const requestId = inserted.rows[0]!.id;
+  await enqueue(tx, "ai.search", { requestId }, AI_JOB_RETRY);
+  return { requestId };
 }
 
-/** Reads one interpretation. Part 2: another organization's request, or none with this id → NotFound. */
+/** Reads one interpretation. Another organization's request, or none with this id → NotFound. */
 export async function getSearchInterpretation(
   tx: Tx,
   actor: Actor,
@@ -50,39 +75,66 @@ export async function getSearchInterpretation(
   assertCan(actor, "search.naturalLanguage");
   const { requestId } = parseInput(getSearchInterpretationSchema, rawInput);
   assertAiEnabled();
-  return {
-    requestId,
-    status: "ready",
-    filters: await cannedFilters(tx),
-    failureCode: null,
-  };
+
+  const [row] = await tx
+    .select({
+      status: aiRequests.status,
+      failureCode: aiRequests.failureCode,
+      result: aiRequests.result,
+      // Compared in the database, so the web server's clock does not matter.
+      stale: sql<boolean>`${aiRequests.createdAt} < now() - make_interval(secs => ${AI_PENDING_STALE_SECONDS})`,
+    })
+    .from(aiRequests)
+    .where(
+      and(
+        eq(aiRequests.id, requestId),
+        eq(aiRequests.orgId, actor.orgId),
+        eq(aiRequests.kind, "search_interpretation"),
+      ),
+    );
+  if (!row) throw new NotFound();
+
+  if (row.status === "ready") {
+    const filters = storedFilters(row.result);
+    if (filters) {
+      return { requestId, status: "ready", filters, failureCode: null };
+    }
+    return failed(requestId, "INVALID_OUTPUT");
+  }
+  if (row.status === "failed") {
+    return failed(requestId, row.failureCode ?? "MODEL_ERROR");
+  }
+  if (row.stale) return failed(requestId, "TIMEOUT");
+  return { requestId, status: "pending", filters: null, failureCode: null };
 }
 
-/**
- * STUB: a category (active, and every category above it active — the search refuses one under an inactive parent)
- * with an active filterable enum attribute of its own, its first option, and up to 200 € net. Without such a category:
- * the price only.
- */
-async function cannedFilters(tx: Tx): Promise<InterpretedFilters> {
-  const result = await tx.execute<{
-    category_id: string;
-    key: string;
-    options: { value: string }[];
-  }>(sql`
-    select ca.category_id, ca.key, ca.options
-    from category_attributes ca
-    join categories c on c.id = ca.category_id
-    where ca.is_active and ca.filterable and ca.type = 'enum'
-      and jsonb_array_length(ca.options) > 0
-      and not exists (select 1 from categories a where a.path @> c.path and not a.is_active)
-    order by c.path, ca.position
-    limit 1`);
-  const row = result.rows[0];
-  const maxPriceCents = 20_000;
-  if (!row?.options[0]) return { maxPriceCents };
-  return {
-    categoryId: row.category_id,
-    attributes: { [row.key]: [row.options[0].value] },
+function failed(
+  requestId: string,
+  failureCode: NonNullable<SearchInterpretationView["failureCode"]>,
+): SearchInterpretationView {
+  return { requestId, status: "failed", filters: null, failureCode };
+}
+
+/** The stored filters, only if the catalogue's own schema accepts them; only the interpretation's fields. */
+function storedFilters(result: unknown): InterpretedFilters | null {
+  const stored = storedResultSchema.safeParse(result);
+  if (!stored.success) return null;
+  const parsed = searchProductsSchema.safeParse(stored.data.filters);
+  if (!parsed.success) return null;
+  const {
+    q,
+    categoryId,
+    minPriceCents,
     maxPriceCents,
-  };
+    supplierIds,
+    attributes,
+  } = parsed.data;
+  const filters: InterpretedFilters = {};
+  if (q !== undefined) filters.q = q;
+  if (categoryId !== undefined) filters.categoryId = categoryId;
+  if (minPriceCents !== undefined) filters.minPriceCents = minPriceCents;
+  if (maxPriceCents !== undefined) filters.maxPriceCents = maxPriceCents;
+  if (supplierIds !== undefined) filters.supplierIds = supplierIds;
+  if (attributes !== undefined) filters.attributes = attributes;
+  return filters;
 }
