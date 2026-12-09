@@ -802,7 +802,7 @@ beforeAll(async () => {
   const [aiRequest] = await owner
     .insert(schema.aiRequests)
     .values({
-      supplierOrgId: ORG.supplierA,
+      orgId: ORG.supplierA,
       requestedByUserId: WHO.supplierAMember.userId,
       kind: "attribute_suggestion",
       categoryId: w.leafId,
@@ -1024,7 +1024,7 @@ afterAll(async () => {
     .where(inArray(csvImports.supplierOrgId, orgIds));
   await owner
     .delete(schema.aiRequests)
-    .where(inArray(schema.aiRequests.supplierOrgId, orgIds));
+    .where(inArray(schema.aiRequests.orgId, orgIds));
   await owner
     .delete(productImages)
     .where(inArray(productImages.supplierOrgId, orgIds));

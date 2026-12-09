@@ -141,7 +141,7 @@ async function rowsOf(org: string) {
   return owner
     .select({ id: aiRequests.id })
     .from(aiRequests)
-    .where(eq(aiRequests.supplierOrgId, org));
+    .where(eq(aiRequests.orgId, org));
 }
 
 async function jobsFor(requestId: string): Promise<unknown[]> {
@@ -154,7 +154,7 @@ async function jobsFor(requestId: string): Promise<unknown[]> {
 /** A finished request of supplier B today that cost `cost` µUSD (fills the platform's daily total). */
 async function spentToday(cost: number) {
   await owner.insert(aiRequests).values({
-    supplierOrgId: supplierB,
+    orgId: supplierB,
     requestedByUserId: ownerB.userId,
     kind: "attribute_suggestion",
     status: "ready",
@@ -272,9 +272,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   await owner.execute(sql`delete from pgboss.job where name = 'ai.suggest'`);
-  await owner
-    .delete(aiRequests)
-    .where(inArray(aiRequests.supplierOrgId, orgIds));
+  await owner.delete(aiRequests).where(inArray(aiRequests.orgId, orgIds));
 });
 
 afterAll(async () => {
@@ -312,7 +310,7 @@ describe("requestAttributeSuggestion", () => {
     );
     const row = await rowOf(requestId);
     expect(row).toMatchObject({
-      supplierOrgId: supplierA,
+      orgId: supplierA,
       requestedByUserId: memberA.userId,
       kind: "attribute_suggestion",
       categoryId: leafId,
@@ -669,7 +667,7 @@ describe("D17-B2 — what the model gets wrong ends in a fallback", () => {
       fields: [{ key: "finish", value: "gloss" }],
       droppedCount: 3,
     });
-    expect((await rowOf(requestId)).supplierOrgId).toBe(supplierA);
+    expect((await rowOf(requestId)).orgId).toBe(supplierA);
   });
 
   it("timeout → failed / TIMEOUT, nothing charged", async () => {
