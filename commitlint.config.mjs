@@ -12,6 +12,7 @@ export const SCOPES = [
   "a11y",
   "admin",
   "agreements",
+  "ai",
   "app",
   "auth",
   "authz",

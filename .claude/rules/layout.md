@@ -20,6 +20,7 @@ src/
     search/         # Meilisearch client + searchProducts()
     email/          # sendEmail() adapter (SMTP) + React Email templates
     storage/        # put / get / delete / head / list via the S3 API (the only place that touches media)
+    ai/             # stretch S3 / S4: AI suggestions; later the Claude client and its limits (AI_ENABLED, off by default)
   lib/              # Zod schemas shared by UI & domain, format.ts (money / date / time for display), auth-client.ts
                     # browser code ("use client", src/lib) imports from @/server only Server Actions, types and the
                     # browser-safe modules — lint rules in eslint-local-rules.mjs (MR-B2)

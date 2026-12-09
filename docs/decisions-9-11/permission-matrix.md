@@ -124,6 +124,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `csvImport.view` | S\*, P | own; P all | — | — |
 | `category.create` / `.update` / `.deactivate` / `.reactivate` | P | — | depth ≤ 3; no move in MVP; `.create`: parent active and without products (any status); name unique among siblings | ✓ |
 | `attribute.create` / `.update` / `.deactivate` | P | — | additive changes only (decision 10.2) | ✓ |
+| `ai.suggestAttributes` (stretch S3, D17-B1: request a suggestion, read it) | S\* | own organization (the product may be unsaved: category + description from the form) | AI on (`AI_ENABLED`); supplier not `suspended`; active leaf category; rate limit + daily cost cap (§4) | — |
 
 ### Orders & money
 | Action | Allowed | Ownership | Status preconditions | Audited |
@@ -156,7 +157,6 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `priceTier.manage`, `buyerPrice.manage` | S\* | own product | supplier not `suspended` | — |
 | `price.viewBuyerSpecific` | B\*, S\*, P | buyer_org_id (buyer) / supplier_org_id (supplier) | valid date range | — |
 | `compare.view` | B\*, S\*, P | visible products | — | — |
-| `ai.suggestAttributes` | S\* | own product | rate limit + cost cap | — |
 | `search.naturalLanguage` | B\*, S\*, P | — | rate limit; falls back to plain search | — |
 | `rfq.create` / `.invite` / `.close` | B\* | own | `open` / `quoted` | — |
 | `rfq.view` | B\*, S\* (invited), P | buyer_org_id or invitation | — | — |
@@ -203,6 +203,6 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `csvImport.upload` | 10 / hour per supplier org + 1 active import (DB unique index) | Redis cache instance, fixed window |
 | `productImage.upload` (presign) | 60 / hour per supplier org | Redis |
 | `checkout.placeOrder` | 10 / min per buyer org | Redis |
-| `ai.suggestAttributes` (S3) | 30 / hour per supplier org + daily cost cap | Redis |
+| `ai.suggestAttributes` (S3) | 30 / hour per supplier org + daily cost cap | the AI usage table (`ai_requests`, D17-B1 part 2) — no Redis |
 | `search.naturalLanguage` (S4) | 20 / min per user | Redis |
 Counters live on the cache Redis: if eviction drops a counter, the limit simply resets (accepted).

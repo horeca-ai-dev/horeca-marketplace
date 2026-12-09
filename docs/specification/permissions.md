@@ -132,7 +132,8 @@ pro-forma PDF fields.
 | Sign-in | 5 / min per IP (client IP from `X-Real-IP`) | Better Auth limiter |
 | Password reset, registration | Better Auth defaults | Better Auth limiter |
 | CSV import | one active import per supplier | database unique index |
-| AI features (stretch S3 / S4) | decided on D16 — one small usage table | — |
+| AI attribute suggestions (stretch S3, `ai.suggestAttributes`) | 30 / hour per supplier + a daily cost cap for the whole platform (D17-B1) | one small usage table, `ai_requests` (D17-B1 part 2) |
+| AI natural-language search (stretch S4) | decided with D18-B1 — the same usage table | — |
 
 The earlier Redis counters (checkout 10/min, image upload 60/h, …) are **dropped**: no Redis, no application cache.
 
