@@ -22,8 +22,12 @@ import { readFileSync } from "node:fs";
 import { inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { env } from "@/env.core";
+import {
+  getAttributeSuggestion,
+  requestAttributeSuggestion,
+} from "@/server/ai/suggestions";
 import { closeDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
@@ -335,6 +339,23 @@ const CASES: Case[] = [
     target: { owners: [ORG.supplierA] },
     call: (tx, a) =>
       setProductStatus(tx, a, { productId: w.productA, event: "archive" }),
+  },
+  {
+    action: "ai.suggestAttributes",
+    label: "request a suggestion (requestAttributeSuggestion)",
+    target: "context",
+    call: (tx, a) =>
+      requestAttributeSuggestion(tx, a, {
+        categoryId: w.leafId,
+        description: "Tacna od nerđajućeg čelika, 40 x 30 cm, za posluživanje.",
+      }),
+  },
+  {
+    action: "ai.suggestAttributes",
+    label:
+      "read it (getAttributeSuggestion; stub: the request id is the category id)",
+    target: "context",
+    call: (tx, a) => getAttributeSuggestion(tx, a, { requestId: w.leafId }),
   },
   {
     action: "productImage.upload",
@@ -699,6 +720,8 @@ function expected(c: Case, who: Who): ServiceOutcome {
 
 // ── Fixtures ────────────────────────────────────────────────────────────────────────────────────
 beforeAll(async () => {
+  // ai.suggestAttributes refuses everyone while AI is off (the default); on here, so the case shows the permission.
+  vi.stubEnv("AI_ENABLED", "true");
   const now = new Date();
   const people = Object.values(WHO);
   await owner.insert(schema.user).values(
