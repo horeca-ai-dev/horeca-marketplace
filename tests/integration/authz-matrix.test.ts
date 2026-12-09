@@ -28,6 +28,7 @@ import {
   getAttributeSuggestion,
   requestAttributeSuggestion,
 } from "@/server/ai/suggestions";
+import { getSearchInterpretation, interpretSearch } from "@/server/ai/search";
 import { closeDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
@@ -356,6 +357,22 @@ const CASES: Case[] = [
     label: "read it (getAttributeSuggestion)",
     target: { owners: [ORG.supplierA] },
     call: (tx, a) => getAttributeSuggestion(tx, a, { requestId: w.aiRequestA }),
+  },
+  {
+    action: "search.naturalLanguage",
+    label: "ask for an interpretation (interpretSearch)",
+    target: "context",
+    call: (tx, a) =>
+      interpretSearch(tx, a, { query: "nerđajuća kolica do 200 eura" }),
+  },
+  {
+    action: "search.naturalLanguage",
+    label: "read it (getSearchInterpretation; stub: any request id)",
+    target: "context",
+    call: (tx, a) =>
+      getSearchInterpretation(tx, a, {
+        requestId: "11111111-1111-4111-8111-111111111111",
+      }),
   },
   {
     action: "productImage.upload",
@@ -720,7 +737,8 @@ function expected(c: Case, who: Who): ServiceOutcome {
 
 // ── Fixtures ────────────────────────────────────────────────────────────────────────────────────
 beforeAll(async () => {
-  // ai.suggestAttributes refuses everyone while AI is off (the default); on here, so the case shows the permission.
+  // ai.suggestAttributes and search.naturalLanguage refuse everyone while AI is off (the default); on here, so the
+  // cases show the permission.
   vi.stubEnv("AI_ENABLED", "true");
   const now = new Date();
   const people = Object.values(WHO);
