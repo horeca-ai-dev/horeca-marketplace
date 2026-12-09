@@ -74,12 +74,12 @@ export async function requestAttributeSuggestion(
   assertAiEnabled();
   await assertSupplierNotSuspended(tx, actor);
   await assertActiveLeafCategory(tx, input.categoryId);
-  await assertAiLimits(tx, actor);
+  await assertAiLimits(tx, actor, "attribute_suggestion");
 
   // Plain SQL on purpose: the web login may insert only these five columns (column grants in migration 0012: never a
   // status, result or cost), and Drizzle's insert names EVERY column (with DEFAULT), which Postgres refuses.
   const inserted = await tx.execute<{ id: string }>(sql`
-    insert into ai_requests (supplier_org_id, requested_by_user_id, kind, category_id, input_text)
+    insert into ai_requests (org_id, requested_by_user_id, kind, category_id, input_text)
     values (${actor.orgId}, ${actor.userId}, 'attribute_suggestion', ${input.categoryId},
             ${scrubPersonalData(input.description)})
     returning id`);
@@ -110,7 +110,7 @@ export async function getAttributeSuggestion(
     .where(
       and(
         eq(aiRequests.id, requestId),
-        eq(aiRequests.supplierOrgId, actor.orgId),
+        eq(aiRequests.orgId, actor.orgId),
         eq(aiRequests.kind, "attribute_suggestion"),
       ),
     );

@@ -42,6 +42,7 @@ x-app-env: &app-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
   AI_HOURLY_LIMIT_PER_SUPPLIER: ${AI_HOURLY_LIMIT_PER_SUPPLIER:-}
+  AI_SEARCH_HOURLY_LIMIT: ${AI_SEARCH_HOURLY_LIMIT:-}
   AI_DAILY_COST_CAP_USD_CENTS: ${AI_DAILY_COST_CAP_USD_CENTS:-}
   # Media in the environment's own Garage (decision 013). Passed already so D5-B3 (storage module on
   # S3) needs no Compose change; the key pair is printed once by scripts/garage-setup.sh.

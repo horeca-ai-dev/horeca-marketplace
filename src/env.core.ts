@@ -140,6 +140,8 @@ const schema = {
     .min(1)
     .max(1000)
     .default(30),
+  /** AI search interpretations one organization may ask for in the last 60 minutes (stretch S4; counted in `ai_requests`). */
+  AI_SEARCH_HOURLY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),
   /** What the whole platform may spend on the AI API per calendar day (Podgorica), in US cents (the API bills USD). */
   AI_DAILY_COST_CAP_USD_CENTS: z.coerce
     .number()
@@ -178,6 +180,7 @@ const ROLE_KEYS = {
     "SUPPLIER_API_KEY",
     "AI_ENABLED",
     "AI_HOURLY_LIMIT_PER_SUPPLIER",
+    "AI_SEARCH_HOURLY_LIMIT",
     "AI_DAILY_COST_CAP_USD_CENTS",
   ],
   worker: [
@@ -202,6 +205,7 @@ const ROLE_KEYS = {
     "SUPPLIER_API_KEY",
     "AI_ENABLED",
     "AI_HOURLY_LIMIT_PER_SUPPLIER",
+    "AI_SEARCH_HOURLY_LIMIT",
     "AI_DAILY_COST_CAP_USD_CENTS",
   ],
   migrate: ["DATABASE_MIGRATE_URL", "MIGRATIONS_DIR"],
@@ -479,6 +483,9 @@ export const env = {
   },
   get AI_HOURLY_LIMIT_PER_SUPPLIER() {
     return read("AI_HOURLY_LIMIT_PER_SUPPLIER");
+  },
+  get AI_SEARCH_HOURLY_LIMIT() {
+    return read("AI_SEARCH_HOURLY_LIMIT");
   },
   get AI_DAILY_COST_CAP_USD_CENTS() {
     return read("AI_DAILY_COST_CAP_USD_CENTS");
