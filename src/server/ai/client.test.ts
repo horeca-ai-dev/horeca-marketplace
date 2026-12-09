@@ -1,7 +1,7 @@
 /**
  * The Claude client with a FAKE API (CI never calls the real one). The failure modes D17-B2 lists — invalid JSON,
- * off-schema values, prompt injection, timeout — are tested end to end through the job in part 3; here: what is sent,
- * the happy path, and the cost.
+ * off-schema values, prompt injection, timeout — are tested end to end through the job in
+ * tests/integration/ai-suggestions.test.ts; here: what is sent, the happy path, and the cost.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
