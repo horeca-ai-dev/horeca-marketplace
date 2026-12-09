@@ -257,7 +257,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - *A ≈ 5h, B ≈ 5.5h.*
 
 ### D18 · Thu 10.12 — S4 NL search
-- [ ] **D18-B1** (B · 3h) S4: query → filter object (same Zod filter schema) → `searchProducts()`; falls back to plain search.
+- [ ] **D18-B1** (B · 3h) S4: query → filter object (same Zod filter schema) → `searchProducts()`; falls back to plain search. *In progress, in parts: **1** (issue #329: the contract for D18-A1 — schemas, `search.naturalLanguage`, a stub service) · **2** migration 0013 (`ai_requests` for every organization), the job, the limits, the tests.*
 - [ ] **D18-A1** (A · 2h) S4: interpreted-filter chips ("Interpreted from your search", each removable).
 - *A ≈ 2h, B ≈ 3h — the rest of the day is spill-over or the next stretch goal (S1) from "Only if time".*
 
