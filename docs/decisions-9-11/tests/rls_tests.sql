@@ -1,4 +1,4 @@
--- RLS integration tests for migrations 0005 (RLS), 0006 (D5-B0: contracts, payments, stock, system cancel), 0007 (member read of org_profiles), 0009 (contract parties read each other's profile) and 0012 (the AI usage table, section 13); run after ALL migrations, as the superuser.
+-- RLS integration tests for migrations 0005 (RLS), 0006 (D5-B0: contracts, payments, stock, system cancel), 0007 (member read of org_profiles), 0009 (contract parties read each other's profile), 0012 (the AI usage table, section 13) and 0013 (search interpretations, section 14); run after ALL migrations, as the superuser.
 -- Edited for D4-B2 exactly as docs/decisions-9-11/APPLIED.md lists (decision 012, invoice sequence, no thumb_key,
 -- checkout locking); run by scripts/test-rls.sh against the real migrations — never by run_db_tests.sh.
 -- Every block switches to the app (or worker) role and sets the actor context exactly like withTx() does.
@@ -875,58 +875,58 @@ SELECT expect_eq('the supplier side gains nothing: P does not read the hotel''s 
   (SELECT count(*) FROM org_profiles WHERE organization_id = 'o-hotel'), 0::bigint);
 ROLLBACK;
 
--- ═════════════ 13. D17-B1 (stretch S3): the AI usage table ai_requests (migration 0012) ═════════════
+-- ═════════════ 13. D17-B1 (stretch S3): the AI usage table ai_requests (migration 0012; org_id since 0013) ═════════════
 -- Seeded by the superuser: one finished request of B (costs 30 000 µUSD) — A must never see it, but its cost counts in
 -- the platform's day total.
-INSERT INTO ai_requests (id, supplier_org_id, requested_by_user_id, kind, status, result, model, input_tokens,
+INSERT INTO ai_requests (id, org_id, requested_by_user_id, kind, status, result, model, input_tokens,
                          output_tokens, cost_micro_usd, finished_at)
 VALUES ('99999999-0000-0000-0000-0000000000b1', 'o-sup-b', 'u-b-owner', 'attribute_suggestion', 'ready',
         '{"fields": [], "droppedCount": 0}', 'claude-opus-5-5', 1500, 1200, 30000, now());
 
 BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-a-member', 'o-sup-a', 'supplier', 'member');
 SELECT expect_eq('a supplier member inserts a pending request for its own organization and user',
-  rows_affected($q$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind, input_text)
+  rows_affected($q$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, input_text)
     VALUES ('o-sup-a', 'u-a-member', 'attribute_suggestion', 'Tacna 40 x 30 cm')$q$), 1::bigint);
 SELECT expect_eq('… it starts pending, with no usage and no cost',
-  (SELECT status::text || '/' || cost_micro_usd FROM ai_requests WHERE supplier_org_id = 'o-sup-a'), 'pending/0');
+  (SELECT status::text || '/' || cost_micro_usd FROM ai_requests WHERE org_id = 'o-sup-a'), 'pending/0');
 SELECT expect_fail('… and it cannot choose its own id (column grant)',
-  $$INSERT INTO ai_requests (id, supplier_org_id, requested_by_user_id, kind) VALUES (gen_random_uuid(), 'o-sup-a', 'u-a-member', 'attribute_suggestion')$$);
+  $$INSERT INTO ai_requests (id, org_id, requested_by_user_id, kind) VALUES (gen_random_uuid(), 'o-sup-a', 'u-a-member', 'attribute_suggestion')$$);
 SELECT expect_eq('A reads only its own requests (not B''s)', (SELECT count(*) FROM ai_requests), 1::bigint);
 SELECT expect_eq('the day total counts every supplier''s cost (B''s too), and shows nothing else',
   app.ai_cost_today_micro_usd(), 30000::bigint);
 SELECT expect_fail('… for another organization',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind) VALUES ('o-sup-b', 'u-a-member', 'attribute_suggestion')$$);
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-sup-b', 'u-a-member', 'attribute_suggestion')$$);
 SELECT expect_fail('… in another user''s name',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind) VALUES ('o-sup-a', 'u-a-owner', 'attribute_suggestion')$$);
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-sup-a', 'u-a-owner', 'attribute_suggestion')$$);
 SELECT expect_fail('… with a result of its own (column grant)',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind, status, result, finished_at)
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, status, result, finished_at)
     VALUES ('o-sup-a', 'u-a-member', 'attribute_suggestion', 'ready', '{}', now())$$);
 SELECT expect_fail('… with a cost of its own (column grant)',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind, cost_micro_usd) VALUES ('o-sup-a', 'u-a-member', 'attribute_suggestion', 0)$$);
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, cost_micro_usd) VALUES ('o-sup-a', 'u-a-member', 'attribute_suggestion', 0)$$);
 SELECT expect_fail('the web login never updates a request (no grant)', $$UPDATE ai_requests SET input_text = 'x'$$);
 SELECT expect_fail('… nor deletes one: the usage history stays', $$DELETE FROM ai_requests$$);
 ROLLBACK;
 
 BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'owner');
-SELECT expect_fail('a buyer cannot insert a request',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind) VALUES ('o-hotel', 'u-hotel', 'attribute_suggestion')$$);
-SELECT expect_eq('a buyer reads no request', (SELECT count(*) FROM ai_requests), 0::bigint);
+SELECT expect_fail('a buyer cannot ask for an attribute suggestion',
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-hotel', 'u-hotel', 'attribute_suggestion')$$);
+SELECT expect_eq('a buyer reads no other organization''s request', (SELECT count(*) FROM ai_requests), 0::bigint);
 ROLLBACK;
 
 BEGIN; UPDATE org_profiles SET status = 'suspended', status_changed_by = 'u-admin' WHERE organization_id = 'o-sup-a';
 SET LOCAL ROLE horeca_app; SELECT actor('u-a-owner', 'o-sup-a', 'supplier', 'owner');
 SELECT expect_fail('a suspended supplier cannot ask for AI suggestions',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind) VALUES ('o-sup-a', 'u-a-owner', 'attribute_suggestion')$$);
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-sup-a', 'u-a-owner', 'attribute_suggestion')$$);
 ROLLBACK;
 
 BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-admin', 'o-platform', 'platform', 'owner');
 SELECT expect_eq('the platform reads every request', (SELECT count(*) FROM ai_requests), 1::bigint);
-SELECT expect_fail('the platform does not create requests',
-  $$INSERT INTO ai_requests (supplier_org_id, requested_by_user_id, kind) VALUES ('o-platform', 'u-admin', 'attribute_suggestion')$$);
+SELECT expect_fail('the platform does not ask for attribute suggestions',
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-platform', 'u-admin', 'attribute_suggestion')$$);
 ROLLBACK;
 
 BEGIN;
-INSERT INTO ai_requests (id, supplier_org_id, requested_by_user_id, kind, input_text)
+INSERT INTO ai_requests (id, org_id, requested_by_user_id, kind, input_text)
 VALUES ('99999999-0000-0000-0000-0000000000a2', 'o-sup-a', 'u-a-owner', 'attribute_suggestion', 'Opis');
 SET LOCAL ROLE horeca_worker;
 SELECT expect_eq('the worker reads every request', (SELECT count(*) FROM ai_requests), 2::bigint);
@@ -935,8 +935,8 @@ SELECT expect_eq('the worker finishes a request: result, usage, cost, descriptio
     input_tokens = 10, output_tokens = 20, cost_micro_usd = 440, input_text = NULL, finished_at = now()
     WHERE id = '99999999-0000-0000-0000-0000000000a2'$q$), 1::bigint);
 SELECT expect_eq('… and the day total grows by that cost', app.ai_cost_today_micro_usd(), 30440::bigint);
-SELECT expect_fail('the worker cannot move a request to another supplier (column grant)',
-  $$UPDATE ai_requests SET supplier_org_id = 'o-sup-b'$$);
+SELECT expect_fail('the worker cannot move a request to another organization (column grant)',
+  $$UPDATE ai_requests SET org_id = 'o-sup-b'$$);
 SELECT expect_fail('the worker cannot delete requests', $$DELETE FROM ai_requests$$);
 SELECT expect_fail('status and fields must agree: ready without a result',
   $$UPDATE ai_requests SET result = NULL WHERE id = '99999999-0000-0000-0000-0000000000a2'$$);
@@ -944,6 +944,41 @@ SELECT expect_fail('… a finished request keeps no description',
   $$UPDATE ai_requests SET input_text = 'x' WHERE id = '99999999-0000-0000-0000-0000000000a2'$$);
 SELECT expect_fail('… usage is never negative',
   $$UPDATE ai_requests SET cost_micro_usd = -1 WHERE id = '99999999-0000-0000-0000-0000000000a2'$$);
+ROLLBACK;
+
+-- ═════════════ 14. D18-B1 (stretch S4): search interpretations in ai_requests (migration 0013) ═════════════
+-- Any organization asks for a search interpretation — for itself and its own user only, still without a result or a
+-- cost of its own. The new kind changes nothing for attribute suggestions (section 13: buyers, the platform and a
+-- suspended supplier are still refused those).
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'owner');
+SELECT expect_eq('a buyer asks for a search interpretation for its own organization and user',
+  rows_affected($q$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, input_text)
+    VALUES ('o-hotel', 'u-hotel', 'search_interpretation', 'kolica do 200 eura')$q$), 1::bigint);
+SELECT expect_eq('… and reads only its own requests', (SELECT count(*) FROM ai_requests), 1::bigint);
+SELECT expect_fail('… not for another organization',
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-cafe', 'u-hotel', 'search_interpretation')$$);
+SELECT expect_fail('… not in another user''s name',
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind) VALUES ('o-hotel', 'u-cafe', 'search_interpretation')$$);
+SELECT expect_fail('… not with a result of its own (column grant)',
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, status, result, finished_at)
+    VALUES ('o-hotel', 'u-hotel', 'search_interpretation', 'ready', '{}', now())$$);
+SELECT expect_fail('… not with a cost of its own (column grant)',
+  $$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, cost_micro_usd) VALUES ('o-hotel', 'u-hotel', 'search_interpretation', 0)$$);
+SELECT expect_eq('the day total a buyer gets still counts every organization''s cost',
+  app.ai_cost_today_micro_usd(), 30000::bigint);
+ROLLBACK;
+
+BEGIN; UPDATE org_profiles SET status = 'suspended', status_changed_by = 'u-admin' WHERE organization_id = 'o-sup-a';
+SET LOCAL ROLE horeca_app; SELECT actor('u-a-owner', 'o-sup-a', 'supplier', 'owner');
+SELECT expect_eq('a suspended supplier may still search with AI (only its own catalogue is read-only)',
+  rows_affected($q$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, input_text)
+    VALUES ('o-sup-a', 'u-a-owner', 'search_interpretation', 'čaše za vino')$q$), 1::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-admin', 'o-platform', 'platform', 'owner');
+SELECT expect_eq('the platform may search with AI too',
+  rows_affected($q$INSERT INTO ai_requests (org_id, requested_by_user_id, kind, input_text)
+    VALUES ('o-platform', 'u-admin', 'search_interpretation', 'frižideri')$q$), 1::bigint);
 ROLLBACK;
 
 SELECT 'ALL RLS TESTS PASSED' AS result;

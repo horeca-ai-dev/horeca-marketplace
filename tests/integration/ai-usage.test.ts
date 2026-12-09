@@ -25,6 +25,7 @@ import {
   aiCostTodayMicroUsd,
   assertAiLimits,
   dailyCapReached,
+  type AiRequestKind,
 } from "@/server/ai/usage";
 import { closeDb } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
@@ -50,11 +51,17 @@ const actorA: Actor = {
 };
 
 /** A finished request of `org`, created `minutesAgo`, that cost `cost` µUSD. */
-async function usage(org: string, user: string, minutesAgo: number, cost = 0) {
+async function usage(
+  org: string,
+  user: string,
+  minutesAgo: number,
+  cost = 0,
+  kind: AiRequestKind = "attribute_suggestion",
+) {
   await owner.insert(aiRequests).values({
-    supplierOrgId: org,
+    orgId: org,
     requestedByUserId: user,
-    kind: "attribute_suggestion",
+    kind,
     status: "ready",
     result: { fields: [], droppedCount: 0 },
     costMicroUsd: cost,
@@ -78,7 +85,8 @@ async function reason(promise: Promise<unknown>): Promise<string | undefined> {
   return undefined;
 }
 
-const check = () => withTx(actorA, (tx) => assertAiLimits(tx, actorA));
+const check = (kind: AiRequestKind = "attribute_suggestion") =>
+  withTx(actorA, (tx) => assertAiLimits(tx, actorA, kind));
 
 beforeAll(async () => {
   await owner.insert(schema.user).values(
@@ -115,9 +123,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  await owner
-    .delete(aiRequests)
-    .where(inArray(aiRequests.supplierOrgId, orgIds));
+  await owner.delete(aiRequests).where(inArray(aiRequests.orgId, orgIds));
 });
 
 afterAll(async () => {
@@ -134,7 +140,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe("hourly limit per supplier", () => {
+describe("hourly limit per organization and kind", () => {
   it("allows requests below the limit", async () => {
     await usage(supplierA, userA, 5);
     await usage(supplierA, userA, 10);
@@ -155,6 +161,20 @@ describe("hourly limit per supplier", () => {
   it("counts only the supplier's own requests", async () => {
     for (const minutes of [1, 2, 3, 4]) await usage(supplierB, userB, minutes);
     await expect(check()).resolves.toBeUndefined();
+  });
+
+  it("counts each kind against its own limit (S3 suggestions, S4 searches)", async () => {
+    vi.stubEnv("AI_SEARCH_HOURLY_LIMIT", "2");
+    // Three suggestions fill the suggestion limit (3) but not the search limit.
+    for (const minutes of [1, 2, 3]) await usage(supplierA, userA, minutes);
+    expect(await reason(check("attribute_suggestion"))).toBe("AI_RATE_LIMITED");
+    await expect(check("search_interpretation")).resolves.toBeUndefined();
+    // Two searches fill the search limit.
+    for (const minutes of [1, 2])
+      await usage(supplierA, userA, minutes, 0, "search_interpretation");
+    expect(await reason(check("search_interpretation"))).toBe(
+      "AI_RATE_LIMITED",
+    );
   });
 });
 
@@ -180,9 +200,7 @@ describe("daily cost cap for the whole platform", () => {
       rows: await tx.select().from(aiRequests),
       total: await aiCostTodayMicroUsd(tx),
     }));
-    expect(
-      seenByA.rows.filter((r) => r.supplierOrgId === supplierB),
-    ).toHaveLength(0);
+    expect(seenByA.rows.filter((r) => r.orgId === supplierB)).toHaveLength(0);
     expect(seenByA.total).toBe(before + 12_345);
   });
 
