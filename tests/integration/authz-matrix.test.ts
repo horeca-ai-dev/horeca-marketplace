@@ -206,6 +206,7 @@ const w = {
   subShipped: "",
   requestedAB: "", // contract buyer A → supplier A, requested
   activeAB: "", // contract buyer A – supplier B, active
+  aiRequestA: "", // supplier A's pending AI suggestion request
 };
 
 // ── The cases ───────────────────────────────────────────────────────────────────────────────────
@@ -352,10 +353,9 @@ const CASES: Case[] = [
   },
   {
     action: "ai.suggestAttributes",
-    label:
-      "read it (getAttributeSuggestion; stub: the request id is the category id)",
-    target: "context",
-    call: (tx, a) => getAttributeSuggestion(tx, a, { requestId: w.leafId }),
+    label: "read it (getAttributeSuggestion)",
+    target: { owners: [ORG.supplierA] },
+    call: (tx, a) => getAttributeSuggestion(tx, a, { requestId: w.aiRequestA }),
   },
   {
     action: "productImage.upload",
@@ -781,6 +781,18 @@ beforeAll(async () => {
     .returning({ id: categories.id });
   w.leafId = leaf!.id;
 
+  const [aiRequest] = await owner
+    .insert(schema.aiRequests)
+    .values({
+      supplierOrgId: ORG.supplierA,
+      requestedByUserId: WHO.supplierAMember.userId,
+      kind: "attribute_suggestion",
+      categoryId: w.leafId,
+      inputText: "Tacna od nerđajućeg čelika, 40 x 30 cm.",
+    })
+    .returning({ id: schema.aiRequests.id });
+  w.aiRequestA = aiRequest!.id;
+
   const [product] = await owner
     .insert(products)
     .values({
@@ -992,6 +1004,9 @@ afterAll(async () => {
   await owner
     .delete(csvImports)
     .where(inArray(csvImports.supplierOrgId, orgIds));
+  await owner
+    .delete(schema.aiRequests)
+    .where(inArray(schema.aiRequests.supplierOrgId, orgIds));
   await owner
     .delete(productImages)
     .where(inArray(productImages.supplierOrgId, orgIds));
