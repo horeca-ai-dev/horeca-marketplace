@@ -133,6 +133,20 @@ const schema = {
   AI_ENABLED: flag,
   ANTHROPIC_API_KEY: nonEmpty,
   ANTHROPIC_MODEL: nonEmpty,
+  /** AI suggestions one supplier may ask for in the last 60 minutes (stretch S3; counted in `ai_requests`). */
+  AI_HOURLY_LIMIT_PER_SUPPLIER: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .default(30),
+  /** What the whole platform may spend on the AI API per calendar day (Podgorica), in US cents (the API bills USD). */
+  AI_DAILY_COST_CAP_USD_CENTS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100_000)
+    .default(200),
 } satisfies Record<string, z.ZodType>;
 
 type Key = keyof typeof schema;
@@ -163,6 +177,8 @@ const ROLE_KEYS = {
     "SUPPLIER_API_URL",
     "SUPPLIER_API_KEY",
     "AI_ENABLED",
+    "AI_HOURLY_LIMIT_PER_SUPPLIER",
+    "AI_DAILY_COST_CAP_USD_CENTS",
   ],
   worker: [
     "APP_ENV",
@@ -185,6 +201,8 @@ const ROLE_KEYS = {
     "SUPPLIER_API_URL",
     "SUPPLIER_API_KEY",
     "AI_ENABLED",
+    "AI_HOURLY_LIMIT_PER_SUPPLIER",
+    "AI_DAILY_COST_CAP_USD_CENTS",
   ],
   migrate: ["DATABASE_MIGRATE_URL", "MIGRATIONS_DIR"],
   // Reference rows as the owner; demo users through Better Auth, which needs the app login and its secrets; the
@@ -458,6 +476,12 @@ export const env = {
   },
   get ANTHROPIC_MODEL() {
     return read("ANTHROPIC_MODEL");
+  },
+  get AI_HOURLY_LIMIT_PER_SUPPLIER() {
+    return read("AI_HOURLY_LIMIT_PER_SUPPLIER");
+  },
+  get AI_DAILY_COST_CAP_USD_CENTS() {
+    return read("AI_DAILY_COST_CAP_USD_CENTS");
   },
 
   /** For code that works without a value (dev tools; health reports "unknown" instead of failing). */

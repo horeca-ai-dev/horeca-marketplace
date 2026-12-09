@@ -1,0 +1,162 @@
+/**
+ * The server-side Claude client for attribute suggestions (stretch S3, D17-B1). The ONLY place that calls the AI API;
+ * only the worker calls it (part 3: the `ai.suggest` job) — never a request, never inside a transaction (rule 11).
+ *
+ * Key and model from env (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`; required only when `AI_ENABLED=true`). The key is
+ * never logged; neither is the description.
+ *
+ * One call per request: structured JSON output (`attributeOutputSchema`), effort `low` (extraction is a simple job;
+ * thinking cannot be switched off on Claude Opus 5.5), a server-side fallback model if the first one refuses
+ * (`fallbacks: "default"`, beta), 20 s timeout with one SDK retry. It never throws for an expected failure — it
+ * answers a failure code, so the request ends `failed` and the form falls back to filling in by hand:
+ *   MODEL_ERROR    — no price for the model (not called), an API error, a refusal
+ *   TIMEOUT        — no answer in time (after the retry)
+ *   INVALID_OUTPUT — cut off (max_tokens), not JSON, not an object, or every proposed value failed our schema
+ * Usage and cost are returned in every case the API answered, so the cap counts failed calls too.
+ *
+ * Tests pass their own `api` (a fake `beta.messages.create`): CI never calls the real API.
+ */
+import Anthropic from "@anthropic-ai/sdk";
+import { env } from "@/env.core";
+import type { AiFailureCode } from "@/lib/schemas/ai-suggestion";
+import type { AttributeDefinition } from "@/server/domain/attributes";
+import { getLogger } from "@/server/logger";
+import { checkSuggestion, type CheckedSuggestion } from "./output";
+import { HIGHEST_PRICE, costMicroUsd, priceOf } from "./pricing";
+import {
+  ATTRIBUTE_SYSTEM_PROMPT,
+  attributeOutputSchema,
+  attributeUserMessage,
+} from "./prompt";
+
+const log = getLogger("ai-client");
+
+export const AI_TIMEOUT_MS = 20_000;
+const MAX_TOKENS = 4096;
+
+export type AiUsage = {
+  /** The model that answered (null when nothing was called). */
+  model: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  costMicroUsd: number;
+};
+
+export type SuggestionOutcome =
+  | ({ ok: true; usage: AiUsage } & CheckedSuggestion)
+  | { ok: false; failureCode: AiFailureCode; usage: AiUsage };
+
+/** `client.beta.messages.create`, non-streaming — the one method this module uses (tests pass a fake). */
+export type MessagesApi = {
+  create(
+    params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming,
+  ): Promise<Anthropic.Beta.Messages.BetaMessage>;
+};
+
+let defaultApi: MessagesApi | undefined;
+function realApi(): MessagesApi {
+  defaultApi ??= new Anthropic({
+    apiKey: env.ANTHROPIC_API_KEY,
+    timeout: AI_TIMEOUT_MS,
+    maxRetries: 1,
+  }).beta.messages;
+  return defaultApi;
+}
+
+const NO_USAGE: AiUsage = {
+  model: null,
+  inputTokens: 0,
+  outputTokens: 0,
+  costMicroUsd: 0,
+};
+
+function usageOf(message: Anthropic.Beta.Messages.BetaMessage): AiUsage {
+  const u = message.usage;
+  const inputTokens =
+    u.input_tokens +
+    (u.cache_creation_input_tokens ?? 0) +
+    (u.cache_read_input_tokens ?? 0);
+  const price = priceOf(message.model) ?? HIGHEST_PRICE;
+  return {
+    model: message.model,
+    inputTokens,
+    outputTokens: u.output_tokens,
+    costMicroUsd: costMicroUsd(price, inputTokens, u.output_tokens),
+  };
+}
+
+function failed(failureCode: AiFailureCode, usage: AiUsage): SuggestionOutcome {
+  log.warn(
+    { failureCode, model: usage.model, outputTokens: usage.outputTokens },
+    "AI attribute suggestion failed",
+  );
+  return { ok: false, failureCode, usage };
+}
+
+export async function suggestAttributes(
+  definitions: readonly AttributeDefinition[],
+  description: string,
+  options: { api?: MessagesApi } = {},
+): Promise<SuggestionOutcome> {
+  const model = env.ANTHROPIC_MODEL;
+  if (!priceOf(model)) {
+    log.error(
+      { model },
+      "ANTHROPIC_MODEL has no price in src/server/ai/pricing.ts: not called",
+    );
+    return failed("MODEL_ERROR", NO_USAGE);
+  }
+
+  let message: Anthropic.Beta.Messages.BetaMessage;
+  try {
+    message = await (options.api ?? realApi()).create({
+      model,
+      max_tokens: MAX_TOKENS,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "low",
+        format: {
+          type: "json_schema",
+          schema: attributeOutputSchema(definitions),
+        },
+      },
+      system: ATTRIBUTE_SYSTEM_PROMPT,
+      messages: [
+        {
+          role: "user",
+          content: attributeUserMessage(definitions, description),
+        },
+      ],
+    });
+  } catch (err) {
+    if (err instanceof Anthropic.APIConnectionTimeoutError) {
+      return failed("TIMEOUT", NO_USAGE);
+    }
+    // Every other failure (API error, connection, a bug in the call) ends the same way for the supplier; the log keeps
+    // the details. The SDK's error message never contains the key.
+    log.error({ err }, "AI API call failed");
+    return failed("MODEL_ERROR", NO_USAGE);
+  }
+
+  const usage = usageOf(message);
+  if (message.stop_reason === "refusal") return failed("MODEL_ERROR", usage);
+  if (message.stop_reason === "max_tokens") {
+    return failed("INVALID_OUTPUT", usage);
+  }
+
+  const text = message.content
+    .flatMap((block) => (block.type === "text" ? [block.text] : []))
+    .join("");
+  let answer: unknown;
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    return failed("INVALID_OUTPUT", usage);
+  }
+  const checked = checkSuggestion(definitions, answer);
+  if (!checked || (checked.fields.length === 0 && checked.droppedCount > 0)) {
+    return failed("INVALID_OUTPUT", usage);
+  }
+  return { ok: true, usage, ...checked };
+}
