@@ -208,6 +208,7 @@ const w = {
   requestedAB: "", // contract buyer A → supplier A, requested
   activeAB: "", // contract buyer A – supplier B, active
   aiRequestA: "", // supplier A's pending AI suggestion request
+  aiSearchA: "", // buyer A's pending AI search interpretation
 };
 
 // ── The cases ───────────────────────────────────────────────────────────────────────────────────
@@ -367,12 +368,15 @@ const CASES: Case[] = [
   },
   {
     action: "search.naturalLanguage",
-    label: "read it (getSearchInterpretation; stub: any request id)",
-    target: "context",
-    call: (tx, a) =>
-      getSearchInterpretation(tx, a, {
-        requestId: "11111111-1111-4111-8111-111111111111",
-      }),
+    label: "read it (getSearchInterpretation)",
+    target: { owners: [ORG.buyerA] },
+    call: (tx, a) => getSearchInterpretation(tx, a, { requestId: w.aiSearchA }),
+    deviations: {
+      platform: {
+        outcome: "not_found",
+        why: "every organization reads only the interpretations it asked for (the matrix's scope); the platform has no screen for another organization's searches",
+      },
+    },
   },
   {
     action: "productImage.upload",
@@ -810,6 +814,16 @@ beforeAll(async () => {
     })
     .returning({ id: schema.aiRequests.id });
   w.aiRequestA = aiRequest!.id;
+  const [aiSearch] = await owner
+    .insert(schema.aiRequests)
+    .values({
+      orgId: ORG.buyerA,
+      requestedByUserId: WHO.buyerAOwner.userId,
+      kind: "search_interpretation",
+      inputText: "nerđajuća kolica do 200 eura",
+    })
+    .returning({ id: schema.aiRequests.id });
+  w.aiSearchA = aiSearch!.id;
 
   const [product] = await owner
     .insert(products)
