@@ -77,6 +77,12 @@ export const queues = {
    * gateway, so a repeated or stale job refunds nothing twice.
    */
   "payment.refund": z.strictObject({ orderId: z.uuid() }),
+  /**
+   * One AI attribute suggestion (stretch S3, D17-B1). Enqueued with its `ai_requests` row in the same transaction; the
+   * processor (`ai-suggest.ts`) re-reads the row and calls Claude only while it is still `pending` — the payload never
+   * carries the description.
+   */
+  "ai.suggest": z.strictObject({ requestId: z.uuid() }),
   "csv.import": z.object({
     importId: z.uuid(),
     phase: z.enum(["validate", "import"]),
@@ -132,6 +138,13 @@ export const SEARCH_SYNC_RETRY = {
   retryBackoff: true,
   retryDelayMax: 600,
 } as const;
+
+/**
+ * pg-boss retries of one AI suggestion: the processor throws only when the database fails (the Claude client answers
+ * a failure code instead), so one more try 5 s later; the last attempt marks the row `failed`. The supplier is
+ * waiting on the form, so no long backoff.
+ */
+export const AI_SUGGEST_RETRY = { retryLimit: 1, retryDelay: 5 } as const;
 
 /** pg-boss retries of one supplier submission: 5 more tries, a minute apart; the last one marks it `failed`. */
 export const SUPPLIER_SUBMIT_RETRY = { retryLimit: 5, retryDelay: 60 } as const;

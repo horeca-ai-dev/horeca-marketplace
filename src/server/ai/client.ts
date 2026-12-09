@@ -1,6 +1,6 @@
 /**
  * The server-side Claude client for attribute suggestions (stretch S3, D17-B1). The ONLY place that calls the AI API;
- * only the worker calls it (part 3: the `ai.suggest` job) — never a request, never inside a transaction (rule 11).
+ * only the worker calls it (the `ai.suggest` job, `src/server/jobs/ai-suggest.ts`) — never a request, never inside a transaction (rule 11).
  *
  * Key and model from env (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`; required only when `AI_ENABLED=true`). The key is
  * never logged; neither is the description.

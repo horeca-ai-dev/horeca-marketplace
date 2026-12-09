@@ -11,6 +11,7 @@ import type { JobWithMetadata } from "pg-boss";
 import { assertEnv } from "@/env.core";
 import { closeDb } from "@/server/db/client";
 import { closeEmail } from "@/server/email/send";
+import { processAiSuggest } from "@/server/jobs/ai-suggest";
 import { createWorkerBoss } from "@/server/jobs/boss";
 import { processCsvImport } from "@/server/jobs/csv-import";
 import { processEmailSend } from "@/server/jobs/email-send";
@@ -109,6 +110,13 @@ async function main() {
     processImageResize(data, {
       isLastAttempt: job.retryCount >= job.retryLimit,
     }),
+  );
+
+  // AI attribute suggestions (stretch S3): calls Claude only for a pending row while AI is on and under the daily cap.
+  await handle("ai.suggest", (data, job) =>
+    processAiSuggest(data, {
+      isLastAttempt: job.retryCount >= job.retryLimit,
+    }).then(() => undefined),
   );
 
   await handle("csv.import", (data, job) =>

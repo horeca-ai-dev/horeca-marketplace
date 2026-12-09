@@ -7,7 +7,7 @@
  *     `app.ai_cost_today_micro_usd()` (a supplier cannot read other suppliers' rows, the function returns the total
  *     only)
  *
- * `assertAiLimits` runs in the request's transaction BEFORE its row is inserted (part 3), under a lock per supplier, so
+ * `assertAiLimits` runs in the request's transaction BEFORE its row is inserted (`requestAttributeSuggestion`), under a lock per supplier, so
  * two requests at once cannot both pass the last free slot. The cost cap is checked again by the worker right before
  * the call (`dailyCapReached`): requests already in flight may overshoot the cap by their own cost (accepted — a few
  * cents).
