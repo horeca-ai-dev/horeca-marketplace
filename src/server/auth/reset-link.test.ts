@@ -7,14 +7,14 @@ describe("passwordResetLink", () => {
   it("is Better Auth's reset route on the app's address, with our page as the callback", () => {
     vi.stubEnv("APP_URL", "https://horeca.test");
     expect(passwordResetLink("tok123")).toBe(
-      "https://horeca.test/api/auth/reset-password/tok123?callbackURL=%2Freset-password",
+      "https://horeca.test/api/auth/reset-password/tok123?callbackURL=%2Fnova-lozinka",
     );
   });
 
   it("does not double the slash when APP_URL ends with one", () => {
     vi.stubEnv("APP_URL", "https://horeca.test/");
     expect(passwordResetLink("tok123")).toBe(
-      "https://horeca.test/api/auth/reset-password/tok123?callbackURL=%2Freset-password",
+      "https://horeca.test/api/auth/reset-password/tok123?callbackURL=%2Fnova-lozinka",
     );
   });
 
@@ -22,10 +22,8 @@ describe("passwordResetLink", () => {
     vi.stubEnv("APP_URL", "https://horeca.test");
     const link = passwordResetLink("a/b?c=d&e#f");
     expect(link).toBe(
-      "https://horeca.test/api/auth/reset-password/a%2Fb%3Fc%3Dd%26e%23f?callbackURL=%2Freset-password",
+      "https://horeca.test/api/auth/reset-password/a%2Fb%3Fc%3Dd%26e%23f?callbackURL=%2Fnova-lozinka",
     );
-    expect(new URL(link).searchParams.get("callbackURL")).toBe(
-      "/reset-password",
-    );
+    expect(new URL(link).searchParams.get("callbackURL")).toBe("/nova-lozinka");
   });
 });

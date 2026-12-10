@@ -13,7 +13,7 @@ import { env } from "@/env.core";
 export const RESET_IDENTIFIER_PREFIX = "reset-password:";
 
 /** Where the link lands after Better Auth checked the token; the same `redirectTo` as forgot-password-form.tsx. */
-const RESET_CALLBACK_PATH = "/reset-password";
+const RESET_CALLBACK_PATH = "/nova-lozinka";
 
 /** The link: Better Auth's own `/reset-password/<token>` route, which then redirects to our page. */
 export function passwordResetLink(token: string): string {

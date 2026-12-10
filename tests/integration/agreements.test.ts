@@ -685,7 +685,7 @@ describe("contracts: what the e-mail job sends", () => {
     expect(mail!.subject).toBe(`Novi zahtjev za ugovor: ${NAMES[buyerA]}`);
     expect(mail!.text).toContain("Rok od 30 dana?");
     expect(mail!.text).toContain(
-      new URL("/supplier/contracts?status=requested", env.APP_URL).toString(),
+      new URL("/dobavljac/ugovori?status=requested", env.APP_URL).toString(),
     );
   });
 
@@ -706,7 +706,7 @@ describe("contracts: what the e-mail job sends", () => {
     );
     expect(mail!.text).toContain("Rok plaćanja: 15 dana");
     expect(mail!.text).toContain(
-      new URL("/buyer/contracts", env.APP_URL).toString(),
+      new URL("/kupac/ugovori", env.APP_URL).toString(),
     );
   });
 

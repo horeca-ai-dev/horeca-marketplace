@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderPasswordReset } from "./password-reset";
 
 const URL_WITH_QUERY =
-  "https://horeca.test/api/auth/reset-password/abc123?callbackURL=%2Freset-password";
+  "https://horeca.test/api/auth/reset-password/abc123?callbackURL=%2Fnova-lozinka";
 
 describe("renderPasswordReset", () => {
   it("has a Montenegrin subject and greets the user by name", async () => {

@@ -9,7 +9,7 @@
  *   - the platform: everything.
  * Every query says the actor's scope itself; RLS (`orders`, `sub_orders`, `order_lines`, `sub_order_events`,
  * `proforma_invoices`) is the second line. Another organization's order or sub-order is NotFound (rule 6) — and so
- * is a malformed id: a page asking for `/buyer/orders/<anything>` gets a 404, not an error page.
+ * is a malformed id: a page asking for `/kupac/porudzbine/<anything>` gets a 404, not an error page.
  *
  * What is shown is what checkout copied (rule 8): lines from `order_lines`, the buyer and the address from the
  * snapshots; no query joins `products`. The supplier's name is its current legal name (`org_profiles`) — a buyer may

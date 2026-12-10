@@ -208,8 +208,8 @@ async function sendSupplierInvite(userId: string): Promise<void> {
 
 /** Where each side handles its contracts (the sidebar's links; the screens come with D9-A3 / D12-A3). */
 export const AGREEMENT_PATHS = {
-  supplier: "/supplier/contracts",
-  buyer: "/buyer/contracts",
+  supplier: "/dobavljac/ugovori",
+  buyer: "/kupac/ugovori",
 } as const;
 
 const buyerProfile = alias(orgProfiles, "buyer_profile");
@@ -289,14 +289,14 @@ async function sendAgreementDecided(agreementId: string): Promise<void> {
 
 /**
  * The buyer's order and the supplier's sub-orders: the list pages open a row's side panel with `?open=<id>`
- * (D10-A1). There is no `/buyer/orders/<id>` page.
+ * (D10-A1). There is no `/kupac/porudzbine/<id>` page.
  */
 export const ORDER_PATHS = {
   buyerOrder: (orderId: string) =>
-    `/buyer/orders?open=${encodeURIComponent(orderId)}`,
-  supplierSubOrders: "/supplier/orders",
+    `/kupac/porudzbine?open=${encodeURIComponent(orderId)}`,
+  supplierSubOrders: "/dobavljac/porudzbine",
   supplierSubOrder: (subOrderId: string) =>
-    `/supplier/orders?open=${encodeURIComponent(subOrderId)}`,
+    `/dobavljac/porudzbine?open=${encodeURIComponent(subOrderId)}`,
 } as const;
 
 /** The payload id is untrusted (rule 11): anything but a UUID is "no such row", not a database error and a retry. */
