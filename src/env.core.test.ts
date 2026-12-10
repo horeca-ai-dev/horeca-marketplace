@@ -34,12 +34,35 @@ describe("assertEnv", () => {
     expect(message).not.toMatch(/very-secret-pw/);
   });
 
-  it("requires the Claude API settings only when AI is enabled", () => {
+  it("requires an AI provider only when AI is enabled: Claude's key + model, or else Groq's (ADR 018)", () => {
+    const aiProblems = () => {
+      try {
+        assertEnv("web");
+      } catch (err) {
+        return (err as Error).message
+          .split("\n")
+          .filter((line) => /ANTHROPIC|GROQ/.test(line));
+      }
+      return [];
+    };
     vi.stubEnv("SKIP_ENV_VALIDATION", "");
     vi.stubEnv("NEXT_PHASE", "");
     vi.stubEnv("AI_ENABLED", "true");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
-    expect(() => assertEnv("web")).toThrow(/ANTHROPIC_API_KEY is not set/);
+    vi.stubEnv("GROQ_API_KEY", "");
+    expect(aiProblems()).toEqual([
+      "  - ANTHROPIC_API_KEY or GROQ_API_KEY must be set when AI_ENABLED=true",
+    ]);
+    vi.stubEnv("GROQ_API_KEY", "test-groq-key");
+    vi.stubEnv("GROQ_MODEL", "");
+    expect(aiProblems()).toEqual(["  - GROQ_MODEL is not set"]);
+    vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-120b");
+    expect(aiProblems()).toEqual([]);
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
+    vi.stubEnv("ANTHROPIC_MODEL", "");
+    expect(aiProblems()).toEqual(["  - ANTHROPIC_MODEL is not set"]);
+    vi.stubEnv("AI_ENABLED", "false");
+    expect(aiProblems()).toEqual([]);
   });
 
   it("is skipped by the build-time switch and during next build", () => {
