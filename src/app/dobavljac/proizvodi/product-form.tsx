@@ -39,6 +39,7 @@ import {
 import { Field } from "@/components/domain/form/field";
 import { SubmitButton } from "@/components/domain/form/submit-button";
 import { TextField } from "@/components/domain/form/text-field";
+import { TEXT_LINK } from "@/components/domain/text-link";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,7 +85,7 @@ import {
   useAttributeSuggestion,
   type ProductFormAi,
 } from "./attribute-suggestion";
-import { CATEGORY_PARAM, editProductHref } from "./hrefs";
+import { CATEGORY_PARAM, editProductHref, productPricesHref } from "./hrefs";
 
 const PRODUCTS_HREF = "/dobavljac/proizvodi";
 
@@ -566,6 +567,14 @@ export function ProductForm({
             )}
           </Field>
         </div>
+        {productId ? (
+          // Volume tiers and buyer prices have their own page (stretch S1): this form has the one green button.
+          <p className="text-sm">
+            <Link href={productPricesHref(productId)} className={TEXT_LINK}>
+              {t("products.form.pricesLink")}
+            </Link>
+          </p>
+        ) : null}
       </section>
 
       <section

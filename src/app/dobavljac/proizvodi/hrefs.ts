@@ -11,3 +11,7 @@ export const CATEGORY_PARAM = "category";
 
 export const editProductHref = (productId: string) =>
   `/dobavljac/proizvodi/${encodeURIComponent(productId)}/izmjena`;
+
+/** The price editor of a product: volume tiers and buyer prices (stretch S1, S1-A1). */
+export const productPricesHref = (productId: string) =>
+  `/dobavljac/proizvodi/${encodeURIComponent(productId)}/cijene`;
