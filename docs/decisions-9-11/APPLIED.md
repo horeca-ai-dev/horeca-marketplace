@@ -192,6 +192,26 @@ No Redis: Better Auth's built-in limiter (defaults + one sign-in rule, client-IP
 - **Limit:** `AI_SEARCH_HOURLY_LIMIT` (default 60) per organization per hour, counted per kind (S3 suggestions keep `AI_HOURLY_LIMIT_PER_SUPPLIER`); the daily cost cap is shared. The matrix's earlier "20 / min per user, Redis" is replaced (no Redis). RLS tests: section 14.
 - **The job (part 2b, issue #333):** `interpretSearch` inserts the row (plain SQL, the allowed columns only) and enqueues `ai.search { requestId }` in one transaction; the worker (`src/server/jobs/ai-search.ts`) runs through the runner both AI jobs share (`src/server/jobs/ai-job.ts`: pending only, AI on, daily cap, one writer, last attempt → `failed`). The model gets the query (personal data removed, tags neutralised, inside `<search_query>`) and the catalogue's **vocabulary**: active categories whose every ancestor is active (path names), the filterable enum / boolean / number attributes each defines, up to 50 approved suppliers' legal names — all things every logged-in user may see. Ids are replaced by **handles** (`c1`, `s1`): the model never copies a uuid and cannot name one that exists. Its answer is untrusted: `checkInterpretation` keeps only known categories, suppliers, attributes (of the chosen category or one above it) and options; prices are written as text and read by `parseCents` (money.ts, rule 7); nothing kept → the plain search for the query; the result must pass `searchProductsSchema`. `getSearchInterpretation` checks the stored filters against it once more (else `failed` / INVALID_OUTPUT), and `searchProducts` checks them again as the buyer, like any URL. The platform reads only its own interpretations (authz-matrix deviation).
 
+### S1-B1 · price tiers and buyer prices (stretch S1, migration 0014, decided 10.12; ADR 017)
+- **Migration 0014** (generated, then edited before merge): `price_tiers` and `buyer_prices` as drafted in
+  `schema/stretch.ts`, with these changes — both name (product, supplier) and a **composite foreign key onto
+  `products (id, supplier_org_id)`** (new unique index `products_id_supplier_uq`, created FIRST in the file:
+  drizzle-kit put it after the keys that need it) instead of the draft's `EXISTS` in the write policies; `created_at` on
+  both; price ceiling 100 000 000 cents and `min_quantity` 2…100 000 in the CHECKs; `buyer_prices_not_own_supplier`; no
+  separate lookup index (the exclusion constraint's gist index serves `product_id, buyer_org_id`).
+- **No overlapping periods:** `buyer_prices_no_overlap` `EXCLUDE USING gist (product_id WITH =, buyer_org_id WITH =,
+  daterange(valid_from, valid_to, '[]') WITH &&)` with `CREATE EXTENSION btree_gist` (trusted, like `ltree`). The
+  service turns its error (23P01) into 409 `BUYER_PRICE_OVERLAP` (part 3).
+- **The buyer is a buyer organization:** trigger `app.buyer_prices_buyer_guard` (SECURITY DEFINER — the supplier does
+  not see every profile under RLS), for every login including the seed.
+- **Grants:** web `SELECT, INSERT, DELETE` (no `UPDATE`: tiers are replaced as a list, a buyer price is deleted and
+  created again); worker `SELECT`.
+- **RLS** (differences from the draft in `rls.sql`): the write policy is split into insert and delete; the buyer reads
+  its own price **only while it is valid today** (`now() AT TIME ZONE 'Europe/Podgorica'`), so a planned price stays the
+  supplier's; a buyer price is inserted only for a buyer with an **active** contract with the supplier (also checked
+  by the service first). RLS tests: section 15 of `tests/rls_tests.sql`.
+- Not in the database: at most 5 tiers per product and "the product is not archived" — the services check them.
+
 ### Packages
 Pin exact versions (the drafts' `package.json` uses `^` ranges).
 
@@ -257,7 +277,7 @@ Source: [`docs/decisions/012-purchase-modes-payments-stock.md`](../decisions/012
   - The stretch RLS tests for payments (`tests/rls_stretch_tests.sql`, S6 part) move into the MVP test run.
 - **`product_stock`**: `product_id`, `available_qty`, `status` (`ok` | `unknown`), `fetched_at`; read policy for logged-in users; written only by `horeca_worker`.
 - **`app.system_cancel_sub_order(id, reason)`**: `SECURITY DEFINER`, `EXECUTE` granted **to `horeca_worker` only** (revoked from PUBLIC). Sets `cancelled` + reason, writes the `sub_order_events` row, books the reversals for the sub-order's mode, calls `app.recompute_order()`. Used by payment expiry and supplier-API rejection. RLS tests: `horeca_app` cannot execute it; reversals sum the sub-order to 0.
-- Stretch tables still later: `price_tiers`, `buyer_prices`, `rfq_*`.
+- Stretch tables still later: `price_tiers`, `buyer_prices` (built in migration 0014, S1-B1 — see above), `rfq_*`.
 - **Decided in D5-B0 (27.11)** (migration `0006_agreements_payments_stock.sql`; RLS tests: section 9 of `tests/rls_tests.sql`; the S6 checks of `rls_stretch_tests.sql` moved there). **The ERD is frozen from here — a later change needs an ADR (G1).**
   - **Bug fixed in 0004's `order_payments`:** `payment_id` was `UNIQUE`, so a refund could never sit next to its receipt. Replaced by a partial unique index — one **receipt** per payment, any number of refunds (a refund per cancelled platform sub-order). Duplicate refund events are stopped by `payment_events.provider_event_id`.
   - **Contracts:** policies as in 012 §3. RLS cannot compare old / new values, so a **guard trigger** (`app.supplier_agreements_guard`, only for `horeca_app`) allows exactly `requested → active | rejected` (a member of the supplier, in its own name) and `active → ended` (the **owner** of either side); every update must be a status change, so the notes and the term are set together with the decision. A request is accepted only for an **approved** supplier. The platform only reads. `sub_orders_insert` (0005) was replaced: a `direct` sub-order needs an `active` agreement for exactly that buyer and supplier.

@@ -187,7 +187,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `settings` | platform | read: logged-in · write: P | `settings.update`, `checkout.placeOrder` (commission default) |
 | `audit_log` | platform | insert: own actor · read: P · append-only | every audited action, `auditLog.view` |
 | `invoice_counters` | platform | no policy at all — only `app.next_invoice_number()` | `checkout.placeOrder` |
-| `price_tiers`, `buyer_prices` (S1) | supplier | with product · named buyer · supplier own | `priceTier.manage`, `buyerPrice.manage`, `price.viewBuyerSpecific` |
+| `price_tiers`, `buyer_prices` (S1, migration 0014) | supplier | tiers: read with the product · buyer prices: the supplier, the named buyer while valid today, P · insert / delete: own supplier, not suspended (a buyer price: buyer with an active contract) · no update · worker read | `priceTier.manage`, `buyerPrice.manage`, `price.viewBuyerSpecific` |
 | `rfq_requests`, `rfq_invitations`, `rfq_quotes` (S5) | buyer / supplier | buyer own · invited supplier · P | `rfq.*`, `rfqQuote.*` |
 | `supplier_agreements` (D5-B0) | buyer + supplier | buyer / supplier own · P read · buyer inserts `requested` only · supplier decides, owner of either side ends (column grant + guard trigger) | `agreement.*`, `checkout.placeOrder` (direct mode: `sub_orders_insert` needs an `active` row) |
 | `payments` (D5-B0, was S6) | buyer | buyer own read + insert `created`, mark `pending` · worker updates status / provider_ref / refunded_cents · P read | `payment.payByCard`, `payment.view`; the worker on gateway events |
