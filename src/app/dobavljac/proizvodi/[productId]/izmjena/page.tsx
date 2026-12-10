@@ -9,6 +9,7 @@
  * The form is drawn for `?category=<id>` when the user has just chosen another category, otherwise for
  * the saved one. A saved category that is no longer offered leaves the picker empty with the reason.
  * An archived product and a suspended supplier get the form read-only, with the reason.
+ * With AI on (`AI_ENABLED`, stretch S3, D17-A1) also the attribute suggestion behind `?ai=<requestId>`.
  */
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -16,6 +17,11 @@ import { z } from "zod";
 import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
+import { env } from "@/env";
+import {
+  AI_SUGGESTION_PARAM,
+  readSuggestionParam,
+} from "@/lib/products/attribute-suggestion";
 import { productFormValues } from "@/lib/products/product-form";
 import { requireArea } from "@/server/auth/guard";
 import { withTx } from "@/server/db/tx";
@@ -26,6 +32,7 @@ import { getProduct } from "@/server/domain/products";
 import { loadPage } from "@/server/http/load-page";
 import {
   loadFormCategories,
+  loadSuggestion,
   readCategoryParam,
 } from "@/app/dobavljac/proizvodi/form-data";
 import { CATEGORY_PARAM } from "@/app/dobavljac/proizvodi/hrefs";
@@ -40,7 +47,9 @@ export default async function EditProductPage({
   const { productId } = await params;
   // A malformed id is simply "no such product", not a database error.
   if (!z.uuid().safeParse(productId).success) notFound();
-  const chosen = readCategoryParam((await searchParams)[CATEGORY_PARAM]);
+  const query = await searchParams;
+  const chosen = readCategoryParam(query[CATEGORY_PARAM]);
+  const suggestionId = readSuggestionParam(query[AI_SUGGESTION_PARAM]);
 
   const result = await loadPage(() =>
     withTx(actor, async (tx) => {
@@ -51,11 +60,12 @@ export default async function EditProductPage({
         profile: await getOrgProfile(tx, actor),
         form: await loadFormCategories(tx, actor, chosen ?? product.categoryId),
         images: await listProductImages(tx, actor, product.id),
+        suggestion: await loadSuggestion(tx, actor, suggestionId),
       };
     }),
   );
   if (!result.ok) return <ForbiddenPage area="supplier" />;
-  const { product, profile, form, images } = result.data;
+  const { product, profile, form, images, suggestion } = result.data;
 
   const readOnly =
     product.status === "archived"
@@ -83,6 +93,8 @@ export default async function EditProductPage({
         categories={form.categories}
         category={form.category}
         categoryGone={form.category === null}
+        // Off (the default, and production) or a read-only form: no AI button at all.
+        ai={env.AI_ENABLED && readOnly === null ? { suggestion } : null}
         initial={productFormValues(
           product,
           form.category?.id ?? "",

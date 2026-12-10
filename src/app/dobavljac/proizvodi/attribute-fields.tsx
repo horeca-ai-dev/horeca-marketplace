@@ -15,7 +15,10 @@
  * the attribute that blocks activation.
  *
  * Values live in the parent's React Hook Form under `attributes.<key>`; this component only draws.
+ *
+ * `after` (stretch S3, D17-A1): what the parent wants under a field — the AI suggestion for that attribute.
  */
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   Controller,
@@ -47,6 +50,7 @@ export function AttributeFields({
   register,
   errorText,
   complete,
+  after,
 }: {
   definitions: readonly AttributeDefinition[];
   control: Control<ProductFormValues>;
@@ -55,6 +59,8 @@ export function AttributeFields({
   errorText: (key: string) => string | undefined;
   /** True for an active product: required attributes are really required now. */
   complete: boolean;
+  /** Drawn under the attribute's field; null = nothing. */
+  after?: (def: AttributeDefinition) => ReactNode;
 }) {
   const t = useTranslations("products.form.attributes");
 
@@ -76,126 +82,125 @@ export function AttributeFields({
 
   return (
     <div className="grid items-start gap-4 md:grid-cols-2">
-      {definitions.map((def) => {
-        const id = attributeFieldId(def.key);
-        const name = `attributes.${def.key}` as const;
-        const required = def.required && complete;
-        switch (def.type) {
-          case "number":
-            return (
-              <TextField
-                key={def.key}
-                id={id}
-                {...register(name)}
-                label={label(def)}
-                help={rangeHelp(def)}
-                error={errorText(def.key)}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-required={required || undefined}
-                // Room for the unit, which sits over the end of the control.
-                className={def.unit ? "pr-14" : undefined}
-                // The unit belongs to the field's description: a screen reader says it.
-                aria-describedby={def.unit ? `${id}-unit` : undefined}
-                trailing={
-                  def.unit ? (
-                    <span
-                      id={`${id}-unit`}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
-                    >
-                      {def.unit}
-                    </span>
-                  ) : undefined
-                }
-              />
-            );
-          case "text":
-            return (
-              <TextField
-                key={def.key}
-                id={id}
-                {...register(name)}
-                label={label(def)}
-                error={errorText(def.key)}
-                autoComplete="off"
-                maxLength={200}
-                aria-required={required || undefined}
-              />
-            );
-          case "enum":
-            return (
-              <Field
-                key={def.key}
-                id={id}
-                label={label(def)}
-                error={errorText(def.key)}
-              >
-                {(fieldProps) => (
-                  <Controller
-                    control={control}
-                    name={name}
-                    render={({ field }) => (
-                      <Select
-                        value={
-                          typeof field.value === "string" && field.value
-                            ? field.value
-                            : NONE
-                        }
-                        onValueChange={(value) =>
-                          field.onChange(value === NONE ? "" : value)
-                        }
-                        disabled={field.disabled}
-                      >
-                        <SelectTrigger
-                          {...fieldProps}
-                          ref={field.ref}
-                          onBlur={field.onBlur}
-                          aria-required={required || undefined}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NONE}>{t("notSet")}</SelectItem>
-                          {(def.options ?? []).map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                )}
-              </Field>
-            );
-          case "boolean":
-            return (
+      {definitions.map((def) => (
+        <div key={def.key} className="flex flex-col gap-2">
+          {field(def)}
+          {after?.(def)}
+        </div>
+      ))}
+    </div>
+  );
+
+  function field(def: AttributeDefinition) {
+    const id = attributeFieldId(def.key);
+    const name = `attributes.${def.key}` as const;
+    const required = def.required && complete;
+    switch (def.type) {
+      case "number":
+        return (
+          <TextField
+            id={id}
+            {...register(name)}
+            label={label(def)}
+            help={rangeHelp(def)}
+            error={errorText(def.key)}
+            inputMode="decimal"
+            autoComplete="off"
+            aria-required={required || undefined}
+            // Room for the unit, which sits over the end of the control.
+            className={def.unit ? "pr-14" : undefined}
+            // The unit belongs to the field's description: a screen reader says it.
+            aria-describedby={def.unit ? `${id}-unit` : undefined}
+            trailing={
+              def.unit ? (
+                <span
+                  id={`${id}-unit`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
+                >
+                  {def.unit}
+                </span>
+              ) : undefined
+            }
+          />
+        );
+      case "text":
+        return (
+          <TextField
+            id={id}
+            {...register(name)}
+            label={label(def)}
+            error={errorText(def.key)}
+            autoComplete="off"
+            maxLength={200}
+            aria-required={required || undefined}
+          />
+        );
+      case "enum":
+        return (
+          <Field id={id} label={label(def)} error={errorText(def.key)}>
+            {(fieldProps) => (
               <Controller
-                key={def.key}
                 control={control}
                 name={name}
                 render={({ field }) => (
-                  // The label wraps the box: the whole line is the (≥ 44 px) touch target. `md:mt-6`
-                  // puts it on the line of its neighbour's control, below that field's label.
-                  <label className="flex min-h-(--control-h) items-center gap-3 text-sm font-medium md:mt-6">
-                    <Checkbox
-                      id={id}
-                      checked={field.value === true}
-                      onCheckedChange={(checked) =>
-                        field.onChange(checked === true)
-                      }
-                      onBlur={field.onBlur}
+                  <Select
+                    value={
+                      typeof field.value === "string" && field.value
+                        ? field.value
+                        : NONE
+                    }
+                    onValueChange={(value) =>
+                      field.onChange(value === NONE ? "" : value)
+                    }
+                    disabled={field.disabled}
+                  >
+                    <SelectTrigger
+                      {...fieldProps}
                       ref={field.ref}
-                      disabled={field.disabled}
-                    />
-                    {def.label}
-                  </label>
+                      onBlur={field.onBlur}
+                      aria-required={required || undefined}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>{t("notSet")}</SelectItem>
+                      {(def.options ?? []).map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 )}
               />
-            );
-        }
-      })}
-    </div>
-  );
+            )}
+          </Field>
+        );
+      case "boolean":
+        return (
+          <Controller
+            control={control}
+            name={name}
+            render={({ field }) => (
+              // The label wraps the box: the whole line is the (≥ 44 px) touch target. `md:mt-6`
+              // puts it on the line of its neighbour's control, below that field's label.
+              <label className="flex min-h-(--control-h) items-center gap-3 text-sm font-medium md:mt-6">
+                <Checkbox
+                  id={id}
+                  checked={field.value === true}
+                  onCheckedChange={(checked) =>
+                    field.onChange(checked === true)
+                  }
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  disabled={field.disabled}
+                />
+                {def.label}
+              </label>
+            )}
+          />
+        );
+    }
+  }
 }
