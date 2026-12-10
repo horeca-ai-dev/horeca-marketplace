@@ -270,7 +270,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - *A ≈ 3.5h, B ≈ 2.5h.*
 
 ### Only if time (before G4) — in this order
-- [ ] **S1-B1** (B · 4h) S1: price tiers + buyer-specific prices behind `PricingResolver` (precedence buyer > tier > base, validity window); snapshots store the applied price.
+- [ ] **S1-B1** (B · 4h) S1: price tiers + buyer-specific prices behind `PricingResolver` (precedence buyer > tier > base, validity window); snapshots store the applied price. *In parts (ADR 017): **1** (issue 337: the contract for S1-A1 — schemas, stub services, the three policies, the display fields) · **2** (migration 0014) · **3** (the real services and the resolver, with S1-B2).*
 - [ ] **S1-B2** (B · 2h) S1 tests: precedence, visibility (buyer B never sees buyer A's price), cart total = order total.
 - [ ] **S1-A1** (A · 3h) S1 UI: supplier tier & buyer-price editor; tier / your-price display in catalogue and cart.
 - [ ] **S5-B1** (B · 3h) S5: RFQ migration + request and quote services (only invited suppliers see an RFQ).
