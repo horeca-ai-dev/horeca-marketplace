@@ -14,6 +14,7 @@ import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
+import fc from "fast-check";
 import { Pool } from "pg";
 import {
   afterAll,
@@ -43,10 +44,11 @@ import * as schema from "@/server/db/schema";
 import { seedSettings } from "@/server/db/seed/settings";
 import { withTx } from "@/server/db/tx";
 import type { Actor } from "@/server/domain/actor";
-import { addCartItem, updateCartItem } from "@/server/domain/cart";
+import { addCartItem, getCart, updateCartItem } from "@/server/domain/cart";
 import { createOrder } from "@/server/domain/create-order";
 import { Conflict, NotFound, Validation } from "@/server/domain/errors";
 import { commissionCents, payableCents } from "@/server/domain/money";
+import { createBuyerPrice, setPriceTiers } from "@/server/domain/prices";
 import { outcomeOf } from "@/server/domain/testing/authz-harness";
 import { closeEmail } from "@/server/email/send";
 import { stopWebBoss } from "@/server/jobs/boss";
@@ -2671,5 +2673,192 @@ describe("sub-order status e-mails: enqueued with the change, sent to the other 
       ).resolves.toBeUndefined();
     }
     expect(await total()).toBe(before);
+  });
+});
+
+// ───────────────────────── S1 prices (S1-B1 / S1-B2, ADR 017) ─────────────────────────
+
+describe("S1 prices: tiers and buyer prices in the cart, the checkout and the order lines", () => {
+  const betaOwner = actor(beta, "supplier");
+  const AL1_TIERS = [
+    { minQuantity: 10, unitPriceCents: 900 },
+    { minQuantity: 50, unitPriceCents: 800 },
+  ];
+  const setAl1Tiers = (tiers: typeof AL1_TIERS) =>
+    withTx(alfaOwner, (tx) =>
+      setPriceTiers(tx, alfaOwner, { productId: p["AL-1"]!, tiers }),
+    );
+  const priced = () => [p["AL-1"]!, p["AL-2"]!, p["BE-1"]!];
+  /** The cart line of a product: [unit price, source, price changed]. */
+  const lineOf = async (who: Actor, label: string) => {
+    const cart = await withTx(who, (tx) => getCart(tx, who));
+    const line = cart.groups
+      .flatMap((g) => g.lines)
+      .find((l) => l.productId === p[label]);
+    return [line!.unitPriceCents, line!.priceSource, line!.priceChanged];
+  };
+
+  beforeAll(async () => {
+    await setAl1Tiers(AL1_TIERS);
+    // Beta: a tier CHEAPER than A's own price — A's price still wins (it is what the two companies agreed).
+    await withTx(betaOwner, (tx) =>
+      setPriceTiers(tx, betaOwner, {
+        productId: p["BE-1"]!,
+        tiers: [{ minQuantity: 5, unitPriceCents: 1500 }],
+      }),
+    );
+    await withTx(betaOwner, (tx) =>
+      createBuyerPrice(tx, betaOwner, {
+        productId: p["BE-1"]!,
+        buyerOrgId: buyerA,
+        unitPriceCents: 2000,
+        validFrom: "2020-01-01",
+        validTo: null,
+      }),
+    );
+    // A's periods on AL-2 that are NOT valid today (written past the services: they refuse a past end date, and A has
+    // no contract with Alfa).
+    await owner.insert(schema.buyerPrices).values(
+      [
+        ["2019-01-01", "2019-12-31"],
+        ["2999-01-01", null],
+      ].map(([validFrom, validTo]) => ({
+        productId: p["AL-2"]!,
+        supplierOrgId: alfa,
+        buyerOrgId: buyerA,
+        unitPriceCents: 100,
+        validFrom: validFrom!,
+        validTo,
+      })),
+    );
+  });
+
+  afterAll(async () => {
+    await owner
+      .delete(schema.priceTiers)
+      .where(inArray(schema.priceTiers.productId, priced()));
+    await owner
+      .delete(schema.buyerPrices)
+      .where(inArray(schema.buyerPrices.productId, priced()));
+  });
+
+  it("precedence: base below the first tier, the highest tier reached, A's own price over a cheaper tier; only today's period counts; buyer B never gets A's price", async () => {
+    await fill(aOwner, [
+      ["AL-1", 9],
+      ["AL-2", 3],
+      ["BE-1", 5],
+    ]);
+    expect(await lineOf(aOwner, "AL-1")).toEqual([1000, "base", false]);
+    expect(await lineOf(aOwner, "AL-2")).toEqual([333, "base", false]);
+    expect(await lineOf(aOwner, "BE-1")).toEqual([2000, "buyer", false]);
+    await fill(bOwner, [["BE-1", 5]]);
+    expect(await lineOf(bOwner, "BE-1")).toEqual([1500, "tier", false]);
+  });
+
+  it("the buyer's own quantity change moves the price without „Cijena promijenjena“; a tier the supplier changes shows it", async () => {
+    await fill(aOwner, [["AL-1", 6]]);
+    expect(await lineOf(aOwner, "AL-1")).toEqual([1000, "base", false]);
+    // Adding 4 more reaches the first tier: the seen price follows.
+    await fill(aOwner, [["AL-1", 4]]);
+    expect(await lineOf(aOwner, "AL-1")).toEqual([900, "tier", false]);
+    const update = (quantity: number) =>
+      withTx(aOwner, (tx) =>
+        updateCartItem(tx, aOwner, { productId: p["AL-1"]!, quantity }),
+      );
+    await update(50);
+    expect(await lineOf(aOwner, "AL-1")).toEqual([800, "tier", false]);
+    await update(10);
+    expect(await lineOf(aOwner, "AL-1")).toEqual([900, "tier", false]);
+    await setAl1Tiers([{ minQuantity: 10, unitPriceCents: 850 }]);
+    try {
+      expect(await lineOf(aOwner, "AL-1")).toEqual([850, "tier", true]);
+    } finally {
+      await setAl1Tiers(AL1_TIERS);
+    }
+  });
+
+  it("a tier changed after the checkout view → `changed`, nothing ordered; the fresh view has the new price", async () => {
+    await fill(aOwner, [["AL-1", 10]]);
+    const input = confirm(await getCheckout(aOwner), { [alfa]: "platform" });
+    expect(input.groups[0]!.lines[0]!.unitPriceCents).toBe(900);
+    const before = (await ordersOf(buyerA)).length;
+    await setAl1Tiers([{ minQuantity: 10, unitPriceCents: 850 }]);
+    try {
+      const result = await placeOrder(aOwner, input);
+      expect(result.status).toBe("changed");
+      if (result.status !== "changed") return;
+      expect(result.checkout.groups[0]!.lines[0]).toMatchObject({
+        unitPriceCents: 850,
+        priceSource: "tier",
+        priceChanged: true,
+      });
+      expect((await ordersOf(buyerA)).length).toBe(before);
+    } finally {
+      await setAl1Tiers(AL1_TIERS);
+    }
+  });
+
+  it("property: the order's net = the cart's total = Σ order lines, and every line keeps its price and source", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.integer({ min: 1, max: 60 }),
+        fc.integer({ min: 1, max: 20 }),
+        fc.integer({ min: 1, max: 20 }),
+        async (al1, al2, be1) => {
+          await owner.delete(cartItems).where(eq(cartItems.buyerOrgId, buyerA));
+          await fill(aOwner, [
+            ["AL-1", al1],
+            ["AL-2", al2],
+            ["BE-1", be1],
+          ]);
+          const cart = await withTx(aOwner, (tx) => getCart(tx, aOwner));
+          const order = placed(
+            await placeOrder(
+              aOwner,
+              confirm(await getCheckout(aOwner), {
+                [alfa]: "platform",
+                [beta]: "direct",
+              }),
+            ),
+          );
+          expect(order.netCents).toBe(cart.totalCents);
+          const lines = await owner
+            .select({
+              productId: orderLines.productId,
+              unitPriceCents: orderLines.unitPriceCents,
+              priceSource: orderLines.priceSource,
+              lineNetCents: orderLines.lineNetCents,
+            })
+            .from(orderLines)
+            .innerJoin(subOrders, eq(subOrders.id, orderLines.subOrderId))
+            .where(eq(subOrders.orderId, order.id));
+          expect(lines.reduce((sum, l) => sum + l.lineNetCents, 0)).toBe(
+            cart.totalCents,
+          );
+          const got = Object.fromEntries(
+            lines.map((l) => [l.productId, [l.unitPriceCents, l.priceSource]]),
+          );
+          expect(got).toEqual({
+            [p["AL-1"]!]:
+              al1 >= 50
+                ? [800, "tier"]
+                : al1 >= 10
+                  ? [900, "tier"]
+                  : [1000, "base"],
+            [p["AL-2"]!]: [333, "base"],
+            [p["BE-1"]!]: [2000, "buyer"],
+          });
+        },
+      ),
+      // Each AL-1 band comes up, whatever the random draw.
+      {
+        numRuns: 6,
+        examples: [
+          [9, 1, 1],
+          [10, 3, 5],
+          [50, 2, 7],
+        ],
+      },
+    );
   });
 });
