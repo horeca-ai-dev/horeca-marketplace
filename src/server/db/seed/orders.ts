@@ -349,7 +349,19 @@ async function linesOf(
         ),
       ),
     );
-  const prices = await resolveUnitPrices(tx, buyer, rows);
+  const prices = await resolveUnitPrices(
+    tx,
+    buyer,
+    wanted.map(([sku, quantity]) => {
+      const product = rows.find((r) => r.sku === sku);
+      if (!product) throw new Error(`demo product ${sku} is missing`);
+      return {
+        id: product.id,
+        basePriceCents: product.basePriceCents,
+        quantity,
+      };
+    }),
+  );
   return wanted.map(([sku, quantity]) => {
     const product = rows.find((r) => r.sku === sku);
     if (!product) throw new Error(`demo product ${sku} is missing`);

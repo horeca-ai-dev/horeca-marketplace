@@ -28,6 +28,7 @@ import { seedAgreements, type AgreementSeedResult } from "./agreements";
 import { seedCatalogue, type CatalogueSeedResult } from "./catalogue";
 import { seedDemo, type DemoSeedResult } from "./demo";
 import { seedOrders, type OrderSeedResult } from "./orders";
+import { seedPrices, type PriceSeedResult } from "./prices";
 import {
   seedProductImages,
   type ProductImageSeedResult,
@@ -66,6 +67,7 @@ export type SeedResult = CatalogueSeedResult &
   ProductImageSeedResult &
   AgreementSeedResult &
   OrderSeedResult &
+  PriceSeedResult &
   ScrapedSeedResult;
 
 const log = getLogger("seed");
@@ -160,6 +162,8 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
     const agreements = await seedAgreements(db);
     // After the contract: the hotel's direct orders need it.
     const demoOrders = await seedOrders(db);
+    // After the orders, so they keep their base prices (S1-B1: tiers + the hotel's own price at supplier A).
+    const prices = await seedPrices(db);
     return {
       ...catalogue,
       ...settings,
@@ -168,6 +172,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
       ...images,
       ...agreements,
       ...demoOrders,
+      ...prices,
       ...(scraped && { scraped }),
     };
   } finally {
