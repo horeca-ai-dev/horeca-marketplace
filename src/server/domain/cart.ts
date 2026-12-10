@@ -9,8 +9,9 @@
  *   - only a product the buyer can SEE can be added or changed: active, of an approved supplier (RLS) → else NotFound
  *   - the line's quantity is ≥ the product's minimum, a multiple of its step and ≤ MAX_ORDER_QUANTITY → else
  *     Validation, and nothing is saved (the transaction rolls back)
- *   - the price comes from the PricingResolver; `unit_price_cents_seen` records it on add / update, so the cart can
- *     say "price changed" — the checkout (D9-B1) compares it again inside its transaction
+ *   - the price comes from the PricingResolver for the line's quantity (S1: a tier depends on it); `unit_price_cents_seen`
+ *     records the price for the NEW quantity on add / update, so reaching a tier is never "price changed" — only a
+ *     change the buyer did not make is; the checkout (D9-B1) compares the price again inside its transaction
  *
  * Money (rule 7): line and group totals are net and computed only by `money.ts` (`lineAmounts`, `sumAmounts`).
  */
@@ -115,8 +116,11 @@ async function unitPriceOf(
   tx: Tx,
   actor: Actor,
   product: OrderableProduct,
+  quantity: number,
 ): Promise<number> {
-  const prices = await resolveUnitPrices(tx, actor, [product]);
+  const prices = await resolveUnitPrices(tx, actor, [
+    { id: product.id, basePriceCents: product.basePriceCents, quantity },
+  ]);
   return prices.get(product.id)!.unitPriceCents;
 }
 
@@ -204,7 +208,22 @@ export async function getCart(tx: Tx, actor: Actor): Promise<CartView> {
             ),
           )
           .orderBy(asc(productImages.productId), asc(productImages.position));
-  const prices = await resolveUnitPrices(tx, actor, productRows);
+  const prices = await resolveUnitPrices(
+    tx,
+    actor,
+    lines.flatMap((line) => {
+      const product = productOf.get(line.productId);
+      return product
+        ? [
+            {
+              id: product.id,
+              basePriceCents: product.basePriceCents,
+              quantity: line.quantity,
+            },
+          ]
+        : [];
+    }),
+  );
   const agreements = await loadAgreementStates(tx, actor.orgId, supplierIds);
   const nameOf = new Map(names.map((n) => [n.id, n.name]));
   const stockOf = new Map(stockRows.map((s) => [s.productId, s]));
@@ -294,7 +313,6 @@ export async function addCartItem(
   assertCan(actor, "cart.addItem");
   const input = parseInput(addCartItemSchema, rawInput);
   const product = await loadOrderableProduct(tx, input.productId);
-  const unitPriceCents = await unitPriceOf(tx, actor, product);
   const cart = await ensureCart(tx, actor);
 
   // One statement, so two members adding at the same time both count: the database adds to the stored quantity.
@@ -305,20 +323,27 @@ export async function addCartItem(
       buyerOrgId: actor.orgId,
       productId: product.id,
       quantity: input.quantity,
-      unitPriceCentsSeen: unitPriceCents,
+      // Replaced below by the price for the line's final quantity.
+      unitPriceCentsSeen: product.basePriceCents,
       addedByUserId: actor.userId,
     })
     .onConflictDoUpdate({
       target: [cartItems.cartId, cartItems.productId],
       set: {
         quantity: sql`${cartItems.quantity} + excluded.quantity`,
-        unitPriceCentsSeen: unitPriceCents,
         updatedAt: new Date(),
       },
     })
-    .returning({ quantity: cartItems.quantity });
+    .returning({ id: cartItems.id, quantity: cartItems.quantity });
   // The rule applies to the line as it is now; a Validation error rolls the insert back.
   assertQuantity(line!.quantity, product);
+  // The price the buyer sees now is the one for the whole line (a tier may just have been reached).
+  await tx
+    .update(cartItems)
+    .set({
+      unitPriceCentsSeen: await unitPriceOf(tx, actor, product, line!.quantity),
+    })
+    .where(eq(cartItems.id, line!.id));
   await touch(tx, cart.id);
   return getCart(tx, actor);
 }
@@ -335,7 +360,7 @@ export async function updateCartItem(
   if (!cart) throw new NotFound();
   const product = await loadOrderableProduct(tx, input.productId);
   assertQuantity(input.quantity, product);
-  const unitPriceCents = await unitPriceOf(tx, actor, product);
+  const unitPriceCents = await unitPriceOf(tx, actor, product, input.quantity);
 
   const updated = await tx
     .update(cartItems)

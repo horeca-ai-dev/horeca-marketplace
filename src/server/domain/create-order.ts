@@ -268,6 +268,8 @@ export async function createOrder(
         name: line.name,
         unit: line.unit,
         unitPriceCents: line.unitPriceCents,
+        // S1 snapshot (ADR 017): base, a volume tier or the buyer's own price.
+        priceSource: line.priceSource,
         quantity: line.quantity,
         vatRateBps: line.vatRateBps,
         lineNetCents: line.netCents,

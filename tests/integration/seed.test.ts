@@ -32,6 +32,7 @@ import {
   demoProductStatus,
 } from "@/server/db/seed/product-data";
 import { DEMO_ORDERS } from "@/server/db/seed/orders";
+import { DEMO_BUYER_PRICE, DEMO_PRICE_TIERS } from "@/server/db/seed/prices";
 import { runSeed } from "@/server/db/seed/run";
 
 const {
@@ -417,6 +418,58 @@ describe("the demo contract (through the contract services)", () => {
   });
 });
 
+/** Supplier A's demo prices, read as the owner: `SKU → [min quantity, cents]` and the buyer prices as rows. */
+async function demoPrices() {
+  const supplierA = (await orgBySlug("supplier-a")).id;
+  const tiers = await owner
+    .select({
+      sku: schema.products.sku,
+      minQuantity: schema.priceTiers.minQuantity,
+      unitPriceCents: schema.priceTiers.unitPriceCents,
+    })
+    .from(schema.priceTiers)
+    .innerJoin(
+      schema.products,
+      eq(schema.products.id, schema.priceTiers.productId),
+    )
+    .where(eq(schema.priceTiers.supplierOrgId, supplierA))
+    .orderBy(schema.products.sku, schema.priceTiers.minQuantity);
+  const buyerPrices = await owner
+    .select({
+      sku: schema.products.sku,
+      buyerOrgId: schema.buyerPrices.buyerOrgId,
+      unitPriceCents: schema.buyerPrices.unitPriceCents,
+      validTo: schema.buyerPrices.validTo,
+    })
+    .from(schema.buyerPrices)
+    .innerJoin(
+      schema.products,
+      eq(schema.products.id, schema.buyerPrices.productId),
+    )
+    .where(eq(schema.buyerPrices.supplierOrgId, supplierA));
+  return { tiers, buyerPrices };
+}
+
+describe("the demo prices (S1, through the price services)", () => {
+  it("supplier A has tiers on two products and the hotel its own price on one", async () => {
+    expect(first).toMatchObject({ priceTiersSeeded: 2, buyerPricesSeeded: 1 });
+    const { tiers, buyerPrices } = await demoPrices();
+    expect(tiers).toEqual(
+      Object.entries(DEMO_PRICE_TIERS).flatMap(([sku, list]) =>
+        list.map((t) => ({ sku, ...t })),
+      ),
+    );
+    expect(buyerPrices).toEqual([
+      {
+        sku: DEMO_BUYER_PRICE.sku,
+        buyerOrgId: (await orgBySlug("buyer-hotel")).id,
+        unitPriceCents: DEMO_BUYER_PRICE.unitPriceCents,
+        validTo: null,
+      },
+    ]);
+  });
+});
+
 /** The demo orders (by idempotency key) with their sub-orders' statuses in number order, read as the owner. */
 const demoOrders = async () => {
   const rows = await owner.execute<{
@@ -541,6 +594,8 @@ describe("running the seed again", () => {
       imagesAttached: 0,
       agreementsCreated: 0,
       ordersCreated: 0,
+      priceTiersSeeded: 0,
+      buyerPricesSeeded: 0,
     });
     const after = [
       await demoUserCount(),
@@ -557,6 +612,9 @@ describe("running the seed again", () => {
     expect(await demoImages()).toHaveLength(demoImageTotal);
     // Still the same ten demo orders, in the same states.
     expect(await demoOrders()).toHaveLength(DEMO_ORDERS.length);
+    // Still the same demo prices.
+    expect((await demoPrices()).tiers).toHaveLength(4);
+    expect((await demoPrices()).buyerPrices).toHaveLength(1);
     // Still exactly one contract, still active.
     expect(await demoAgreements()).toEqual([
       { status: "active", paymentTermDays: 30 },
