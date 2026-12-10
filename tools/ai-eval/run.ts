@@ -7,7 +7,8 @@
  *   --max-cents N   stop before the next call once N US cents are spent (default 100)
  *   --write         also save the report as docs/ai-evaluation.md (only a run of the whole set)
  *
- * Without `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` it refuses before calling anything. `AI_ENABLED` does not matter
+ * Without `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` (or, as the fallback of ADR 018, `GROQ_API_KEY` / `GROQ_MODEL`) it
+ * refuses before calling anything. `AI_ENABLED` does not matter
  * here, and no database is used.
  */
 import { writeFileSync } from "node:fs";

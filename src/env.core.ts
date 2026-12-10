@@ -131,8 +131,12 @@ const schema = {
     .optional(),
 
   AI_ENABLED: flag,
-  ANTHROPIC_API_KEY: nonEmpty,
+  /** Claude (stretch S3/S4). With AI_ENABLED=true: this key + ANTHROPIC_MODEL, or the Groq pair below (ADR 018). */
+  ANTHROPIC_API_KEY: nonEmpty.optional(),
   ANTHROPIC_MODEL: nonEmpty,
+  /** Groq, the fallback provider: used only when ANTHROPIC_API_KEY is not set (ADR 018). */
+  GROQ_API_KEY: nonEmpty.optional(),
+  GROQ_MODEL: nonEmpty.optional(),
   /** AI suggestions one supplier may ask for in the last 60 minutes (stretch S3; counted in `ai_requests`). */
   AI_HOURLY_LIMIT_PER_SUPPLIER: z.coerce
     .number()
@@ -302,15 +306,24 @@ export function assertEnv(role: EnvRole): void {
   if (raw("NEXT_PHASE") === "phase-production-build") return;
 
   const keys: Key[] = [...ROLE_KEYS[role]];
-  // The Claude API key is needed only when the AI features are switched on (stretch S3/S4).
+  const problems: string[] = [];
+  // An AI provider is needed only when the AI features are switched on (stretch S3/S4): Claude when its key is set,
+  // otherwise Groq (ADR 018).
   if (
     role !== "migrate" &&
     role !== "mock-services" &&
     raw("AI_ENABLED") === "true"
-  )
-    keys.push("ANTHROPIC_API_KEY", "ANTHROPIC_MODEL");
+  ) {
+    if (raw("ANTHROPIC_API_KEY")) keys.push("ANTHROPIC_MODEL");
+    else if (raw("GROQ_API_KEY")) {
+      if (!raw("GROQ_MODEL")) problems.push("  - GROQ_MODEL is not set");
+    } else {
+      problems.push(
+        "  - ANTHROPIC_API_KEY or GROQ_API_KEY must be set when AI_ENABLED=true",
+      );
+    }
+  }
 
-  const problems: string[] = [];
   for (const key of keys) {
     const result = parse(key);
     if (!result.ok) problems.push(`  - ${key} ${result.problem}`);
@@ -480,6 +493,12 @@ export const env = {
   },
   get ANTHROPIC_MODEL() {
     return read("ANTHROPIC_MODEL");
+  },
+  get GROQ_API_KEY() {
+    return read("GROQ_API_KEY");
+  },
+  get GROQ_MODEL() {
+    return read("GROQ_MODEL");
   },
   get AI_HOURLY_LIMIT_PER_SUPPLIER() {
     return read("AI_HOURLY_LIMIT_PER_SUPPLIER");

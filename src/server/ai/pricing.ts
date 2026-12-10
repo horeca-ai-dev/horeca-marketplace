@@ -1,7 +1,7 @@
 /**
  * What one AI API call cost (stretch S3, D17-B1) — for the daily cost cap (`ai_requests.cost_micro_usd`).
  *
- * Prices: Anthropic list prices in US cents per million tokens (claude-api skill, model table cached 2026-11-03;
+ * Prices: Anthropic (and, for the fallback provider of ADR 018, Groq) list prices in US cents per million tokens (claude-api skill, model table cached 2026-11-03;
  * **verify** on https://platform.claude.com/docs/en/about-claude/pricing before the demo). The API bills USD, so the
  * cap is in USD; this is not platform money and does not go through money.ts.
  *
@@ -28,6 +28,9 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   "claude-sonnet-5-5": { inputCentsPerMTok: 200, outputCentsPerMTok: 1000 },
   "claude-sonnet-5": { inputCentsPerMTok: 200, outputCentsPerMTok: 1000 },
   "claude-haiku-5-5": { inputCentsPerMTok: 10, outputCentsPerMTok: 50 },
+  // Groq, the fallback provider (ADR 018): console.groq.com/docs/models, read 10.12.2026 — **verify** before the demo.
+  "openai/gpt-oss-120b": { inputCentsPerMTok: 33, outputCentsPerMTok: 71 },
+  "openai/gpt-oss-20b": { inputCentsPerMTok: 17, outputCentsPerMTok: 36 },
 };
 
 /** The highest input and output price in the table: what an unknown fallback model is charged. */

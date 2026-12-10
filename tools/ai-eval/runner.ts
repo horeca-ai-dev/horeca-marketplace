@@ -35,18 +35,25 @@ export class EvalNotReady extends Error {}
  * model without a price in pricing.ts (the client would refuse every call). The key itself is never returned.
  */
 export function assertReadyToRun(): string {
-  let model: string;
+  // The provider the client picks (ADR 018): Claude when its key is set, otherwise Groq.
+  let model: string | undefined;
   try {
-    void env.ANTHROPIC_API_KEY;
-    model = env.ANTHROPIC_MODEL;
+    model = env.ANTHROPIC_API_KEY
+      ? env.ANTHROPIC_MODEL
+      : env.GROQ_API_KEY
+        ? env.GROQ_MODEL
+        : undefined;
   } catch {
+    model = undefined;
+  }
+  if (!model) {
     throw new EvalNotReady(
-      "ANTHROPIC_API_KEY and ANTHROPIC_MODEL must be set (in .env) to run the evaluation. Nothing was called.",
+      "ANTHROPIC_API_KEY and ANTHROPIC_MODEL (or, without them, GROQ_API_KEY and GROQ_MODEL) must be set (in .env) to run the evaluation. Nothing was called.",
     );
   }
   if (!priceOf(model)) {
     throw new EvalNotReady(
-      `ANTHROPIC_MODEL "${model}" has no price in src/server/ai/pricing.ts. Nothing was called.`,
+      `The model "${model}" has no price in src/server/ai/pricing.ts. Nothing was called.`,
     );
   }
   return model;
