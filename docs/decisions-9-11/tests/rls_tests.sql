@@ -981,4 +981,102 @@ SELECT expect_eq('the platform may search with AI too',
     VALUES ('o-platform', 'u-admin', 'search_interpretation', 'frižideri')$q$), 1::bigint);
 ROLLBACK;
 
+-- ═════════════ 15. S1-B1 (stretch S1): price tiers and buyer prices (migration 0014) ═════════════
+-- Tiers are visible exactly when the product is; a buyer price only to its buyer (while valid today), the supplier that
+-- set it and the platform. Written by a supplier that is not suspended, for its own products — a buyer price only for
+-- a buyer with an ACTIVE contract; never updated; two periods of one product and buyer never overlap.
+SELECT expect_eq('precondition: supplier B has active contracts with the hotel and the cafe',
+  (SELECT count(*) FROM supplier_agreements WHERE supplier_org_id = 'o-sup-b' AND status = 'active'
+     AND buyer_org_id IN ('o-hotel', 'o-cafe')), 2::bigint);
+SELECT expect_eq('precondition: supplier A has no active contract with the hotel',
+  (SELECT count(*) FROM supplier_agreements WHERE supplier_org_id = 'o-sup-a' AND buyer_org_id = 'o-hotel'
+     AND status = 'active'), 0::bigint);
+-- Seed (superuser): B's tier on its active product, A's tier on its DRAFT product; B's prices for the hotel (valid
+-- now) and for the cafe (one that ended, one that starts in the future).
+INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents) VALUES
+ ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 10, 42000),
+ ('33333333-0000-0000-0000-0000000000ad', 'o-sup-a', 5, 70000);
+INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from, valid_to) VALUES
+ ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-hotel', 40000, '2020-01-01', NULL),
+ ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-cafe', 41000, '2020-01-01', '2020-12-31'),
+ ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-cafe', 39000, '2099-01-01', NULL);
+SELECT expect_fail('the database refuses a period that overlaps another of the same product and buyer (any login)',
+  $$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from, valid_to)
+    VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-hotel', 1, '2026-06-01', '2026-06-30')$$);
+SELECT expect_fail('… a price for an organization that is not a buyer (the buyer guard trigger)',
+  $$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from)
+    VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-sup-a', 1, '2026-01-01')$$);
+SELECT expect_fail('… a tier in the name of a supplier that does not own the product (composite foreign key)',
+  $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+    VALUES ('33333333-0000-0000-0000-00000000000a', 'o-sup-b', 20, 1)$$);
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'owner');
+SELECT expect_eq('the hotel sees the tier of an active product, not the one of a draft', (SELECT count(*) FROM price_tiers), 1::bigint);
+SELECT expect_eq('… and only its own price valid today', (SELECT string_agg(unit_price_cents::text, ',') FROM buyer_prices), '40000');
+SELECT expect_fail('a buyer cannot set a tier', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 20, 1)$$);
+SELECT expect_fail('… nor a buyer price for itself', $$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-hotel', 1, '2100-01-01')$$);
+SELECT expect_eq('… nor delete one', rows_affected($q$DELETE FROM buyer_prices$q$), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-cafe', 'o-cafe', 'buyer', 'owner');
+SELECT expect_eq('the cafe sees neither its ended nor its future price, nor the hotel''s', (SELECT count(*) FROM buyer_prices), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-a-member', 'o-sup-a', 'supplier', 'member');
+SELECT expect_eq('another supplier reads public tiers (its own draft''s and B''s) but no buyer price of B',
+  (SELECT count(*) FROM price_tiers)::text || '/' || (SELECT count(*) FROM buyer_prices)::text, '2/0');
+SELECT expect_eq('a supplier MEMBER sets a tier on its own active product',
+  rows_affected($q$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+    VALUES ('33333333-0000-0000-0000-00000000000a', 'o-sup-a', 6, 45000)$q$), 1::bigint);
+SELECT expect_fail('… not a buyer price for a buyer without an active contract',
+  $$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from)
+    VALUES ('33333333-0000-0000-0000-00000000000a', 'o-sup-a', 'o-hotel', 45000, '2026-01-01')$$);
+SELECT expect_fail('… not a tier on B''s product in its own name', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-a', 20, 1)$$);
+SELECT expect_fail('… not a tier in B''s name', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 20, 1)$$);
+SELECT expect_eq('… and deletes none of B''s tiers', rows_affected($q$DELETE FROM price_tiers WHERE supplier_org_id = 'o-sup-b'$q$), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-b-owner', 'o-sup-b', 'supplier', 'owner');
+SELECT expect_eq('the supplier reads all three of its buyer prices', (SELECT count(*) FROM buyer_prices), 3::bigint);
+SELECT expect_eq('… sets a buyer price for a buyer with an active contract (a period after the cafe''s ended one)',
+  rows_affected($q$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from, valid_to)
+    VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-cafe', 40500, '2021-01-01', '2098-12-31')$q$), 1::bigint);
+SELECT expect_fail('… but not one that overlaps', $$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-cafe', 1, '2098-12-31')$$);
+SELECT expect_fail('… a tier from 1 piece (CHECK)', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 1, 1)$$);
+SELECT expect_fail('… two tiers from the same quantity', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 10, 41000)$$);
+SELECT expect_fail('… never updates a tier (no grant)', $$UPDATE price_tiers SET unit_price_cents = 1$$);
+SELECT expect_fail('… never updates a buyer price (no grant)', $$UPDATE buyer_prices SET unit_price_cents = 1$$);
+SELECT expect_eq('… replaces its tiers: delete', rows_affected($q$DELETE FROM price_tiers WHERE product_id = '33333333-0000-0000-0000-00000000000b'$q$), 1::bigint);
+SELECT expect_eq('… and deletes a buyer price', rows_affected($q$DELETE FROM buyer_prices WHERE buyer_org_id = 'o-hotel'$q$), 1::bigint);
+ROLLBACK;
+
+BEGIN; UPDATE org_profiles SET status = 'suspended', status_changed_by = 'u-admin' WHERE organization_id = 'o-sup-b';
+SET LOCAL ROLE horeca_app; SELECT actor('u-b-owner', 'o-sup-b', 'supplier', 'owner');
+SELECT expect_fail('a suspended supplier sets no tier', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 20, 1)$$);
+SELECT expect_fail('… and no buyer price', $$INSERT INTO buyer_prices (product_id, supplier_org_id, buyer_org_id, unit_price_cents, valid_from)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 'o-hotel', 1, '2100-01-01')$$);
+SELECT expect_eq('… and deletes nothing', rows_affected($q$DELETE FROM buyer_prices$q$), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-admin', 'o-platform', 'platform', 'owner');
+SELECT expect_eq('the platform reads every tier and every buyer price',
+  (SELECT count(*) FROM price_tiers)::text || '/' || (SELECT count(*) FROM buyer_prices)::text, '2/3');
+SELECT expect_fail('… but sets none', $$INSERT INTO price_tiers (product_id, supplier_org_id, min_quantity, unit_price_cents)
+  VALUES ('33333333-0000-0000-0000-00000000000b', 'o-sup-b', 20, 1)$$);
+SELECT expect_eq('… and deletes none', rows_affected($q$DELETE FROM buyer_prices$q$), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_worker;
+SELECT expect_eq('the worker reads all prices', (SELECT count(*) FROM buyer_prices), 3::bigint);
+SELECT expect_fail('… and writes none', $$DELETE FROM price_tiers$$);
+ROLLBACK;
+
 SELECT 'ALL RLS TESTS PASSED' AS result;
