@@ -7,7 +7,7 @@
 import { sql } from "drizzle-orm";
 import type { InterpretedFilters } from "@/lib/schemas/ai-search";
 import type { Tx } from "@/server/db/tx";
-import { callModel, type AiUsage, type MessagesApi } from "./client";
+import { callModel, type AiUsage, type CallOptions } from "./client";
 import {
   SEARCH_SYSTEM_PROMPT,
   checkInterpretation,
@@ -106,7 +106,7 @@ export type InterpretationOutcome =
 export async function interpretQuery(
   vocabulary: SearchVocabulary,
   query: string,
-  options: { api?: MessagesApi } = {},
+  options: CallOptions = {},
 ): Promise<InterpretationOutcome> {
   const reply = await callModel(
     {

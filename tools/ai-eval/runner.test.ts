@@ -150,8 +150,18 @@ describe("renderReport", () => {
 });
 
 describe("assertReadyToRun", () => {
-  it("refuses without an API key", () => {
+  it("refuses without an API key (neither Anthropic nor Groq)", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
+    expect(() => assertReadyToRun()).toThrow(EvalNotReady);
+  });
+
+  it("without an Anthropic key: the Groq model (ADR 018), refused when it is not set", () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "test-key");
+    vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-120b");
+    expect(assertReadyToRun()).toBe("openai/gpt-oss-120b");
+    vi.stubEnv("GROQ_MODEL", "");
     expect(() => assertReadyToRun()).toThrow(EvalNotReady);
   });
 

@@ -1,9 +1,10 @@
 /**
- * The server-side Claude client (stretch S3 / S4). The ONLY place that calls the AI API; only the worker calls it (the
+ * The server-side AI client (stretch S3 / S4). The ONLY place that calls an AI API; only the worker calls it (the
  * `ai.suggest` and `ai.search` jobs) — never a web request, never inside a transaction (rule 11).
  *
- * Key and model from env (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`; required only when `AI_ENABLED=true`). The key is
- * never logged; neither is the user's text.
+ * Provider (ADR 018): Claude when `ANTHROPIC_API_KEY` is set (with `ANTHROPIC_MODEL`); otherwise Groq, the fallback,
+ * when `GROQ_API_KEY` is set (with `GROQ_MODEL`; the call itself is in groq.ts). With `AI_ENABLED=true` one of the two
+ * pairs is required (env.core.ts). Keys are never logged; neither is the user's text.
  *
  * `callModel` makes one call: structured JSON output (the feature's schema), effort `low` (extraction is a simple job;
  * thinking cannot be switched off on Claude Opus 5.5), a server-side fallback model if the first one refuses
@@ -14,13 +15,15 @@
  *   INVALID_OUTPUT — cut off (max_tokens) or not JSON; each feature adds its own check of the answer
  * Usage and cost are returned in every case the API answered, so the cap counts failed calls too.
  *
- * Tests pass their own `api` (a fake `beta.messages.create`): CI never calls the real API.
+ * Tests pass their own `api` (a fake `beta.messages.create`) or `groqFetch` (a fake `fetch`), which also picks the
+ * provider: CI never calls a real API.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { env } from "@/env.core";
 import type { AiFailureCode } from "@/lib/schemas/ai-suggestion";
 import type { AttributeDefinition } from "@/server/domain/attributes";
 import { getLogger } from "@/server/logger";
+import { groqChat } from "./groq";
 import { checkSuggestion, type CheckedSuggestion } from "./output";
 import { HIGHEST_PRICE, costMicroUsd, priceOf } from "./pricing";
 import {
@@ -106,14 +109,78 @@ export type ModelCall = {
 export type ModelReply =
   { ok: true; answer: unknown; usage: AiUsage } | Failure;
 
+/** How a call reaches the model: a fake for tests, else the provider env chooses. */
+export type CallOptions = { api?: MessagesApi; groqFetch?: typeof fetch };
+
+/** Claude when its key is set (or a test passes `api`), else Groq (ADR 018). */
+export function aiProviderOf(options: CallOptions): "anthropic" | "groq" {
+  if (options.api) return "anthropic";
+  if (options.groqFetch) return "groq";
+  return env.ANTHROPIC_API_KEY ? "anthropic" : "groq";
+}
+
+/** The JSON text of an answer → the parsed answer, or INVALID_OUTPUT. */
+function parsedReply(text: string, usage: AiUsage): ModelReply {
+  try {
+    return { ok: true, answer: JSON.parse(text) as unknown, usage };
+  } catch {
+    return failed("INVALID_OUTPUT", usage);
+  }
+}
+
+/** The Groq branch of `callModel`: the same checks and failure codes as the Claude branch. */
+async function callGroq(
+  call: ModelCall,
+  groqFetch: typeof fetch | undefined,
+): Promise<ModelReply> {
+  const model = env.GROQ_MODEL;
+  const apiKey = env.GROQ_API_KEY;
+  if (!apiKey || !model || !priceOf(model)) {
+    log.error(
+      { model },
+      "GROQ_API_KEY / GROQ_MODEL missing, or GROQ_MODEL has no price in src/server/ai/pricing.ts: not called",
+    );
+    return failed("MODEL_ERROR", NO_USAGE);
+  }
+  const result = await groqChat(call, {
+    apiKey,
+    model,
+    maxTokens: MAX_TOKENS,
+    timeoutMs: AI_TIMEOUT_MS,
+    fetch: groqFetch,
+  });
+  if (result.kind === "timeout") return failed("TIMEOUT", NO_USAGE);
+  if (result.kind === "error") {
+    // The status only: Groq's error text may quote the request.
+    log.error({ status: result.status }, "Groq API call failed");
+    return failed("MODEL_ERROR", NO_USAGE);
+  }
+  const price = priceOf(result.model) ?? HIGHEST_PRICE;
+  const usage: AiUsage = {
+    model: result.model,
+    inputTokens: result.promptTokens,
+    outputTokens: result.completionTokens,
+    costMicroUsd: costMicroUsd(
+      price,
+      result.promptTokens,
+      result.completionTokens,
+    ),
+  };
+  if (result.finishReason === "length") return failed("INVALID_OUTPUT", usage);
+  return parsedReply(result.content, usage);
+}
+
 /**
  * Calls the model once and parses its JSON answer. Never throws for an expected failure (see the header); usage and
  * cost are returned whenever the API answered.
  */
 export async function callModel(
   call: ModelCall,
-  options: { api?: MessagesApi } = {},
+  options: CallOptions = {},
 ): Promise<ModelReply> {
+  if (aiProviderOf(options) === "groq") {
+    return callGroq(call, options.groqFetch);
+  }
   const model = env.ANTHROPIC_MODEL;
   if (!priceOf(model)) {
     log.error(
@@ -156,18 +223,14 @@ export async function callModel(
   const text = message.content
     .flatMap((block) => (block.type === "text" ? [block.text] : []))
     .join("");
-  try {
-    return { ok: true, answer: JSON.parse(text) as unknown, usage };
-  } catch {
-    return failed("INVALID_OUTPUT", usage);
-  }
+  return parsedReply(text, usage);
 }
 
 /** S3: attribute values for a product description, checked against the category's attribute schema. */
 export async function suggestAttributes(
   definitions: readonly AttributeDefinition[],
   description: string,
-  options: { api?: MessagesApi } = {},
+  options: CallOptions = {},
 ): Promise<SuggestionOutcome> {
   const reply = await callModel(
     {

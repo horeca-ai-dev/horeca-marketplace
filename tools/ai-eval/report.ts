@@ -43,7 +43,7 @@ export function renderReport(
     "move a little from run to run. Natural-language search (S4) is not evaluated yet.",
     "",
     `- **Date:** ${meta.date}`,
-    `- **Model (\`ANTHROPIC_MODEL\`):** ${meta.configuredModel}` +
+    `- **Model (\`ANTHROPIC_MODEL\`, or \`GROQ_MODEL\` without an Anthropic key):** ${meta.configuredModel}` +
       (run.models.some((m) => m !== meta.configuredModel)
         ? ` — answered by: ${run.models.join(", ")}`
         : ""),
