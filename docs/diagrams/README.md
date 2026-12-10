@@ -10,7 +10,7 @@ Postgres search, ledger on delivery, public catalogue).
 | # | File | What it shows |
 |---|---|---|
 | 01 | `01-erd-complete.png` (+ `.svg`, `.pdf` for zooming) | **All 30 tables of the database** (migration 0011) — 7 Better Auth, 3 identity, 6 catalogue + stock, contracts, 7 cart & orders, 3 card payments, 3 finance — with every column, key and foreign key. FKs to `organization` / `user` are written in the column (“→ organization”) instead of drawn, to keep it readable. The stretch tables are not in the database yet: see 10 |
-| 02 | `02-sitemap.png` (+ `.svg`) | Every route in `src/app` by area (public, buyer, supplier, admin), the mock gateway's two pages, the placeholder `/supplier` page, “Create supplier” (planned, D16) and the stretch screens |
+| 02 | `02-sitemap.png` (+ `.svg`) | Every route in `src/app` by area (public, buyer, supplier, admin), the mock gateway's two pages, the placeholder `/dobavljac` page, “Create supplier” (planned, D16) and the stretch screens |
 | 03 | `03-wf-catalogue.png` | Buyer catalogue: typo-tolerant search “frizider”, category subtree, facets with counts, generated attribute filters, “also offered by another supplier” (same GTIN) |
 | 04 | `04-wf-checkout.png` | Cart & checkout = money example **E5** (3 suppliers → 3 sub-orders, 2.403,06 €, one platform pro-forma) |
 | 05 | `05-wf-supplier-dashboard.png` | Supplier A (owner): sub-orders with only the legal transition buttons, ledger balance split (earned / pending / ready for payout), CSV import report |

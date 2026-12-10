@@ -260,6 +260,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 ### D18 · Thu 10.12 — S4 NL search
 - [x] **D18-B1** (B · 3h) S4: query → filter object (same Zod filter schema) → `searchProducts()`; falls back to plain search. *Done in parts: **1** (issue #329: the contract for D18-A1 — schemas, `search.naturalLanguage`, a stub service) · **2a** (issue #331: migration 0013 — `ai_requests` for every organization, `org_id`; the hourly limit per kind) · **2b** (issue #333: the prompt, the output check, the `ai.search` job, the tests).*
 - [ ] **D18-A1** (A · 2h) S4: interpreted-filter chips ("Interpreted from your search", each removable).
+- [x] **D18-A2** (A · 2h) Montenegrin URL paths; old English paths redirect permanently.
 - *A ≈ 2h, B ≈ 3h — the rest of the day is spill-over or the next stretch goal (S1) from "Only if time".*
 
 ### D19 · Fri 11.12 — Stretch finish · **G4 freeze (EOD)**
@@ -281,7 +282,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **S7-A1** (A · 2h) Members page + accept-invitation page.
 
 ### D20 · Sat 12.12 — Polish & docs
-- [ ] **D20-A1** (A · 4h) UX pass on all screens (loading / empty / error states, 360 / 768 widths, accessibility fixes). *From the D16-A2 audit: (a) no `loading.tsx` for the buyer product page, `/buyer/company`, `/supplier/company`; (b) `tabular-nums` written by hand in the admin suppliers table, the import report's counts and the two upload percentages — give `DataTable` a column flag instead; (c) empty states without a next step: admin suppliers, supplier imports, admin categories.*
+- [ ] **D20-A1** (A · 4h) UX pass on all screens (loading / empty / error states, 360 / 768 widths, accessibility fixes). *From the D16-A2 audit: (a) no `loading.tsx` for the buyer product page, `/kupac/firma`, `/dobavljac/firma`; (b) `tabular-nums` written by hand in the admin suppliers table, the import report's counts and the two upload percentages — give `DataTable` a column flag instead; (c) empty states without a next step: admin suppliers, supplier imports, admin categories.*
 - [ ] **D20-B1** (B · 3h) Bug fixes from the pass; money regression run across all order sources.
 - [ ] **D20-AB1** (A+B · 2h) Specification as-built, README (limitations, AI evaluation, cost), diagrams regenerated.
 - [ ] **D20-AB2** (A+B · 2h) 10-minute presentation slides (problem, architecture, decisions, limitations, learnings).
