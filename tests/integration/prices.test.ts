@@ -1,9 +1,9 @@
 /**
- * Stretch S1 price services (S1-B1, ADR 017) against a real, migrated Postgres with RLS on — PART 1: the stubs. Their
- * checks are the real ones (policy, input, own product, suspended supplier, archived product, active contract, end
- * date); nothing is stored until migration 0014 (part 2) and the real services (part 3) replace these expectations.
+ * Stretch S1 price services (S1-B1, ADR 017) against a real, migrated Postgres with RLS on: what is stored, who reads
+ * it (the editor, the product page), and the refusals (policy, input, own product, suspended supplier, archived
+ * product, active contract, end date, overlapping periods).
  *
- *   Buyers:    A (active contract with Alfa) · B (requested contract with Alfa)
+ *   Buyers:    A and C (active contracts with Alfa) · B (requested contract with Alfa)
  *   Suppliers: Alfa (owner, member) · Beta · Sigma (suspended)
  */
 import { randomBytes, randomInt } from "node:crypto";
@@ -28,15 +28,17 @@ import { getProductDetail } from "@/server/domain/product-detail";
 
 const ownerPool = new Pool({ connectionString: env.DATABASE_MIGRATE_URL });
 const owner = drizzle(ownerPool, { schema });
-const { categories, orgProfiles, products, supplierAgreements } = schema;
+const { buyerPrices, categories, orgProfiles, products, supplierAgreements } =
+  schema;
 
 const run = randomBytes(4).toString("hex");
 const buyerA = `t_prA_${run}`;
 const buyerB = `t_prB_${run}`;
+const buyerC = `t_prC_${run}`;
 const alfa = `t_prAlfa_${run}`;
 const beta = `t_prBeta_${run}`;
 const sigma = `t_prSigma_${run}`;
-const orgIds = [buyerA, buyerB, alfa, beta, sigma];
+const orgIds = [buyerA, buyerB, buyerC, alfa, beta, sigma];
 
 const actor = (
   orgId: string,
@@ -45,15 +47,17 @@ const actor = (
 ): Actor => ({ userId: `u_${orgId}_${role}`, orgId, orgType, role });
 const aOwner = actor(buyerA, "buyer");
 const bOwner = actor(buyerB, "buyer");
+const cOwner = actor(buyerC, "buyer");
 const alfaOwner = actor(alfa, "supplier");
 const alfaMember = actor(alfa, "supplier", "member");
 const betaOwner = actor(beta, "supplier");
 const sigmaOwner = actor(sigma, "supplier");
 const platform = actor(`t_prP_${run}`, "platform");
-const userIds = [aOwner, bOwner, alfaOwner].map((a) => a.userId);
+const userIds = [aOwner, bOwner, cOwner, alfaOwner].map((a) => a.userId);
 
 const as = <T>(a: Actor, fn: (tx: Tx) => Promise<T>) => withTx(a, fn);
 const p: Record<string, string> = {};
+let today = "";
 
 async function failure(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -111,20 +115,23 @@ beforeAll(async () => {
       .returning({ id: products.id });
     p[label] = row!.id;
   };
-  await add("alfa", alfa);
+  await add("tiers", alfa);
+  await add("bp", alfa);
   await add("alfaArchived", alfa, "archived");
   await add("beta", beta);
   await add("sigma", sigma);
 
+  const active = (buyerOrgId: string, requestedByUserId: string) => ({
+    buyerOrgId,
+    supplierOrgId: alfa,
+    status: "active" as const,
+    requestedByUserId,
+    decidedByUserId: alfaOwner.userId,
+    decidedAt: now,
+  });
   await owner.insert(supplierAgreements).values([
-    {
-      buyerOrgId: buyerA,
-      supplierOrgId: alfa,
-      status: "active",
-      requestedByUserId: aOwner.userId,
-      decidedByUserId: alfaOwner.userId,
-      decidedAt: now,
-    },
+    active(buyerA, aOwner.userId),
+    active(buyerC, cOwner.userId),
     {
       buyerOrgId: buyerB,
       supplierOrgId: alfa,
@@ -132,6 +139,7 @@ beforeAll(async () => {
       requestedByUserId: bOwner.userId,
     },
   ]);
+  today = await as(alfaOwner, (tx) => todayInAppTimeZone(tx));
 });
 
 afterAll(async () => {
@@ -139,6 +147,11 @@ afterAll(async () => {
     orgIds.map((o) => sql`${o}`),
     sql`, `,
   );
+  for (const table of ["buyer_prices", "price_tiers"]) {
+    await owner.execute(
+      sql`delete from ${sql.identifier(table)} where supplier_org_id in (${ids})`,
+    );
+  }
   await owner.execute(
     sql`delete from supplier_agreements where buyer_org_id in (${ids})`,
   );
@@ -159,41 +172,15 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe("getProductPricing (stub: base price, no tiers, no buyer prices)", () => {
-  it("the supplier (owner and member) and the platform read the editor of the product", async () => {
-    const expected = {
-      productId: p.alfa,
-      basePriceCents: 1000,
-      tiers: [],
-      buyerPrices: [],
-    };
-    for (const a of [alfaOwner, alfaMember, platform]) {
-      expect(await as(a, (tx) => getProductPricing(tx, a, p.alfa!))).toEqual(
-        expected,
-      );
-    }
-  });
+const tiersOnPage = (a: Actor) =>
+  as(a, (tx) => getProductDetail(tx, a, p.tiers!)).then((d) => d.priceTiers);
 
-  it("a buyer (even one with a contract), another supplier, a malformed id → NotFound", async () => {
-    for (const a of [aOwner, betaOwner]) {
-      expect(
-        await failure(as(a, (tx) => getProductPricing(tx, a, p.alfa!))),
-      ).toBeInstanceOf(NotFound);
-    }
-    expect(
-      await failure(
-        as(alfaOwner, (tx) => getProductPricing(tx, alfaOwner, "x")),
-      ),
-    ).toBeInstanceOf(NotFound);
-  });
-});
-
-describe("setPriceTiers (stub: answers the tiers sorted, stores nothing)", () => {
-  it("answers the list sorted by quantity; an empty list is allowed", async () => {
+describe("setPriceTiers", () => {
+  it("stores the list sorted; the editor and every buyer's product page show it", async () => {
     expect(
       await as(alfaMember, (tx) =>
         setPriceTiers(tx, alfaMember, {
-          productId: p.alfa!,
+          productId: p.tiers!,
           tiers: [
             { minQuantity: 50, unitPriceCents: 800 },
             { minQuantity: 10, unitPriceCents: 900 },
@@ -204,11 +191,39 @@ describe("setPriceTiers (stub: answers the tiers sorted, stores nothing)", () =>
       { minQuantity: 10, unitPriceCents: 900 },
       { minQuantity: 50, unitPriceCents: 800 },
     ]);
-    expect(
-      await as(alfaOwner, (tx) =>
-        setPriceTiers(tx, alfaOwner, { productId: p.alfa!, tiers: [] }),
-      ),
-    ).toEqual([]);
+    const expected = [
+      { minQuantity: 10, unitPriceCents: 900 },
+      { minQuantity: 50, unitPriceCents: 800 },
+    ];
+    for (const a of [alfaOwner, alfaMember, platform]) {
+      const view = await as(a, (tx) => getProductPricing(tx, a, p.tiers!));
+      expect(view).toEqual({
+        productId: p.tiers,
+        basePriceCents: 1000,
+        tiers: expected,
+        buyerPrices: [],
+      });
+    }
+    // Tiers are public to whoever sees the product — a buyer without any contract too.
+    for (const a of [aOwner, bOwner, betaOwner]) {
+      expect(await tiersOnPage(a)).toEqual(expected);
+    }
+  });
+
+  it("saving again replaces the whole list; an empty list removes every tier", async () => {
+    await as(alfaOwner, (tx) =>
+      setPriceTiers(tx, alfaOwner, {
+        productId: p.tiers!,
+        tiers: [{ minQuantity: 20, unitPriceCents: 850 }],
+      }),
+    );
+    expect(await tiersOnPage(aOwner)).toEqual([
+      { minQuantity: 20, unitPriceCents: 850 },
+    ]);
+    await as(alfaOwner, (tx) =>
+      setPriceTiers(tx, alfaOwner, { productId: p.tiers!, tiers: [] }),
+    );
+    expect(await tiersOnPage(aOwner)).toEqual([]);
   });
 
   it("another supplier's product → NotFound; an archived product → 409; a suspended supplier → 409 SUPPLIER_SUSPENDED", async () => {
@@ -234,11 +249,17 @@ describe("setPriceTiers (stub: answers the tiers sorted, stores nothing)", () =>
     expect((suspended as Conflict).reason).toBe("SUPPLIER_SUSPENDED");
   });
 
-  it("two tiers at the same quantity → Validation on `tiers`", async () => {
+  it("two tiers at the same quantity → Validation on `tiers`, and the stored list stays as it was", async () => {
+    await as(alfaOwner, (tx) =>
+      setPriceTiers(tx, alfaOwner, {
+        productId: p.tiers!,
+        tiers: [{ minQuantity: 5, unitPriceCents: 950 }],
+      }),
+    );
     const error = await failure(
       as(alfaOwner, (tx) =>
         setPriceTiers(tx, alfaOwner, {
-          productId: p.alfa!,
+          productId: p.tiers!,
           tiers: [
             { minQuantity: 10, unitPriceCents: 900 },
             { minQuantity: 10, unitPriceCents: 800 },
@@ -248,47 +269,130 @@ describe("setPriceTiers (stub: answers the tiers sorted, stores nothing)", () =>
     );
     expect(error).toBeInstanceOf(Validation);
     expect(Object.keys((error as Validation).fieldErrors)).toEqual(["tiers"]);
+    expect(await tiersOnPage(aOwner)).toEqual([
+      { minQuantity: 5, unitPriceCents: 950 },
+    ]);
   });
 });
 
-describe("createBuyerPrice (stub: answers the price it would store)", () => {
+describe("createBuyerPrice and getProductPricing", () => {
   const input = (over: Record<string, unknown> = {}) => ({
-    productId: p.alfa!,
+    productId: p.bp!,
     buyerOrgId: buyerA,
     unitPriceCents: 850,
-    validFrom: "2026-01-01",
-    validTo: null,
+    validFrom: "2020-01-01",
+    validTo: today,
     ...over,
   });
+  const created: Record<string, string> = {};
 
-  it("a buyer with an active contract: the view with the buyer's name and today's state", async () => {
-    const today = await as(alfaOwner, (tx) => todayInAppTimeZone(tx));
+  it("stores a period for a buyer with an active contract and answers it with the buyer's name and state", async () => {
     const current = await as(alfaMember, (tx) =>
       createBuyerPrice(tx, alfaMember, input()),
     );
+    // The end date may be today (both days count).
     expect(current).toEqual({
       id: expect.any(String),
-      productId: p.alfa,
+      productId: p.bp,
       buyerOrgId: buyerA,
       buyerName: "Hotel Čaplja d.o.o.",
       unitPriceCents: 850,
-      validFrom: "2026-01-01",
-      validTo: null,
+      validFrom: "2020-01-01",
+      validTo: today,
       state: "current",
     });
+    created.current = current.id;
     const upcoming = await as(alfaOwner, (tx) =>
       createBuyerPrice(
         tx,
         alfaOwner,
-        input({ validFrom: "2999-01-01", validTo: "2999-12-31" }),
+        input({
+          unitPriceCents: 800,
+          validFrom: "2999-01-01",
+          validTo: null,
+        }),
       ),
     );
     expect(upcoming.state).toBe("upcoming");
-    // The end date may be today (both days count).
-    const endsToday = await as(alfaOwner, (tx) =>
-      createBuyerPrice(tx, alfaOwner, input({ validTo: today })),
+    created.upcoming = upcoming.id;
+    // Another buyer's period of the same product does not collide with A's.
+    const forC = await as(alfaOwner, (tx) =>
+      createBuyerPrice(
+        tx,
+        alfaOwner,
+        input({ buyerOrgId: buyerC, unitPriceCents: 700 }),
+      ),
     );
-    expect(endsToday.state).toBe("current");
+    created.forC = forC.id;
+  });
+
+  it("a period that overlaps one of the same buyer → 409 BUYER_PRICE_OVERLAP, nothing stored", async () => {
+    for (const period of [
+      { validFrom: today, validTo: today },
+      { validFrom: "2998-01-01", validTo: "2999-01-01" },
+      { validFrom: "2021-06-01", validTo: null },
+    ]) {
+      const error = await failure(
+        as(alfaOwner, (tx) => createBuyerPrice(tx, alfaOwner, input(period))),
+      );
+      expect(error).toBeInstanceOf(Conflict);
+      expect((error as Conflict).reason).toBe("BUYER_PRICE_OVERLAP");
+    }
+  });
+
+  it("the editor (supplier and platform) lists every period of the product with its state", async () => {
+    // An ended period of C, written past the services (they refuse an end date in the past).
+    await owner.insert(buyerPrices).values({
+      productId: p.bp!,
+      supplierOrgId: alfa,
+      buyerOrgId: buyerC,
+      unitPriceCents: 650,
+      validFrom: "2019-01-01",
+      validTo: "2019-12-31",
+    });
+    for (const a of [alfaOwner, platform]) {
+      const view = await as(a, (tx) => getProductPricing(tx, a, p.bp!));
+      expect(
+        view.buyerPrices.map((b) => [b.buyerName, b.unitPriceCents, b.state]),
+      ).toEqual([
+        [`Firma ${buyerC}`, 650, "ended"],
+        [`Firma ${buyerC}`, 700, "current"],
+        ["Hotel Čaplja d.o.o.", 850, "current"],
+        ["Hotel Čaplja d.o.o.", 800, "upcoming"],
+      ]);
+      // Only this product's periods: the other product of the same supplier has none.
+      const other = await as(a, (tx) => getProductPricing(tx, a, p.tiers!));
+      expect(other.buyerPrices).toEqual([]);
+    }
+  });
+
+  it("„Vaša cijena“: each buyer sees only its own price valid today; no buyer sees another's, no supplier sees one", async () => {
+    const yourPrice = (a: Actor) =>
+      as(a, (tx) => getProductDetail(tx, a, p.bp!)).then((d) => d.yourPrice);
+    expect(await yourPrice(aOwner)).toEqual({
+      unitPriceCents: 850,
+      validTo: today,
+    });
+    expect(await yourPrice(cOwner)).toEqual({
+      unitPriceCents: 700,
+      validTo: today,
+    });
+    for (const a of [bOwner, betaOwner, alfaOwner, platform]) {
+      expect(await yourPrice(a)).toBeNull();
+    }
+  });
+
+  it("a buyer, another supplier, a malformed id → NotFound for the editor", async () => {
+    for (const a of [aOwner, betaOwner]) {
+      expect(
+        await failure(as(a, (tx) => getProductPricing(tx, a, p.bp!))),
+      ).toBeInstanceOf(NotFound);
+    }
+    expect(
+      await failure(
+        as(alfaOwner, (tx) => getProductPricing(tx, alfaOwner, "x")),
+      ),
+    ).toBeInstanceOf(NotFound);
   });
 
   it("only a requested contract, or an organization unknown to the supplier → the same 409 BUYER_PRICE_AGREEMENT_REQUIRED", async () => {
@@ -308,7 +412,7 @@ describe("createBuyerPrice (stub: answers the price it would store)", () => {
         createBuyerPrice(
           tx,
           alfaOwner,
-          input({ validFrom: "2020-01-01", validTo: "2020-12-31" }),
+          input({ validFrom: "2018-01-01", validTo: "2018-12-31" }),
         ),
       ),
     );
@@ -336,28 +440,31 @@ describe("createBuyerPrice (stub: answers the price it would store)", () => {
     );
     expect((suspended as Conflict).reason).toBe("SUPPLIER_SUSPENDED");
   });
-});
 
-describe("deleteBuyerPrice (stub: no price exists yet)", () => {
-  it("any id → NotFound", async () => {
-    expect(
-      await failure(
-        as(alfaOwner, (tx) =>
-          deleteBuyerPrice(tx, alfaOwner, {
-            buyerPriceId: "11111111-1111-4111-8111-111111111111",
-          }),
-        ),
-      ),
-    ).toBeInstanceOf(NotFound);
-  });
-});
-
-describe("the product page carries the S1 fields (stub: empty)", () => {
-  it("no tiers and no „Vaša cijena“ for the buyer with a contract", async () => {
-    const detail = await as(aOwner, (tx) =>
-      getProductDetail(tx, aOwner, p.alfa!),
+  it("deleteBuyerPrice: another supplier or an unknown id → NotFound; the own one goes, and the buyer's price with it", async () => {
+    const remove = (a: Actor, buyerPriceId: string) =>
+      as(a, (tx) => deleteBuyerPrice(tx, a, { buyerPriceId }));
+    expect(await failure(remove(betaOwner, created.current!))).toBeInstanceOf(
+      NotFound,
     );
-    expect(detail.priceTiers).toEqual([]);
-    expect(detail.yourPrice).toBeNull();
+    expect(
+      await failure(remove(alfaOwner, "11111111-1111-4111-8111-111111111111")),
+    ).toBeInstanceOf(NotFound);
+    const suspended = await failure(remove(sigmaOwner, created.current!));
+    expect((suspended as Conflict).reason).toBe("SUPPLIER_SUSPENDED");
+
+    await remove(alfaMember, created.current!);
+    const left = await as(alfaOwner, (tx) =>
+      getProductPricing(tx, alfaOwner, p.bp!),
+    );
+    expect(left.buyerPrices.map((b) => b.id)).not.toContain(created.current);
+    expect(left.buyerPrices).toHaveLength(3);
+    expect(
+      (await as(aOwner, (tx) => getProductDetail(tx, aOwner, p.bp!))).yourPrice,
+    ).toBeNull();
+    // Deleted twice → NotFound.
+    expect(await failure(remove(alfaOwner, created.current!))).toBeInstanceOf(
+      NotFound,
+    );
   });
 });

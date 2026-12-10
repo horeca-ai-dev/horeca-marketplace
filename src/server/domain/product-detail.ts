@@ -26,6 +26,7 @@ import { loadAttributeDefinitions } from "./categories";
 import { ancestorsOf } from "./category-tree";
 import { NotFound } from "./errors";
 import { assertCan } from "./policy";
+import { loadCurrentBuyerPrices, loadPriceTiers } from "./prices";
 import { stockBadgeOf } from "./stock";
 
 export async function getProductDetail(
@@ -112,10 +113,15 @@ export async function getProductDetail(
     ];
   });
 
+  // S1 (ADR 017): the tiers for everybody who sees the product; „Vaša cijena“ only for the buyer it is for, today.
+  const priceTiers = (await loadPriceTiers(tx, [product.id])).get(product.id);
+  const yourPrice = (await loadCurrentBuyerPrices(tx, actor, [product.id])).get(
+    product.id,
+  );
+
   return {
-    // STUB (S1-B1 part 1, issue 337): tiers and buyer prices are read once their tables exist (part 3).
-    priceTiers: [],
-    yourPrice: null,
+    priceTiers: priceTiers ?? [],
+    yourPrice: yourPrice ?? null,
     id: product.id,
     supplierOrgId: product.supplierOrgId,
     supplierName: supplier.legalName,
