@@ -112,7 +112,7 @@ const body = () => ({
   amountCents: 5055,
   currency: "EUR",
   reference: "our-payment-1",
-  returnUrl: "https://horeca.example/buyer/orders/1/payment",
+  returnUrl: "https://horeca.example/kupac/porudzbine/1/placanje",
   callbackUrl,
   description: "Porudžbina ORD-2026-000123",
 });

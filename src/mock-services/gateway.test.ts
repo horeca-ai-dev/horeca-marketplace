@@ -41,7 +41,7 @@ const valid = {
   amountCents: 5055,
   currency: "EUR" as const,
   reference: "11111111-1111-4111-8111-111111111111",
-  returnUrl: "https://horeca.example/buyer/orders/1/payment",
+  returnUrl: "https://horeca.example/kupac/porudzbine/1/placanje",
   callbackUrl: "http://web:3000/api/payments/callback",
   description: "Porudžbina ORD-2026-000123",
 };

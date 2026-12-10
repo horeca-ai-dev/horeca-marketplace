@@ -25,7 +25,7 @@ const input: CreatePaymentInput = {
   amountCents: 5055,
   currency: "EUR",
   reference: "our-payment-1",
-  returnUrl: "https://horeca.example/buyer/orders/1/payment?from=checkout",
+  returnUrl: "https://horeca.example/kupac/porudzbine/1/placanje?from=checkout",
   callbackUrl: "http://web:3000/api/payments/callback",
   description: "Porudžbina ORD-2026-000123",
 };
@@ -126,7 +126,7 @@ describe("payWithCard", () => {
     expect(result).toMatchObject({ outcome: "completed", status: "succeeded" });
     const redirect = new URL((result as { redirectUrl: string }).redirectUrl);
     expect(redirect.origin + redirect.pathname).toBe(
-      "https://horeca.example/buyer/orders/1/payment",
+      "https://horeca.example/kupac/porudzbine/1/placanje",
     );
     expect(Object.fromEntries(redirect.searchParams)).toEqual({
       from: "checkout",

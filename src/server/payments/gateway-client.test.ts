@@ -13,7 +13,7 @@ import {
 const request: CreatePaymentRequest = {
   amountCents: 5055,
   reference: "11111111-1111-4111-8111-111111111111",
-  returnUrl: "http://localhost:3000/buyer/orders/x/confirmation",
+  returnUrl: "http://localhost:3000/kupac/porudzbine/x/potvrda",
   callbackUrl: "http://localhost:3000/api/payments/callback",
   description: "ORD-2026-000001",
 };
