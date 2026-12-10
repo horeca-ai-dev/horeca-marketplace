@@ -10,7 +10,7 @@ Moved word for word from `CLAUDE.md` → Project layout (MR-G2). Claude loads th
 
 ```
 src/
-  app/              # Next.js routes & UI: (public)/, buyer/, supplier/, admin/, api/
+  app/              # Next.js routes & UI: (public)/, kupac/ (buyer), dobavljac/ (supplier), admin/, api/
   components/       # ui/ (shadcn primitives on our tokens + Icon), domain/ (shell/, ProductCard, MoneyText…)
   i18n/             # next-intl: config.ts (locale sr-Latn-ME, time zone), request.ts, typed message keys
   server/

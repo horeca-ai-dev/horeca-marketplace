@@ -271,7 +271,7 @@ Its last log line (`seed done`) lists what it ADDED — all zeros on a repeat. N
 ## Project structure
 ```
 src/
-  app/              # (public)/ auth pages, buyer/, supplier/, admin/ route areas; api/ (only the listed route handlers)
+  app/              # (public)/ auth pages, kupac/ (buyer), dobavljac/ (supplier), admin/ route areas; api/ (only the listed route handlers)
   components/       # ui/ (shadcn primitives), domain/ (ProductCard, FilterSidebar, MoneyText…)
   server/
     domain/         # services, policy, money, state machines — framework-free
@@ -429,8 +429,8 @@ flowchart LR
 | `deploy/nginx/horeca-production.conf.example` | `/etc/nginx/sites-available/horeca-production` | plain `listen <SERVER_TAILSCALE_IP>:8081;` (no `default_server`), `server_name horeca.bogdandelic.online` → `127.0.0.1:3102`, **no** basic auth for the app; `/_mail/` → `127.0.0.1:8127` behind basic auth (`/etc/nginx/htpasswd/horeca-production-mail`); `/gateway/pay/{id}` → `127.0.0.1:3112` |
 | `deploy/backup.sh` + `deploy/cron.example` | `/opt/horeca/bin/backup.sh`, `/etc/cron.d/horeca-backup` | nightly `pg_dump` → `/var/backups/horeca/<env>/nightly/` (keep 7) + `rclone copy` of the bucket → `/var/backups/horeca/<env>/media/`; the cron line runs it for production at 03:15 |
 | `deploy/restore-test.sh` | `/opt/horeca/bin/restore-test.sh` (root, 755) | restores a dump into a throwaway Postgres (no network, our init script, random passwords) and checks the three logins, grants, RLS policies, the pg-boss schema and every table's row count against the dump |
-| `scripts/smoke-g0.sh` | — | G0 smoke test (bash + curl): health, sign-up, sign-in, `/complete-setup` (a signed-in user without a company), its Server Action (same Origin with an empty company → `validationErrors` envelope, nothing created; foreign Origin → refused), wrong password → 401; prints the manual two-network rate-limit check |
-| `scripts/smoke-production.sh` | — | read-only production smoke test: `/api/health` (degraded = warning), `/login` renders, wrong password → 401; no sign-up, no test data |
+| `scripts/smoke-g0.sh` | — | G0 smoke test (bash + curl): health, sign-up, sign-in, `/podesavanje-firme` (a signed-in user without a company), its Server Action (same Origin with an empty company → `validationErrors` envelope, nothing created; foreign Origin → refused), wrong password → 401; prints the manual two-network rate-limit check |
+| `scripts/smoke-production.sh` | — | read-only production smoke test: `/api/health` (degraded = warning), `/prijava` renders, wrong password → 401; no sign-up, no test data |
 | `scripts/next-version.sh` | — | next release tag from the Conventional Commits since the last tag (see Releases & versioning) |
 
 **⚠️ Drift:** the server does not pull deploy files from Git. When `deploy/compose.yml`, `deploy/postgres/init/`, `deploy/garage/garage.toml`, `deploy.sh`, `backup.sh`, `restore-test.sh`, `scripts/garage-setup.sh` or an Nginx example changes, copy it to the server by hand in the same session as the merge (the next deploy uses whatever is on the server).
@@ -635,6 +635,7 @@ Locally: `pnpm build:entries && node dist/pdf-probe.mjs ./probe.pdf` (needs `pnp
 - Half-up rounding, VAT per line, commission once per sub-order on net, rates in basis points *(half-even; VAT on totals; commission per line)*
 - Supplier-owned listings + optional GTIN *(shared master catalogue with offers)*
 - Typed attribute definitions inherited down an `ltree` tree, values in JSONB *(EAV; table per category)*
+- Page addresses in Montenegrin (D18-A2): `/prijava`, `/kupac/korpa`, `/dobavljac/porudzbine`, `/admin/provizija` … — the route folders in `src/app` carry these names; query parameters, `/api/*`, `/media/*`, `/gateway/*` and `/dev/*` stay English. The English addresses used before answer with a permanent redirect (308, query string kept) from one table, `src/lib/routes/legacy-redirects.ts` (wired in `next.config.ts`), so sent e-mails, bookmarks and a card payment in flight still land *(next-intl localized pathnames — need a `[locale]` segment and next-intl's own middleware, which this single-locale setup does not have)*
 - RLS as second layer with three database roles *(one app role with a "system mode" switch)*
 
 Full ADRs: [`docs/decisions/`](docs/decisions/).
@@ -669,7 +670,7 @@ Set by the app itself, so they are the same in local, staging and production and
 - **`'unsafe-inline'` for styles** is deliberate: we render `style` attributes and Radix injects `<style>` elements; a nonce does not cover attributes.
 - **`next dev` only:** `'unsafe-eval'` and `ws:` are added (React's debugging aids, hot reload). A production build never has them.
 - **No HSTS (`Strict-Transport-Security`):** TLS ends at an external proxy we do not control. With HSTS, a lapsed certificate there would lock browsers out with no way to continue. That proxy already redirects http to https.
-- **Check:** `curl -sI http://localhost:3000/login` shows the five headers and no `X-Powered-By`; the browser console shows no "Content Security Policy" message on any screen. A new external origin (script, image, font, API) needs a change in `headers.ts` first.
+- **Check:** `curl -sI http://localhost:3000/prijava` shows the five headers and no `X-Powered-By`; the browser console shows no "Content Security Policy" message on any screen. A new external origin (script, image, font, API) needs a change in `headers.ts` first.
 
 ## Known limitations *(keep honest; update before the demo)*
 - No HSTS header: TLS ends at an external proxy we do not control (Server & infrastructure → Security headers).

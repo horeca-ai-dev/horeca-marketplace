@@ -6,23 +6,23 @@ node [fontname="Inter" fontsize=11 shape=box style="rounded,filled" fillcolor="#
 edge [color="#777777" arrowsize=0.7];
 
 subgraph cluster_public { label=<<B>Public</B> (only these pages)> fontsize=13 style="rounded,dashed" color="#999999" margin=14;
-  login [label="/login"];
-  register [label="/register\nBUYER company only\n(suppliers are created by the platform)"];
-  forgot [label="/forgot-password\n/reset-password\n(e-mail via job)"];
-  setup [label="/complete-setup\n(user without a company)"];
+  login [label="/prijava"];
+  register [label="/registracija\nBUYER company only\n(suppliers are created by the platform)"];
+  forgot [label="/zaboravljena-lozinka\n/nova-lozinka\n(e-mail via job)"];
+  setup [label="/podesavanje-firme\n(user without a company)"];
 }
 switcher [shape=ellipse fillcolor="#F5F6F8" color="#374151" label="Active organization\n(org switcher;\nmembership re-checked)"];
 
-subgraph cluster_buyer { label=<<B>Buyer area</B>  /buyer  ·  owner + member> fontsize=13 style="rounded" color="#2B579A" margin=14;
-  bcat [label="/buyer — Catalogue\nsearch (Meilisearch) · filters · facets\nstock badge · state in the URL"];
-  bpd [label="/buyer/products/[id]\nattributes · images · price excl. VAT\nstock badge · request a contract"];
-  bcart [label="/buyer/cart\ngrouped per supplier (= future sub-orders)\nmode per group: direct (active contract) | card\nshared by the company's members"];
-  bcheck [label="/buyer/checkout\ndelivery location · stock check · summary\nchanged lines → confirm again"];
-  bpay [label="/buyer/orders/[id]/payment\n\"waiting for confirmation\"\n(return from the card page)"];
-  bconf [label="/buyer/orders/[id]/confirmation"];
-  borders [label="/buyer/orders (?open=)\nsub-order statuses + history\npayment status · pro-forma PDF\ncancel / pay by card"];
-  bcon [label="/buyer/contracts (?open=)\nrequested · active · rejected · ended\nend an active one (owner)"];
-  bprof [label="/buyer/company\nprofile & delivery locations"];
+subgraph cluster_buyer { label=<<B>Buyer area</B>  /kupac  ·  owner + member> fontsize=13 style="rounded" color="#2B579A" margin=14;
+  bcat [label="/kupac — Catalogue\nsearch (Meilisearch) · filters · facets\nstock badge · state in the URL"];
+  bpd [label="/kupac/proizvodi/[id]\nattributes · images · price excl. VAT\nstock badge · request a contract"];
+  bcart [label="/kupac/korpa\ngrouped per supplier (= future sub-orders)\nmode per group: direct (active contract) | card\nshared by the company's members"];
+  bcheck [label="/kupac/nova-porudzbina\ndelivery location · stock check · summary\nchanged lines → confirm again"];
+  bpay [label="/kupac/porudzbine/[id]/placanje\n\"waiting for confirmation\"\n(return from the card page)"];
+  bconf [label="/kupac/porudzbine/[id]/potvrda"];
+  borders [label="/kupac/porudzbine (?open=)\nsub-order statuses + history\npayment status · pro-forma PDF\ncancel / pay by card"];
+  bcon [label="/kupac/ugovori (?open=)\nrequested · active · rejected · ended\nend an active one (owner)"];
+  bprof [label="/kupac/firma\nprofile & delivery locations"];
   bcmp [label="S2 Compare (≤ 4)" fillcolor="#FFF1D6" color="#B7791F"];
   bnl [label="S4 natural-language search" fillcolor="#FFF1D6" color="#B7791F"];
   brfq [label="S5 RFQ" fillcolor="#FFF1D6" color="#B7791F"];
@@ -33,25 +33,25 @@ subgraph cluster_gateway { label=<<B>mock-services</B> (separate app, not our ro
   gadmin [label="/gateway/admin\nevents · replay\n(basic auth, SSH tunnel only)" fillcolor="#FBE3E1" color="#B03A2E"];
 }
 
-subgraph cluster_supplier { label=<<B>Supplier area</B>  /supplier  ·  owner + member> fontsize=13 style="rounded" color="#0F766E" margin=14;
-  sdash [label="/supplier\n(placeholder page)" fillcolor="#F3F4F6" color="#9CA3AF" style="rounded,filled,dashed"];
-  sprod [label="/supplier/products\nlist · draft / active / archived" fillcolor="#DDF1EE" color="#0F766E"];
-  sform [label="/supplier/products/new\n/supplier/products/[id]/edit\nform from the category's attributes\nimages (≤ 8, reorder / delete)" fillcolor="#DDF1EE" color="#0F766E"];
-  scsv [label="/supplier/import\nCSV: one leaf category per file · template\nreport → \"import N valid rows\"" fillcolor="#DDF1EE" color="#0F766E"];
-  ssub [label="/supplier/orders (?open=)\nown sub-orders only · mode\nonly legal status buttons · history" fillcolor="#DDF1EE" color="#0F766E"];
-  scon [label="/supplier/contracts (?open=)\naccept / reject requests\nend an active one (owner)" fillcolor="#DDF1EE" color="#0F766E"];
-  sled [label="/supplier/ledger (owner)\nbalance · entries" fillcolor="#DDF1EE" color="#0F766E"];
-  sprof [label="/supplier/company\nprofile & bank details (IBAN, owner)" fillcolor="#DDF1EE" color="#0F766E"];
+subgraph cluster_supplier { label=<<B>Supplier area</B>  /dobavljac  ·  owner + member> fontsize=13 style="rounded" color="#0F766E" margin=14;
+  sdash [label="/dobavljac\n(placeholder page)" fillcolor="#F3F4F6" color="#9CA3AF" style="rounded,filled,dashed"];
+  sprod [label="/dobavljac/proizvodi\nlist · draft / active / archived" fillcolor="#DDF1EE" color="#0F766E"];
+  sform [label="/dobavljac/proizvodi/novi\n/dobavljac/proizvodi/[id]/izmjena\nform from the category's attributes\nimages (≤ 8, reorder / delete)" fillcolor="#DDF1EE" color="#0F766E"];
+  scsv [label="/dobavljac/uvoz\nCSV: one leaf category per file · template\nreport → \"import N valid rows\"" fillcolor="#DDF1EE" color="#0F766E"];
+  ssub [label="/dobavljac/porudzbine (?open=)\nown sub-orders only · mode\nonly legal status buttons · history" fillcolor="#DDF1EE" color="#0F766E"];
+  scon [label="/dobavljac/ugovori (?open=)\naccept / reject requests\nend an active one (owner)" fillcolor="#DDF1EE" color="#0F766E"];
+  sled [label="/dobavljac/finansije (owner)\nbalance · entries" fillcolor="#DDF1EE" color="#0F766E"];
+  sprof [label="/dobavljac/firma\nprofile & bank details (IBAN, owner)" fillcolor="#DDF1EE" color="#0F766E"];
   stier [label="S1 Price tiers" fillcolor="#FFF1D6" color="#B7791F"];
   sai [label="S3 AI suggestion\non the product form" fillcolor="#FFF1D6" color="#B7791F"];
 }
 
 subgraph cluster_admin { label=<<B>Admin area</B>  /admin  ·  platform organization> fontsize=13 style="rounded" color="#374151" margin=14;
   aover [label="/admin — work list\npayouts & commission owed · orders\nunanswered contract requests" fillcolor="#E5E7EB" color="#374151"];
-  acat [label="/admin/categories\ntree: add · rename\ndeactivate · reactivate" fillcolor="#E5E7EB" color="#374151"];
-  acom [label="/admin/commission\nKPIs · every supplier's balance\ndefault commission rate" fillcolor="#E5E7EB" color="#374151"];
-  asup [label="/admin/commission/[supplierId]\none supplier's ledger · record payout\n(≤ available) · commission payment · adjustment" fillcolor="#E5E7EB" color="#374151"];
-  aord [label="/admin/orders (?open=)\nevery order · status / payment filters\nread-only" fillcolor="#E5E7EB" color="#374151"];
+  acat [label="/admin/kategorije\ntree: add · rename\ndeactivate · reactivate" fillcolor="#E5E7EB" color="#374151"];
+  acom [label="/admin/provizija\nKPIs · every supplier's balance\ndefault commission rate" fillcolor="#E5E7EB" color="#374151"];
+  asup [label="/admin/provizija/[supplierId]\none supplier's ledger · record payout\n(≤ available) · commission payment · adjustment" fillcolor="#E5E7EB" color="#374151"];
+  aord [label="/admin/porudzbine (?open=)\nevery order · status / payment filters\nread-only" fillcolor="#E5E7EB" color="#374151"];
   acreate [label="Create supplier + supplier list\n(D16-B0 / D16-A0, before G4)" fillcolor="#EEE6F8" color="#6B3FA0" style="rounded,filled,dashed"];
 }
 
