@@ -110,6 +110,10 @@ export const CONFLICT_REASONS = [
   "AI_RATE_LIMITED",
   /** The platform's AI cost cap for today is used up (stretch S3). */
   "AI_DAILY_CAP_REACHED",
+  /** A buyer price for a buyer the supplier has no ACTIVE contract with (stretch S1, ADR 017). */
+  "BUYER_PRICE_AGREEMENT_REQUIRED",
+  /** The new buyer price's period overlaps another one of the same product and buyer (stretch S1). */
+  "BUYER_PRICE_OVERLAP",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

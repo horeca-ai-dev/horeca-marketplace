@@ -16,6 +16,7 @@
  */
 import { z } from "zod";
 import type { AgreementState } from "./agreement";
+import type { ListPriceSource } from "./pricing";
 import { MAX_ORDER_QUANTITY, type PRODUCT_UNITS } from "./product";
 
 /** Decision 012 §2; the same values as the database enum `purchase_mode`. */
@@ -115,6 +116,8 @@ export type CheckoutLine = {
   quantity: number;
   /** Net unit price NOW — what `placeOrder` must receive back. */
   unitPriceCents: number;
+  /** Where the price comes from (stretch S1, ADR 017); copied onto the order line as `price_source`. */
+  priceSource: ListPriceSource;
   /** `true` when it differs from the price the buyer saw when the line went into the cart. */
   priceChanged: boolean;
   vatRateBps: number;

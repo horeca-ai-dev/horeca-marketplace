@@ -29,6 +29,8 @@ const line = (
   minOrderQty: 1,
   orderStep: 1,
   unitPriceCents,
+  priceSource: "base",
+  basePriceCents: unitPriceCents,
   unitPriceCentsSeen: unitPriceCents,
   priceChanged: false,
   lineTotalCents: unitPriceCents * quantity,

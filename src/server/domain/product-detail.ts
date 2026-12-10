@@ -113,6 +113,9 @@ export async function getProductDetail(
   });
 
   return {
+    // STUB (S1-B1 part 1, issue 337): tiers and buyer prices are read once their tables exist (part 3).
+    priceTiers: [],
+    yourPrice: null,
     id: product.id,
     supplierOrgId: product.supplierOrgId,
     supplierName: supplier.legalName,

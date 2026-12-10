@@ -292,6 +292,8 @@ describe("getProductDetail: what a buyer gets", () => {
         },
       ],
       stockFetchedAt: null,
+      priceTiers: [],
+      yourPrice: null,
     });
   });
 

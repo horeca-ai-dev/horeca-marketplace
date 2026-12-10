@@ -15,6 +15,7 @@
  *     → `Validation`
  */
 import { z } from "zod";
+import type { PriceTier, YourPrice } from "./pricing";
 import type { PRODUCT_UNITS, ProductStatusValue } from "./product";
 
 // ───────────────────────── filters ─────────────────────────
@@ -251,4 +252,8 @@ export type ProductDetail = Omit<ProductCard, "mainImage"> & {
   }[];
   /** When the supplier's stock service was last asked (ISO 8601); `null` = never. */
   stockFetchedAt: string | null;
+  /** Stretch S1: the product's volume tiers, ascending by `minQuantity`; `[]` = none. Every organization sees them. */
+  priceTiers: PriceTier[];
+  /** Stretch S1: the ACTOR's own buyer price valid today („Vaša cijena"); `null` = none, or not a buyer. */
+  yourPrice: YourPrice | null;
 };

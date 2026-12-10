@@ -126,6 +126,8 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `attribute.create` / `.update` / `.deactivate` | P | — | additive changes only (decision 10.2) | ✓ |
 | `ai.suggestAttributes` (stretch S3, D17-B1: request a suggestion, read it) | S\* | own organization (the product may be unsaved: category + description from the form) | AI on (`AI_ENABLED`); supplier not `suspended`; active leaf category; rate limit + daily cost cap (§4) | — |
 | `search.naturalLanguage` (stretch S4, D18-B1: interpret a query, read the interpretation) | B\*, S\*, P | own organization (reads only its own interpretations) | AI on (`AI_ENABLED`); rate limit + daily cost cap (§4); every failure falls back to the plain search | — |
+| `priceTier.manage` / `buyerPrice.manage` (stretch S1, S1-B1, ADR 017: set a product's tiers; create / delete a buyer price) | S\* | own product | supplier not `suspended`; product not `archived`; a buyer price: an `active` contract with that buyer (409 `BUYER_PRICE_AGREEMENT_REQUIRED`), end date not passed, no overlapping period of the same product and buyer (409 `BUYER_PRICE_OVERLAP`) | — |
+| `price.viewBuyerSpecific` (stretch S1: `getProductPricing`, the editor; "Vaša cijena" in the product, cart and checkout) | B\*, S\*, P | buyer: its own prices valid today · supplier: the prices it set · P all (read only) | — | — |
 
 ### Orders & money
 | Action | Allowed | Ownership | Status preconditions | Audited |
@@ -155,8 +157,6 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 ### Stretch
 | Action | Allowed | Ownership | Status preconditions | Audited |
 |---|---|---|---|---|
-| `priceTier.manage`, `buyerPrice.manage` | S\* | own product | supplier not `suspended` | — |
-| `price.viewBuyerSpecific` | B\*, S\*, P | buyer_org_id (buyer) / supplier_org_id (supplier) | valid date range | — |
 | `compare.view` | B\*, S\*, P | visible products | — | — |
 | `rfq.create` / `.invite` / `.close` | B\* | own | `open` / `quoted` | — |
 | `rfq.view` | B\*, S\* (invited), P | buyer_org_id or invitation | — | — |

@@ -70,6 +70,11 @@ export const PERMISSIONS = {
   "ai.suggestAttributes": supplierSide,
   // Stretch S4 (D18-B1): AI natural-language search — whoever may search the catalogue.
   "search.naturalLanguage": everyone,
+  // Stretch S1 (S1-B1, ADR 017): volume price tiers and buyer-specific prices. Tiers are public with the product;
+  // a buyer price is seen by its buyer, the supplier that set it and the platform.
+  "priceTier.manage": supplierSide,
+  "buyerPrice.manage": supplierSide,
+  "price.viewBuyerSpecific": everyone,
 
   // ── Orders & money
   "cart.view": buyerSide,
