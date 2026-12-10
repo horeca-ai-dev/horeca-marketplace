@@ -295,7 +295,9 @@
         "CATEGORY_INACTIVE": "Ova kategorija je deaktivirana, pa ne može dobiti potkategoriju. Prvo je ponovo aktivirajte.",
         "AI_DISABLED": "AI prijedlozi trenutno nisu uključeni. Popunite atribute ručno.",
         "AI_RATE_LIMITED": "Zatražili ste previše AI prijedloga u posljednjih sat vremena. Popunite atribute ručno ili pokušajte kasnije.",
-        "AI_DAILY_CAP_REACHED": "AI prijedlozi za danas više nisu dostupni. Popunite atribute ručno ili pokušajte sjutra."
+        "AI_DAILY_CAP_REACHED": "AI prijedlozi za danas više nisu dostupni. Popunite atribute ručno ili pokušajte sjutra.",
+        "BUYER_PRICE_AGREEMENT_REQUIRED": "Cijenu za kupca možete odrediti samo kupcu sa kojim imate aktivan ugovor.",
+        "BUYER_PRICE_OVERLAP": "Za ovog kupca i ovaj proizvod već postoji cijena u tom periodu. Promijenite datume ili prvo obrišite tu cijenu."
       }
     },
     "validation": {

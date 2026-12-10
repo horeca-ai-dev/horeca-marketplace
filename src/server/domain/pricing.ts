@@ -5,12 +5,14 @@
  * MVP: the product's BASE price for everybody. Stretch S1 (buyer-specific price > volume tier > base) changes only
  * this module; that is why it already takes the transaction and the actor it does not need yet.
  */
-import type { Tx } from "@/server/db/tx";
+import type { ListPriceSource } from "@/lib/schemas/pricing";
 import type { priceSource } from "@/server/db/schema";
+import type { Tx } from "@/server/db/tx";
 import type { Actor } from "./actor";
 
 export type PriceSource = (typeof priceSource.enumValues)[number];
-export type UnitPrice = { unitPriceCents: number; source: PriceSource };
+/** The resolver never answers `rfq` (S5 quotes are not list prices). */
+export type UnitPrice = { unitPriceCents: number; source: ListPriceSource };
 
 export async function resolveUnitPrices(
   _tx: Tx,

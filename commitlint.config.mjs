@@ -53,6 +53,7 @@ export const SCOPES = [
   "orders",
   "payments",
   "pdf-probe",
+  "pricing",
   "products",
   "scraper",
   "scripts",

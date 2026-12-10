@@ -107,6 +107,9 @@ const FULL = {
     },
   ],
   stockFetchedAt: "2026-11-29T13:32:00.000Z",
+  // Stretch S1 (S1-B1): no volume tiers, no buyer price — samples with them come with S1-A1.
+  priceTiers: [],
+  yourPrice: null,
 } satisfies ProductDetail;
 
 /**

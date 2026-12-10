@@ -11,6 +11,7 @@
  */
 import { z } from "zod";
 import type { AgreementState } from "./agreement";
+import type { ListPriceSource } from "./pricing";
 import { MAX_ORDER_QUANTITY, type PRODUCT_UNITS } from "./product";
 import type { StockBadge } from "./search";
 
@@ -63,8 +64,14 @@ export type AvailableCartLine = {
   quantity: number;
   minOrderQty: number;
   orderStep: number;
-  /** The net unit price NOW (base price). */
+  /**
+   * The net unit price NOW for this quantity (`PricingResolver`: buyer price > volume tier > base price; ADR 017).
+   */
   unitPriceCents: number;
+  /** Where `unitPriceCents` comes from — "Vaša cijena" (`buyer`), a volume tier (`tier`) or the base price. */
+  priceSource: ListPriceSource;
+  /** The product's base price, to show next to a lower `tier` / `buyer` price. */
+  basePriceCents: number;
   /** The net unit price the buyer saw when the line was added or last confirmed. */
   unitPriceCentsSeen: number;
   /** `unitPriceCents !== unitPriceCentsSeen`: show "price changed". */

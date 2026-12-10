@@ -117,6 +117,7 @@ export function buildCheckoutView(
       unit: line.unit,
       quantity: line.quantity,
       unitPriceCents: line.unitPriceCents,
+      priceSource: line.priceSource,
       priceChanged: line.priceChanged,
       vatRateBps: line.vatRateBps,
       ...lineAmounts({

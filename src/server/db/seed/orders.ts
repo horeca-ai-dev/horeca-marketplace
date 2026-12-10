@@ -353,7 +353,7 @@ async function linesOf(
   return wanted.map(([sku, quantity]) => {
     const product = rows.find((r) => r.sku === sku);
     if (!product) throw new Error(`demo product ${sku} is missing`);
-    const { unitPriceCents } = prices.get(product.id)!;
+    const { unitPriceCents, source: priceSource } = prices.get(product.id)!;
     return {
       productId: product.id,
       sku: product.sku,
@@ -361,6 +361,7 @@ async function linesOf(
       unit: product.unit,
       quantity,
       unitPriceCents,
+      priceSource,
       priceChanged: false,
       vatRateBps: product.vatRateBps,
       ...lineAmounts({

@@ -222,7 +222,7 @@ export async function getCart(tx: Tx, actor: Actor): Promise<CartView> {
       });
       continue;
     }
-    const unitPriceCents = prices.get(product.id)!.unitPriceCents;
+    const { unitPriceCents, source: priceSource } = prices.get(product.id)!;
     const image = imageOf.get(product.id);
     const cartLine: AvailableCartLine = {
       available: true,
@@ -235,6 +235,8 @@ export async function getCart(tx: Tx, actor: Actor): Promise<CartView> {
       minOrderQty: product.minOrderQty,
       orderStep: product.orderStep,
       unitPriceCents,
+      priceSource,
+      basePriceCents: product.basePriceCents,
       unitPriceCentsSeen: line.unitPriceCentsSeen,
       priceChanged: unitPriceCents !== line.unitPriceCentsSeen,
       lineTotalCents: lineAmounts({

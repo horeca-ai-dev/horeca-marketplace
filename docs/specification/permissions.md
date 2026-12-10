@@ -88,7 +88,8 @@ Columns: **Bo** buyer owner · **Bm** buyer member · **So** supplier owner · *
 
 **Status rules:** a suspended supplier's products disappear at once; it can still read and fulfil existing
 sub-orders and see its ledger, but cannot edit products or import. A wrong-org-type route → not found.
-Platform: no owner / member difference. Stretch rows (S1–S5, S7) stay as in the original matrix.
+Platform: no owner / member difference. Stretch rows (S1–S5, S7) stay as in the original matrix; the built ones
+(S3, S4, S1 — ADR 017) have their named policies in `permission-matrix.md` §2 → Catalogue.
 
 ## 3. Named policies (= `policy.can` actions)
 

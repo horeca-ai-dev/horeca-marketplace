@@ -16,6 +16,7 @@ export function line(
     unit: "piece",
     quantity: 1,
     unitPriceCents: 1000,
+    priceSource: "base",
     priceChanged: false,
     vatRateBps: 2100,
     netCents: 1000,

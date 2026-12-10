@@ -40,6 +40,8 @@ const line = (
   minOrderQty: 1,
   orderStep: 1,
   unitPriceCents: 1000,
+  priceSource: "base",
+  basePriceCents: 1000,
   unitPriceCentsSeen: 1000,
   priceChanged: false,
   lineTotalCents: 1000,

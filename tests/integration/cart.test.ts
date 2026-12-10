@@ -248,6 +248,8 @@ describe("adding, changing, removing", () => {
             minOrderQty: 6,
             orderStep: 3,
             unitPriceCents: 1000,
+            priceSource: "base",
+            basePriceCents: 1000,
             unitPriceCentsSeen: 1000,
             priceChanged: false,
             lineTotalCents: 6000,
