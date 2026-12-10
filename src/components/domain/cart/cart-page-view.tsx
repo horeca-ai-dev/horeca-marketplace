@@ -2,7 +2,8 @@
  * The cart page, drawn from a `CartView` and its amounts (D8-A1; DESIGN.md → Key layouts → Cart). Used by the
  * route (`/kupac/korpa`) and by the sample on /dev/style.
  *
- *   left    one card per supplier — a future sub-order: its lines (photo, name, unit price, stock badge,
+ *   left    one card per supplier — a future sub-order: its lines (photo, name, unit price and — stretch S1 —
+ *           where it comes from when it is not the base price: „Vaša cijena“ / „Količinska cijena“, stock badge,
  *           "price changed", quantity stepper, remove, line amount), the group's net / VAT / gross, and the
  *           purchase mode as radio options. Then the lines that are no longer on offer (remove only).
  *   right   the summary, pinned from `lg` (below the groups on smaller screens): net, VAT, gross, and the
@@ -28,6 +29,7 @@ import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { Button } from "@/components/ui/button";
 import type { Amounts, CartAmounts } from "@/lib/cart/amounts";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { cartPriceNote } from "@/lib/pricing/display";
 import { productHref } from "@/lib/products/catalogue-href";
 import type {
   AvailableCartLine,
@@ -93,6 +95,8 @@ function Line({
 }) {
   const t = useTranslations();
   const unit = t(`catalogue.units.${line.unit}`);
+  // Stretch S1: where the unit price comes from, in words — „Vaša cijena“ or a volume tier — and the base price.
+  const priceNote = cartPriceNote(line);
   return (
     <li data-cart-line="" className="flex gap-3 py-4">
       <ProductImage
@@ -118,6 +122,21 @@ function Line({
               {t("catalogue.product.perUnit", { unit })} ·{" "}
               {t("catalogue.list.priceNote")}
             </p>
+            {priceNote ? (
+              <p data-slot="cart-price-source" className="text-sm">
+                <span className="font-medium">
+                  {t(`cart.line.source.${priceNote.source}`)}
+                </span>
+                {priceNote.basePriceCents !== null ? (
+                  <span className="text-muted-foreground">
+                    {" · "}
+                    {t("cart.line.basePrice", {
+                      price: formatMoney(BigInt(priceNote.basePriceCents)),
+                    })}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
           </div>
           <MoneyText
             cents={BigInt(netCents)}
