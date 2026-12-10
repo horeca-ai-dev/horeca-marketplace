@@ -1360,6 +1360,11 @@
       "noResults": "Nijedan proizvod ne odgovara pretrazi.",
       "noResultsAction": "Poništite pretragu i filtere"
     },
+    "interpretation": {
+      "heading": "Protumačeno iz Vaše pretrage",
+      "pending": "Tumačimo Vašu pretragu…",
+      "plain": "Pretražite bez tumačenja"
+    },
     "filters": {
       "title": "Filteri",
       "open": "Filteri",

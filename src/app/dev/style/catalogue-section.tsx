@@ -3,6 +3,9 @@
  * ProductSearchResult — every state side by side, without needing a database or a search index.
  *
  *   ?catalogue=results | empty     which sample (empty + a query or a filter = "nothing matches")
+ *   ?interpretation=pending|ready  the AI interpretation of the search (S4, D18-A1): the note in the summary line
+ *                                  (it re-reads this page every 2 s, as on /kupac), or every filter in the URL
+ *                                  shown as read from the sentence "kolica od inoksa do 200 €"
  *   ?images=<uuid>,<uuid>          real `ready` image ids on the tiles (the "Product page" parameter)
  *   ?q= ?sort= ?page= ?attr.* …    the catalogue's own parameters: the controls, the filter panel and the
  *                                  chips write them into THIS page's URL, exactly as on /kupac. The
@@ -16,6 +19,7 @@ import { CatalogueNavigation } from "@/components/domain/catalogue/catalogue-nav
 import { CatalogueView } from "@/components/domain/catalogue/catalogue-view";
 import { HeaderSearch } from "@/components/domain/catalogue/header-search";
 import { Button } from "@/components/ui/button";
+import type { CatalogueInterpretation } from "@/lib/products/catalogue-interpretation";
 import {
   catalogueHref,
   changeFilters,
@@ -36,6 +40,7 @@ import { Section } from "./section";
 
 const PATH = "/dev/style";
 const SAMPLE_PARAM = "catalogue";
+const INTERPRETATION_PARAM = "interpretation";
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 const STATES: { label: string; sample: CatalogueSample; q?: string }[] = [
@@ -59,6 +64,24 @@ export function CatalogueSection({
     imageIds,
     categoryId: filters.categoryId,
   });
+
+  const interpretationSample = one(searchParams[INTERPRETATION_PARAM]);
+  const interpretation: CatalogueInterpretation | null =
+    interpretationSample === "pending"
+      ? { status: "pending" }
+      : interpretationSample === "ready"
+        ? {
+            status: "ready",
+            sentence: "kolica od inoksa do 200 €",
+            filters: {
+              categoryId: filters.categoryId,
+              minPriceCents: filters.minPriceCents,
+              maxPriceCents: filters.maxPriceCents,
+              supplierIds: filters.supplierIds,
+              attributes: filters.attributes,
+            },
+          }
+        : null;
 
   // A state link starts the catalogue over (no query, no page) and keeps the other sections' parameters.
   const stateHref = (state: (typeof STATES)[number]) => {
@@ -102,6 +125,7 @@ export function CatalogueSection({
             <CatalogueView
               result={result}
               filters={filters}
+              interpretation={interpretation}
               categoryPath={sampleCategoryPath(filters.categoryId)}
             />
           </PreviewCart>
