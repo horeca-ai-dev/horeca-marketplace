@@ -168,16 +168,23 @@ const answerSchema = z.object({
   category: z.string().nullable(),
   minPrice: z.string().nullable(),
   maxPrice: z.string().nullable(),
-  suppliers: z.array(z.string()),
-  attributes: z.array(
-    z.object({
-      key: z.string(),
-      options: z.array(z.string()).nullable(),
-      value: z.boolean().nullable(),
-      min: z.number().nullable(),
-      max: z.number().nullable(),
-    }),
-  ),
+  // `null` read as an empty list: Groq's JSON object mode does not enforce the schema (issue 353).
+  suppliers: z
+    .array(z.string())
+    .nullable()
+    .transform((v) => v ?? []),
+  attributes: z
+    .array(
+      z.object({
+        key: z.string(),
+        options: z.array(z.string()).nullable(),
+        value: z.boolean().nullable(),
+        min: z.number().nullable(),
+        max: z.number().nullable(),
+      }),
+    )
+    .nullable()
+    .transform((v) => v ?? []),
 });
 type AnswerAttribute = z.infer<typeof answerSchema>["attributes"][number];
 

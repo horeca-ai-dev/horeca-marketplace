@@ -214,7 +214,7 @@ Config: `deploy/garage/garage.toml` (no secrets — Garage reads `GARAGE_RPC_SEC
 | `APP_ENV` | `local` / `staging` / `production` — staging banner (runtime, never `NEXT_PUBLIC_*`) |
 | `LOG_LEVEL` | pino log level (`fatal` … `trace`). Logs are JSON lines on stdout in every environment — in `src/server/logger.ts` use `getLogger("component")` and log errors as `{ err }` (secrets are redacted, query parameter values never appear). Readable locally: `… \| pnpm dlx pino-pretty` |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | AI features (stretch), server-side only. Model: `claude-opus-5-5` (a model without a price in `src/server/ai/pricing.ts` is refused) |
-| `GROQ_API_KEY`, `GROQ_MODEL` | The **fallback** AI provider (ADR 018): used only when `ANTHROPIC_API_KEY` is empty. Model: `openai/gpt-oss-120b` (or `openai/gpt-oss-20b`; strict JSON-schema output, priced in `pricing.ts`). With `AI_ENABLED=true` one of the two pairs is required |
+| `GROQ_API_KEY`, `GROQ_MODEL` | The **fallback** AI provider (ADR 018): used only when `ANTHROPIC_API_KEY` is empty. Model: `openai/gpt-oss-120b` (or `openai/gpt-oss-20b`; JSON object mode with the schema in the prompt, priced in `pricing.ts`). With `AI_ENABLED=true` one of the two pairs is required |
 | `AI_HOURLY_LIMIT_PER_SUPPLIER`, `AI_SEARCH_HOURLY_LIMIT`, `AI_DAILY_COST_CAP_USD_CENTS` | Optional, defaults `30`, `60` and `200`: AI attribute suggestions one supplier may ask for per hour, AI search interpretations one organization may ask for per hour, and what the whole platform may spend on the AI API per day (Podgorica calendar day), in US cents. Counted in the table `ai_requests` |
 
 ### Demo accounts (seed data — local and staging; on production the password comes from `SEED_DEMO_PASSWORD`)
