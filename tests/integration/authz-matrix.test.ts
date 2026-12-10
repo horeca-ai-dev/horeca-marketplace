@@ -91,6 +91,11 @@ import {
 } from "@/server/domain/orders";
 import { getOrgProfile, updateOrgProfile } from "@/server/domain/org-profile";
 import { getOrderPayments } from "@/server/domain/payments";
+import {
+  createBuyerPrice,
+  getProductPricing,
+  setPriceTiers,
+} from "@/server/domain/prices";
 import { PERMISSIONS, type Action } from "@/server/domain/policy";
 import {
   addProductImage,
@@ -155,12 +160,14 @@ const ORG = {
   supplierA: `t_azSupA_${run}`,
   supplierB: `t_azSupB_${run}`,
   platform: `t_azPlat_${run}`,
+  // Not an actor: only the other side of supplier A's ACTIVE contract, so supplier A may give it a buyer price (S1).
+  buyerC: `t_azBuyC_${run}`,
 } as const;
 const orgIds = Object.values(ORG);
 const orgTypeOf = (org: string): Actor["orgType"] =>
   org === ORG.platform
     ? "platform"
-    : org === ORG.buyerA || org === ORG.buyerB
+    : org === ORG.buyerA || org === ORG.buyerB || org === ORG.buyerC
       ? "buyer"
       : "supplier";
 
@@ -377,6 +384,35 @@ const CASES: Case[] = [
         why: "every organization reads only the interpretations it asked for (the matrix's scope); the platform has no screen for another organization's searches",
       },
     },
+  },
+  {
+    action: "priceTier.manage",
+    label: "replace a product's tiers (setPriceTiers)",
+    target: { owners: [ORG.supplierA] },
+    call: (tx, a) =>
+      setPriceTiers(tx, a, {
+        productId: w.productA,
+        tiers: [{ minQuantity: 10, unitPriceCents: 900 }],
+      }),
+  },
+  {
+    action: "buyerPrice.manage",
+    label: "create a buyer price (createBuyerPrice)",
+    target: { owners: [ORG.supplierA] },
+    call: (tx, a) =>
+      createBuyerPrice(tx, a, {
+        productId: w.productA,
+        buyerOrgId: ORG.buyerC, // supplier A's active contract
+        unitPriceCents: 800,
+        validFrom: "2026-01-01",
+        validTo: null,
+      }),
+  },
+  {
+    action: "price.viewBuyerSpecific",
+    label: "the price editor of a product (getProductPricing)",
+    target: { owners: [ORG.supplierA] },
+    call: (tx, a) => getProductPricing(tx, a, w.productA),
   },
   {
     action: "productImage.upload",
@@ -980,6 +1016,14 @@ beforeAll(async () => {
     })
     .returning({ id: supplierAgreements.id });
   w.activeAB = activeContract!.id;
+  await owner.insert(supplierAgreements).values({
+    buyerOrgId: ORG.buyerC,
+    supplierOrgId: ORG.supplierA,
+    status: "active",
+    requestedByUserId: WHO.buyerAOwner.userId,
+    decidedByUserId: WHO.supplierAOwner.userId,
+    decidedAt: now,
+  });
 
   // A owes nothing (the platform owes it: payouts pass), B owes commission (commission payments pass, #256).
   await owner.insert(ledgerEntries).values([
