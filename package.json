@@ -28,6 +28,7 @@
     "search:reindex": "tsx --env-file-if-exists=.env src/search-reindex.ts",
     "samples:csv": "tsx scripts/write-sample-csvs.ts",
     "invoice:preview": "tsx scripts/invoice-preview.ts",
+    "ai:eval": "tsx --env-file-if-exists=.env tools/ai-eval/run.ts",
     "db:studio": "drizzle-kit studio",
     "auth:generate": "auth generate --config src/server/auth/cli.ts --output src/server/db/schema/auth.ts --yes",
     "prepare": "husky"
