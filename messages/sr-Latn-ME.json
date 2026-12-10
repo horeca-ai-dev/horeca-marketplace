@@ -603,6 +603,46 @@
         "max": "Najviše {max}{unit}.",
         "notSet": "Nije navedeno"
       },
+      "ai": {
+        "badge": "AI prijedlog",
+        "request": "Predložite atribute iz opisa",
+        "requestAgain": "Zatražite novi prijedlog",
+        "pending": "Pripremamo prijedlog…",
+        "hint": {
+          "category": "Izaberite kategoriju da biste zatražili prijedlog.",
+          "noAttributes": "Ova kategorija nema atribute za koje bismo mogli dati prijedlog.",
+          "description": "Unesite opis od najmanje {min} znakova da biste zatražili prijedlog.",
+          "ready": "Prijedlog pravimo iz opisa proizvoda. Ništa se ne čuva dok ne sačuvate proizvod."
+        },
+        "summary": "Broj predloženih vrijednosti: {count}. Pregledajte svaku ispod njenog polja. Ništa se ne čuva dok ne sačuvate proizvod.",
+        "dropped": "Broj odbačenih neispravnih vrijednosti: {count}.",
+        "empty": "Iz opisa nismo mogli da predložimo nijednu vrijednost. Popunite atribute ručno.",
+        "failed": "Prijedlog nije uspio. Popunite atribute ručno.",
+        "descriptionChanged": "Opis ste izmijenili nakon ovog prijedloga.",
+        "close": "Zatvorite prijedlog",
+        "yes": "Da",
+        "no": "Ne",
+        "row": {
+          "value": "AI prijedlog: {value}",
+          "accept": "Prihvatite",
+          "acceptLabel": "Prihvatite prijedlog za: {label}",
+          "edit": "Izmijenite",
+          "editLabel": "Prihvatite i izmijenite prijedlog za: {label}",
+          "reject": "Odbacite",
+          "rejectLabel": "Odbacite prijedlog za: {label}",
+          "accepted": "Prijedlog je prihvaćen.",
+          "rejected": "Prijedlog je odbačen.",
+          "same": "Već uneseno.",
+          "undo": "Vratite prethodnu vrijednost",
+          "undoLabel": "Vratite prethodnu vrijednost za: {label}",
+          "restore": "Vratite prijedlog",
+          "restoreLabel": "Vratite prijedlog za: {label}"
+        },
+        "errors": {
+          "description": "Opis mora imati između {min} i {max} znakova.",
+          "generic": "Prijedlog trenutno nije moguće zatražiti. Popunite atribute ručno ili pokušajte ponovo."
+        }
+      },
       "errors": {
         "form": {
           "validation": "Proizvod nije sačuvan. Provjerite označena polja.",
