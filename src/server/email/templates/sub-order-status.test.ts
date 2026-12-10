@@ -4,8 +4,8 @@ import {
   type SubOrderStatusChangedInput,
 } from "./sub-order-status";
 
-const BUYER_URL = "https://horeca.test/buyer/orders?open=ord-1";
-const SUPPLIER_URL = "https://horeca.test/supplier/orders?open=sub-1";
+const BUYER_URL = "https://horeca.test/kupac/porudzbine?open=ord-1";
+const SUPPLIER_URL = "https://horeca.test/dobavljac/porudzbine?open=sub-1";
 const ORDER = "ORD-2026-000123";
 const SUB_ORDER = "ORD-2026-000123-2";
 

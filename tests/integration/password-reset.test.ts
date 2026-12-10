@@ -48,7 +48,7 @@ const http = (path: string, body: unknown) =>
     }),
   );
 const requestReset = (email: string) =>
-  http("/request-password-reset", { email, redirectTo: "/reset-password" });
+  http("/request-password-reset", { email, redirectTo: "/nova-lozinka" });
 const signIn = (email: string, password: string) =>
   http("/sign-in/email", { email, password });
 
@@ -208,7 +208,7 @@ describe("password reset: from the request to the new password", () => {
     const res = await getAuth().handler(new Request(linkIn(mail)!));
     expect(res.status).toBe(302);
     const location = new URL(res.headers.get("location")!, ORIGIN);
-    expect(location.pathname).toBe("/reset-password");
+    expect(location.pathname).toBe("/nova-lozinka");
     expect(location.searchParams.get("token")).toBe(token);
     expect(location.searchParams.get("error")).toBeNull();
   });

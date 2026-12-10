@@ -6,9 +6,9 @@ import {
   type SupplierNewSubOrderInput,
 } from "./order";
 
-const BUYER_URL = "https://horeca.test/buyer/orders/ord-1";
+const BUYER_URL = "https://horeca.test/kupac/porudzbine/ord-1";
 const INVOICE_URL = "https://horeca.test/api/orders/ord-1/invoice";
-const SUPPLIER_URL = "https://horeca.test/supplier/orders";
+const SUPPLIER_URL = "https://horeca.test/dobavljac/porudzbine";
 // 30.11.2026 23:30 UTC is already 01.12.2026 in Podgorica: the date must follow APP_TIME_ZONE.
 const PLACED_AT = new Date("2026-11-30T23:30:00Z");
 

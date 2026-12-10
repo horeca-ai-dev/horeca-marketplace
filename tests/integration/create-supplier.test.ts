@@ -359,7 +359,7 @@ describe("createSupplier: one transaction, no session", () => {
     const page = await getAuth().handler(new Request(created.setPasswordUrl));
     expect(page.status).toBe(302);
     const location = new URL(page.headers.get("location")!, ORIGIN);
-    expect(location.pathname).toBe("/reset-password");
+    expect(location.pathname).toBe("/nova-lozinka");
     const token = location.searchParams.get("token")!;
 
     expect((await signIn(email, FIRST_PASSWORD)).status).not.toBe(200);

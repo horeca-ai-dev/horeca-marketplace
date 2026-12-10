@@ -78,7 +78,7 @@ export async function loadActor(
  *
  * Why: Better Auth's set-active CLEARS the session's organization when it refuses a switch
  * (tests/integration/org-switch.test.ts), a membership can be removed while a session lives, and a session
- * can come from an older deploy. Without the fallback such a user is sent to /complete-setup, which cannot
+ * can come from an older deploy. Without the fallback such a user is sent to /podesavanje-firme, which cannot
  * help somebody who already has a company. The fallback grants nothing new: every candidate goes through
  * `loadActor`, so it is always an organization the user is a member of right now.
  *

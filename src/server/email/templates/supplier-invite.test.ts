@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderSupplierInvite } from "./supplier-invite";
 
 const URL_WITH_QUERY =
-  "https://horeca.test/api/auth/reset-password/abc123?callbackURL=%2Freset-password";
+  "https://horeca.test/api/auth/reset-password/abc123?callbackURL=%2Fnova-lozinka";
 
 const input = {
   name: "Čedomir Đurović",
