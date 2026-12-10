@@ -2,10 +2,10 @@
 
 /**
  * „Okončajte ugovor" — the confirmation before an owner ends an active contract (D12-A3; matrix: agreement.end — the
- * owner of either side). Used from the row "⋯" menu of an active contract on /buyer/contracts and
- * /supplier/contracts; the page shows the entry only when `can(actor, "agreement.end")`, and the server checks again.
+ * owner of either side). Used from the row "⋯" menu of an active contract on /kupac/ugovori and
+ * /dobavljac/ugovori; the page shows the entry only when `can(actor, "agreement.end")`, and the server checks again.
  *
- * A copy of the reject dialog (supplier/contracts/decide-dialog.tsx) without fields: ending takes nothing but the
+ * A copy of the reject dialog (dobavljac/ugovori/decide-dialog.tsx) without fields: ending takes nothing but the
  * contract (`endAgreementSchema`). The solid red button is the dialog's one action — a destructive button lives only
  * inside a confirmation (DESIGN.md → Button). The text says what changes for the side that reads it.
  *

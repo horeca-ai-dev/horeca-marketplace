@@ -1,5 +1,5 @@
 /**
- * requireArea() — the route guard of the /buyer, /supplier and /admin layouts (D5-A2). Carries out
+ * requireArea() — the route guard of the /kupac, /dobavljac and /admin layouts (D5-A2). Carries out
  * guardArea()'s decision with Next.js' redirect() / notFound().
  *
  * notFound() thrown by a layout is answered by the ROOT not-found page (the area's own not-found.tsx

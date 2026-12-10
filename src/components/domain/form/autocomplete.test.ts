@@ -18,12 +18,13 @@ vi.mock("@/server/actions/registration", () => ({
   completeCompanySetupAction: vi.fn(),
 }));
 
-const { LoginForm } = await import("@/app/(public)/login/login-form");
-const { RegisterForm } = await import("@/app/(public)/register/register-form");
+const { LoginForm } = await import("@/app/(public)/prijava/login-form");
+const { RegisterForm } =
+  await import("@/app/(public)/registracija/register-form");
 const { ForgotPasswordForm } =
-  await import("@/app/(public)/forgot-password/forgot-password-form");
+  await import("@/app/(public)/zaboravljena-lozinka/forgot-password-form");
 const { ResetPasswordForm } =
-  await import("@/app/(public)/reset-password/reset-password-form");
+  await import("@/app/(public)/nova-lozinka/reset-password-form");
 
 function render(component: ComponentType) {
   // The provider's props type requires `children`, so it goes in the props object.

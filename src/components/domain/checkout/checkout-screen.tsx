@@ -82,8 +82,8 @@ export type CheckoutLocation = {
 /** What the buyer confirmed with one click: the draft, and the views it was read from. */
 type Confirmed = { draft: OrderDraft; base: CheckoutView; shown: CheckoutView };
 
-const COMPANY_HREF = "/buyer/company";
-const NEW_LOCATION_HREF = "/buyer/company?open=new";
+const COMPANY_HREF = "/kupac/firma";
+const NEW_LOCATION_HREF = "/kupac/firma?open=new";
 /**
  * The confirm button. Its label names the supplier count ("… (3 dobavljača)") and is as wide as a phone's
  * summary: it may wrap onto a second line instead of running over the button's edges.

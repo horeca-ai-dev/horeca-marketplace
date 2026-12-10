@@ -77,7 +77,7 @@ export function fieldErrorKey(
 export type ActionFailure =
   | { reason: "TAX_ID_TAKEN"; field: "taxId" }
   | { reason: "EMAIL_TAKEN"; field: "email" }
-  /** The user already has a company: the form sends them to their area (via /login). */
+  /** The user already has a company: the form sends them to their area (via /prijava). */
   | { reason: "ALREADY_HAS_COMPANY" }
   /** No session (any more): the form sends the user to the login page. */
   | { reason: "UNAUTHENTICATED" }

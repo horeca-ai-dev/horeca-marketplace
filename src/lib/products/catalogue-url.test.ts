@@ -31,10 +31,10 @@ const DEFAULTS = {
 
 const read = (query: string) => readCatalogueQuery(query);
 const href = (filters: SearchProductsFilters, current = "") =>
-  catalogueHref("/buyer", current, filters);
+  catalogueHref("/kupac", current, filters);
 /** The query string a state is written as. */
 const written = (filters: SearchProductsFilters) =>
-  href(filters).replace(/^\/buyer\??/, "");
+  href(filters).replace(/^\/kupac\??/, "");
 
 describe("readCatalogueQuery", () => {
   it("an empty URL is the default state", () => {
@@ -169,8 +169,8 @@ describe("readCatalogueQuery", () => {
 
 describe("catalogueHref", () => {
   it("the default state is the bare path", () => {
-    expect(href(read(""))).toBe("/buyer");
-    expect(href(read("sort=relevance&page=1&pageSize=24"))).toBe("/buyer");
+    expect(href(read(""))).toBe("/kupac");
+    expect(href(read("sort=relevance&page=1&pageSize=24"))).toBe("/kupac");
   });
 
   it("writes the parameters in a fixed order, defaults left out", () => {
@@ -179,7 +179,7 @@ describe("catalogueHref", () => {
         `&attr.capacity_l.max=20&supplierIds=b&supplierIds=a&maxPriceCents=900&categoryId=${CATEGORY}&q=a+b`,
     );
     expect(href(filters)).toBe(
-      `/buyer?q=a+b&categoryId=${CATEGORY}&maxPriceCents=900&supplierIds=b&supplierIds=a` +
+      `/kupac?q=a+b&categoryId=${CATEGORY}&maxPriceCents=900&supplierIds=b&supplierIds=a` +
         "&attr.bio.is=true&attr.capacity_l.max=20&attr.material=staklo&attr.material=inox" +
         "&sort=price&dir=desc&page=2",
     );
@@ -188,7 +188,7 @@ describe("catalogueHref", () => {
   it("keeps parameters the catalogue does not own and replaces its own", () => {
     expect(
       href(read("q=novo"), "product=low_stock&q=staro&page=4&attr.x.is=true"),
-    ).toBe("/buyer?product=low_stock&q=novo");
+    ).toBe("/kupac?product=low_stock&q=novo");
   });
 
   it("encodes what a URL cannot carry as it is", () => {
@@ -281,7 +281,7 @@ describe("headerSearchTarget", () => {
   it("on the catalogue: the new query, filters and sort stay, page 1", () => {
     expect(
       headerSearchTarget({
-        pathname: "/buyer",
+        pathname: "/kupac",
         filters: onScreen,
         text: "ulje",
       }),
@@ -293,7 +293,7 @@ describe("headerSearchTarget", () => {
 
   it("on the catalogue: an empty box removes only the query", () => {
     const target = headerSearchTarget({
-      pathname: "/buyer",
+      pathname: "/kupac",
       filters: onScreen,
       text: "   ",
     });
@@ -306,27 +306,27 @@ describe("headerSearchTarget", () => {
   it("elsewhere: the catalogue with only the query, whatever the page had", () => {
     expect(
       headerSearchTarget({
-        pathname: "/buyer/products/123",
+        pathname: "/kupac/proizvodi/123",
         filters: onScreen,
         text: "  maslinovo ulje ",
       }),
-    ).toEqual({ onCatalogue: false, href: "/buyer?q=maslinovo+ulje" });
+    ).toEqual({ onCatalogue: false, href: "/kupac?q=maslinovo+ulje" });
   });
 
   it("elsewhere with an empty box: the bare catalogue", () => {
     expect(
       headerSearchTarget({
-        pathname: "/buyer/company",
+        pathname: "/kupac/firma",
         filters: onScreen,
         text: "",
       }),
-    ).toEqual({ onCatalogue: false, href: "/buyer" });
+    ).toEqual({ onCatalogue: false, href: "/kupac" });
   });
 
   it("a page under the catalogue's path is not the catalogue", () => {
     expect(
       headerSearchTarget({
-        pathname: "/buyer/orders",
+        pathname: "/kupac/porudzbine",
         filters: onScreen,
         text: "x",
       }).onCatalogue,
@@ -415,7 +415,7 @@ describe("sort options", () => {
   it("changing from a directed sort to relevance drops the direction", () => {
     const filters = changeSort(read("sort=price&dir=desc"), "relevance");
     expect(filters).toEqual(DEFAULTS);
-    expect(href(filters)).toBe("/buyer");
+    expect(href(filters)).toBe("/kupac");
   });
 
   it("an unknown option changes nothing", () => {

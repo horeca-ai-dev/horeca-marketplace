@@ -31,7 +31,7 @@ import { canPayOrder } from "@/lib/orders/pay";
 import type { ShownPaymentReturn } from "@/lib/orders/payment-return";
 import type { OrderDetail } from "@/lib/schemas/order";
 
-const ORDERS_HREF = "/buyer/orders";
+const ORDERS_HREF = "/kupac/porudzbine";
 
 /** Six lines at 360 px, three from `sm` up: the longest text (insufficient funds). */
 const MESSAGE = "flex min-h-36 flex-col gap-4 sm:min-h-18";

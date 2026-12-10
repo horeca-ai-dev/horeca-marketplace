@@ -6,7 +6,7 @@
  */
 import { DIRECT_PARAM } from "@/lib/cart/modes";
 
-export const CHECKOUT_HREF = "/buyer/checkout";
+export const CHECKOUT_HREF = "/kupac/nova-porudzbina";
 
 /** `path` with the `?direct=` value of the current page, when it has one (an empty value is a choice too). */
 export function withDirectChoice<P extends `/${string}`>(
@@ -20,6 +20,6 @@ export function withDirectChoice<P extends `/${string}`>(
 /** The page shown after an order was placed (D9-A2). */
 export function orderConfirmationHref(
   orderId: string,
-): `/buyer/orders/${string}/confirmation` {
-  return `/buyer/orders/${encodeURIComponent(orderId)}/confirmation`;
+): `/kupac/porudzbine/${string}/potvrda` {
+  return `/kupac/porudzbine/${encodeURIComponent(orderId)}/potvrda`;
 }

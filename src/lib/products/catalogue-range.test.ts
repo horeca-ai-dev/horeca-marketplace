@@ -60,7 +60,7 @@ describe("parseAttributeNumberInput", () => {
     for (const text of ["0,5", "-3,25", "700", "0,000001", "999999999999"]) {
       const min = parseAttributeNumberInput(text)!;
       const filters = readCatalogueQuery(`categoryId=${category}`);
-      const href = catalogueHref("/buyer", "", {
+      const href = catalogueHref("/kupac", "", {
         ...filters,
         attributes: { capacity_l: { min } },
       });

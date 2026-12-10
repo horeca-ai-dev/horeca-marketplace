@@ -7,7 +7,7 @@
  * - on the catalogue: the same filters and sort with the new query, page 1, through the catalogue's
  *   transition (`go`): the history entry is replaced and the grid shows its skeleton until the results
  *   are there — exactly as the box above the grid did;
- * - on any other buyer page: `/buyer?q=…` as a NEW history entry (Back returns to that page); the catalogue's
+ * - on any other buyer page: `/kupac?q=…` as a NEW history entry (Back returns to that page); the catalogue's
  *   loading.tsx draws the skeleton.
  *
  * Label: visually hidden — a 56 px header has no room for a label above. The search icon and the visible

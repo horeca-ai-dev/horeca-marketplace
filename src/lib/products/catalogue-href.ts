@@ -7,7 +7,7 @@
 import type { SearchProductsInput } from "@/lib/schemas/search";
 
 /** The catalogue is the buyer area's home page (`nav.ts`). */
-export const CATALOGUE_HREF = "/buyer";
+export const CATALOGUE_HREF = "/kupac";
 
 /** The parameter the breadcrumb and the catalogue (catalogue-url.ts) share. */
 export const CATEGORY_PARAM = "categoryId" satisfies keyof SearchProductsInput;
@@ -18,7 +18,7 @@ export function catalogueCategoryHref(categoryId: string): string {
   return `${CATALOGUE_HREF}?${params.toString()}`;
 }
 
-/** `/buyer/products/<id>` — the product page. */
+/** `/kupac/proizvodi/<id>` — the product page. */
 export function productHref(productId: string): string {
-  return `/buyer/products/${encodeURIComponent(productId)}`;
+  return `/kupac/proizvodi/${encodeURIComponent(productId)}`;
 }

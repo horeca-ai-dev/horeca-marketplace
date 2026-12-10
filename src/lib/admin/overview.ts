@@ -1,6 +1,6 @@
 /**
  * The admin's overview at /admin (D13-A2) — pure, no React: which suppliers need the platform to do something, and
- * the links into /admin/orders. Nothing is added up here (rule 7): every amount is the domain's
+ * the links into /admin/porudzbine. Nothing is added up here (rule 7): every amount is the domain's
  * (`listSupplierBalances`), this file only chooses and orders rows.
  */
 import { owedColumns } from "@/lib/ledger/admin-ledger";
@@ -17,7 +17,7 @@ export const OVERVIEW_ROWS = 5;
  */
 export const OVERVIEW_SUPPLIER_SCAN = 100;
 
-export const ADMIN_ORDERS_PATH = "/admin/orders";
+export const ADMIN_ORDERS_PATH = "/admin/porudzbine";
 
 /** A supplier the platform has something to record for: exactly one of the two amounts is set. */
 export type SupplierAction = {
@@ -65,7 +65,7 @@ export function suppliersNeedingAction(
 }
 
 /**
- * A link into /admin/orders: the list with one filter set, or with one order's panel open. The parameter names
+ * A link into /admin/porudzbine: the list with one filter set, or with one order's panel open. The parameter names
  * are the list's own (`ADMIN_ORDER_FILTER_PARAMS`), and the types allow only values of the shared enums.
  */
 export function adminOrdersHref(

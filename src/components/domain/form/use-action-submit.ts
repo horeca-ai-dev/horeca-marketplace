@@ -23,7 +23,7 @@ export type SubmitAction<Input, Data> = (
   input: Input,
 ) => Promise<ActionResultLike<Data> | undefined>;
 
-export const toLogin = () => loadPage("/login");
+export const toLogin = () => loadPage("/prijava");
 
 export function useActionSubmit<Input, Data>(
   action: SubmitAction<Input, Data>,

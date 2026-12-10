@@ -71,23 +71,23 @@ describe("suppliersNeedingAction", () => {
 describe("adminOrdersHref", () => {
   it("sets the list's own filter parameters", () => {
     expect(adminOrdersHref({ status: "in_progress" })).toBe(
-      "/admin/orders?status=in_progress",
+      "/admin/porudzbine?status=in_progress",
     );
     expect(adminOrdersHref({ paymentStatus: "unpaid" })).toBe(
-      "/admin/orders?payment=unpaid",
+      "/admin/porudzbine?payment=unpaid",
     );
     expect(adminOrdersHref({ paymentStatus: "refund_due" })).toBe(
-      "/admin/orders?payment=refund_due",
+      "/admin/porudzbine?payment=refund_due",
     );
   });
 
   it("opens one order's panel", () => {
     expect(
       adminOrdersHref({ open: "00000000-0000-4000-8000-000000000001" }),
-    ).toBe("/admin/orders?open=00000000-0000-4000-8000-000000000001");
+    ).toBe("/admin/porudzbine?open=00000000-0000-4000-8000-000000000001");
   });
 
-  // The link and the list must agree: what the overview links to is what /admin/orders reads.
+  // The link and the list must agree: what the overview links to is what /admin/porudzbine reads.
   it.each([
     [{ status: "in_progress" } as const],
     [{ paymentStatus: "unpaid" } as const],

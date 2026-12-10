@@ -1,5 +1,5 @@
 /**
- * The URL of /supplier/products → the input of `listProducts` (D6-A1). Pure, no React.
+ * The URL of /dobavljac/proizvodi → the input of `listProducts` (D6-A1). Pure, no React.
  *
  *   ?q=<name or SKU>  ?status=draft|active|archived  ?category=<leaf id>
  *   ?sort=name|sku|basePriceCents|status|updatedAt  ?dir=asc|desc  ?page=<n>     (table-url.ts)

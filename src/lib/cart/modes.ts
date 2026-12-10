@@ -4,9 +4,9 @@
  * The cart stores no mode (`cart_items` has no such column; `placeOrder` receives the mode with the order),
  * so the choice lives in the cart page's URL — it survives a reload and can be handed to the checkout:
  *
- *   /buyer/cart                    nothing chosen yet → the defaults
- *   /buyer/cart?direct=org1,org2   exactly these supplier groups are ordered directly, every other by card
- *   /buyer/cart?direct=            every group by card (the parameter is there, the list is empty)
+ *   /kupac/korpa                    nothing chosen yet → the defaults
+ *   /kupac/korpa?direct=org1,org2   exactly these supplier groups are ordered directly, every other by card
+ *   /kupac/korpa?direct=            every group by card (the parameter is there, the list is empty)
  *
  * Defaults (decision 012 states none; agreed on D8): `direct` where the contract is ACTIVE — that is what the
  * contract is for — and `platform` (card) everywhere else.

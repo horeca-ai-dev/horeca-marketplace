@@ -45,9 +45,9 @@ describe("loadPage", () => {
     );
   });
 
-  it("Unauthenticated → redirect to /login", async () => {
+  it("Unauthenticated → redirect to /prijava", async () => {
     await expect(loadPage(failWith(new Unauthenticated()))).rejects.toThrow(
-      "NEXT_REDIRECT /login",
+      "NEXT_REDIRECT /prijava",
     );
   });
 

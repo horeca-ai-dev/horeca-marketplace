@@ -5,11 +5,11 @@
  *   ?catalogue=results | empty     which sample (empty + a query or a filter = "nothing matches")
  *   ?images=<uuid>,<uuid>          real `ready` image ids on the tiles (the "Product page" parameter)
  *   ?q= ?sort= ?page= ?attr.* …    the catalogue's own parameters: the controls, the filter panel and the
- *                                  chips write them into THIS page's URL, exactly as on /buyer. The
+ *                                  chips write them into THIS page's URL, exactly as on /kupac. The
  *                                  sample does not search, filter or sort: the tiles change only with
  *                                  the page number, the panel's facets only with the chosen category. (`sort`, `dir` and
  *                                  `page` are also the demo DataTable's parameters further up this
- *                                  sheet, so the two samples move each other; on /buyer there is one.)
+ *                                  sheet, so the two samples move each other; on /kupac there is one.)
  */
 import Link from "next/link";
 import { CatalogueNavigation } from "@/components/domain/catalogue/catalogue-navigation";
@@ -94,9 +94,9 @@ export function CatalogueSection({
             </Button>
           ))}
         </div>
-        {/* On /buyer the layout provides the navigation; here the sample brings its own. */}
+        {/* On /kupac the layout provides the navigation; here the sample brings its own. */}
         <CatalogueNavigation>
-          {/* On /buyer this box is in the header (D7-A4); here it searches the sample in place. */}
+          {/* On /kupac this box is in the header (D7-A4); here it searches the sample in place. */}
           <HeaderSearch cataloguePath={PATH} className="mb-6 max-w-md" />
           <PreviewCart>
             <CatalogueView

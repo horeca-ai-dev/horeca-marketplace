@@ -19,7 +19,7 @@ vi.mock("next/link", () => ({
     return createElement("a", { href: props.href }, children);
   },
 }));
-const PATH = "/supplier/products";
+const PATH = "/dobavljac/proizvodi";
 vi.mock("next/navigation", () => ({
   usePathname: () => PATH,
   useSearchParams: () => new URLSearchParams("q=kafa&sort=name&page=2"),
@@ -29,7 +29,7 @@ vi.mock("next/navigation", () => ({
 const { DataTable } = await import("./data-table");
 const { dataTableColumns } = await import("./columns");
 const { ProductsToolbar } =
-  await import("@/app/supplier/products/products-toolbar");
+  await import("@/app/dobavljac/proizvodi/products-toolbar");
 
 function render(node: ReactNode) {
   // A props object, like form-method.test.ts: children are required by the provider's type.

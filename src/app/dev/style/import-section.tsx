@@ -98,7 +98,7 @@ export function ImportSection({ searchParams }: { searchParams: Params }) {
     <div id="csv-import">
       <Section
         title="CSV import report"
-        note="ImportReport as /supplier/import shows the latest import: the status sentence, the counts, the per-row errors and the error CSV. The validated sample has the screen's one primary action."
+        note="ImportReport as /dobavljac/uvoz shows the latest import: the status sentence, the counts, the per-row errors and the error CSV. The validated sample has the screen's one primary action."
       >
         <nav
           aria-label="CSV import samples"

@@ -3,7 +3,7 @@
  *
  * The user is created BEFORE the company. If the company step then fails, the user finishes on
  * "Complete company setup", possibly after logging in again — on a new page, where the register
- * form's state is gone. So the register form saves the COMPANY fields here and /complete-setup
+ * form's state is gone. So the register form saves the COMPANY fields here and /podesavanje-firme
  * pre-fills its form from them.
  *
  * Rules:

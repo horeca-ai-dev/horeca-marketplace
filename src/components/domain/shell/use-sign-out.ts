@@ -5,7 +5,7 @@
  * Calls Better Auth's own endpoint (POST /api/auth/sign-out) through its client — no Server Action
  * of ours.
  *
- * After signing out the browser LOADS /login (a full navigation, not a client-side one), so nothing
+ * After signing out the browser LOADS /prijava (a full navigation, not a client-side one), so nothing
  * rendered for the signed-in user stays in memory.
  */
 import { useState } from "react";
@@ -32,7 +32,7 @@ export function useSignOut() {
     }
     // Deliberately a full page load, not router.push(): see the comment at the top.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/login");
+    window.location.assign("/prijava");
   }
 
   return { status, signOut };

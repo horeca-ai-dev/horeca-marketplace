@@ -5,7 +5,7 @@
  * contract: `transitionSubOrderSchema`, event `cancel`, reason 1–500 characters). Opened by SubOrderActions for the
  * supplier, the buyer and the platform alike; who may cancel when is the state machine's, and the server checks again.
  *
- * A copy of the contract dialogs (supplier/contracts/decide-dialog.tsx): the reason is checked with the same schema
+ * A copy of the contract dialogs (dobavljac/ugovori/decide-dialog.tsx): the reason is checked with the same schema
  * before it is sent; the solid red button is the dialog's one action (a destructive button lives only inside a
  * confirmation, DESIGN.md → Button).
  *
@@ -94,7 +94,7 @@ function CancelForm({
     }
     const failure = mapTransitionActionError(result);
     if (failure.kind === "unauthenticated") {
-      loadPage("/login");
+      loadPage("/prijava");
       return;
     }
     setPending(false);

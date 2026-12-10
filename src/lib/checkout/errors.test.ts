@@ -76,14 +76,18 @@ describe("checkoutFailure", () => {
 
 describe("checkout addresses", () => {
   it("carries the cart's mode choice, also an empty one (every group by card)", () => {
-    expect(withDirectChoice(CHECKOUT_HREF, null)).toBe("/buyer/checkout");
-    expect(withDirectChoice(CHECKOUT_HREF, "")).toBe("/buyer/checkout?direct=");
+    expect(withDirectChoice(CHECKOUT_HREF, null)).toBe(
+      "/kupac/nova-porudzbina",
+    );
+    expect(withDirectChoice(CHECKOUT_HREF, "")).toBe(
+      "/kupac/nova-porudzbina?direct=",
+    );
     expect(withDirectChoice(CHECKOUT_HREF, "org1,org2")).toBe(
-      "/buyer/checkout?direct=org1%2Corg2",
+      "/kupac/nova-porudzbina?direct=org1%2Corg2",
     );
   });
 
   it("builds the confirmation page's address from the order id", () => {
-    expect(orderConfirmationHref("abc")).toBe("/buyer/orders/abc/confirmation");
+    expect(orderConfirmationHref("abc")).toBe("/kupac/porudzbine/abc/potvrda");
   });
 });

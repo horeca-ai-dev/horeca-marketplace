@@ -1,6 +1,6 @@
 /**
  * The order confirmation, drawn from an `OrderDetail` (D9-A2; DESIGN.md → Operations mode, Key layouts → Cart /
- * Checkout). Presentational: it reads nothing. The route (`/buyer/orders/{id}/confirmation`) passes what `getOrder`
+ * Checkout). Presentational: it reads nothing. The route (`/kupac/porudzbine/{id}/potvrda`) passes what `getOrder`
  * answered; the /dev preview passes the sample order.
  *
  *   header  "Porudžbina je primljena", the order number, the date and time it was placed
@@ -37,7 +37,7 @@ import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
 import type { OrderDetail } from "@/lib/schemas/order";
 import type { CardFailureCode } from "@/lib/schemas/payment";
 
-const ORDERS_HREF = "/buyer/orders";
+const ORDERS_HREF = "/kupac/porudzbine";
 
 export function OrderConfirmationView({
   order,

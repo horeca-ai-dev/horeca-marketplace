@@ -7,7 +7,7 @@ import type { LedgerTotals } from "@/lib/schemas/ledger";
 import { balanceStatement } from "./ledger-view";
 
 /** The overview: KPIs and every supplier's totals. */
-export const ADMIN_COMMISSION_PATH = "/admin/commission";
+export const ADMIN_COMMISSION_PATH = "/admin/provizija";
 
 /**
  * One supplier's ledger page. The id names WHICH supplier the platform looks at — it is not the actor's organization

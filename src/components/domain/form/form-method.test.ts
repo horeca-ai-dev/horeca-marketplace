@@ -30,20 +30,21 @@ vi.mock("@/server/actions/suppliers", () => ({
 // The company forms refresh the page after saving; rendering never calls it.
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
-const { LoginForm } = await import("@/app/(public)/login/login-form");
-const { RegisterForm } = await import("@/app/(public)/register/register-form");
+const { LoginForm } = await import("@/app/(public)/prijava/login-form");
+const { RegisterForm } =
+  await import("@/app/(public)/registracija/register-form");
 const { CompanyForm } =
-  await import("@/app/(public)/complete-setup/company-form");
+  await import("@/app/(public)/podesavanje-firme/company-form");
 const { ForgotPasswordForm } =
-  await import("@/app/(public)/forgot-password/forgot-password-form");
+  await import("@/app/(public)/zaboravljena-lozinka/forgot-password-form");
 const { ResetPasswordForm } =
-  await import("@/app/(public)/reset-password/reset-password-form");
+  await import("@/app/(public)/nova-lozinka/reset-password-form");
 const { ProfileForm } =
   await import("@/components/domain/company/company-profile");
-const { LocationForm } = await import("@/app/buyer/company/location-form");
-const { IbanForm } = await import("@/app/supplier/company/bank-details");
+const { LocationForm } = await import("@/app/kupac/firma/location-form");
+const { IbanForm } = await import("@/app/dobavljac/firma/bank-details");
 const { CreateSupplier } =
-  await import("@/app/admin/suppliers/new/create-supplier");
+  await import("@/app/admin/dobavljaci/novi/create-supplier");
 
 function render(component: ComponentType) {
   const props = {

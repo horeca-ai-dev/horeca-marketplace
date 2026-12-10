@@ -6,9 +6,9 @@ import {
   type PanelEntry,
 } from "./panel-history";
 
-const LIST = "/buyer/company";
-const A = "/buyer/company?open=a";
-const B = "/buyer/company?open=b";
+const LIST = "/kupac/firma";
+const A = "/kupac/firma?open=a";
+const B = "/kupac/firma?open=b";
 
 describe("openMode", () => {
   it("pushes when no panel is open, so Back closes it", () => {

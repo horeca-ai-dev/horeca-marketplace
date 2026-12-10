@@ -1,6 +1,6 @@
 /**
  * The buyer's catalogue, drawn from a `ProductSearchResult` and the filters it answers (D7-A1; DESIGN.md →
- * Shopping mode). Used by the route (`/buyer`) and by the sample on /dev/style.
+ * Shopping mode). Used by the route (`/kupac`) and by the sample on /dev/style.
  *
  *   rail         the filter panel, from `lg`; below it the same panel in a bottom sheet ("Filteri")
  *   toolbar      sort · the "Filteri" button (below `lg`); the search box is in the buyer header (D7-A4)

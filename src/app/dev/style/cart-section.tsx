@@ -3,8 +3,8 @@
  * states of the purchase-mode options side by side, without a session or a database.
  *
  * The steppers and remove buttons work on a pretend cart (PreviewCart): the quantity changes, the amounts do
- * not (on /buyer/cart the server computes them again after every change). The mode radios write `?direct=`
- * into THIS page's URL, exactly as on /buyer/cart.
+ * not (on /kupac/korpa the server computes them again after every change). The mode radios write `?direct=`
+ * into THIS page's URL, exactly as on /kupac/korpa.
  */
 import { Suspense } from "react";
 import { CartPageView } from "@/components/domain/cart/cart-page-view";

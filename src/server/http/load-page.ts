@@ -7,7 +7,7 @@
  *   const order = result.data;
  *
  *   NotFound        → notFound()      the segment's not-found.tsx, HTTP 404
- *   Unauthenticated → redirect to /login
+ *   Unauthenticated → redirect to /prijava
  *   Forbidden       → { ok: false }   the page renders <ForbiddenPage> in place (calm text + next
  *                                     action). HTTP status stays 200: a real 403 page needs Next's
  *                                     experimental `authInterrupts`, which we do not enable.
@@ -50,7 +50,7 @@ export async function loadPage<T>(
     return { ok: true, data: await load() };
   } catch (error) {
     if (error instanceof NotFound) notFound();
-    if (error instanceof Unauthenticated) redirect("/login");
+    if (error instanceof Unauthenticated) redirect("/prijava");
     if (error instanceof Forbidden) return { ok: false };
     if (error instanceof Conflict) {
       log.warn({ reason: error.reason }, "conflict while rendering a page");

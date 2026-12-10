@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The company profile section of /buyer/company and /supplier/company (D5-A3; matrix:
+ * The company profile section of /kupac/firma and /dobavljac/firma (D5-A3; matrix:
  * orgProfile.view / orgProfile.update).
  *
  * Everyone in the organization sees the profile. Only the owner (`canEdit`, decided by the page with

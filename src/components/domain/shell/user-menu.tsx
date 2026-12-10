@@ -2,7 +2,7 @@
 
 /**
  * Account menu in the header. For now: who you act as, and sign-out (useSignOut: Better Auth's own
- * endpoint, then a full page load of /login).
+ * endpoint, then a full page load of /prijava).
  */
 import { LogOut, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";

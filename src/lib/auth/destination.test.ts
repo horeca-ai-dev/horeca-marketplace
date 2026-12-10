@@ -5,27 +5,29 @@ import { areaFor, destinationFor, homeOf } from "./destination";
 describe("destinationFor", () => {
   it("sends each organization type to the home of its own area", () => {
     expect(destinationFor({ kind: "actor", actor: { orgType: "buyer" } })).toBe(
-      "/buyer",
+      "/kupac",
     );
     expect(
       destinationFor({ kind: "actor", actor: { orgType: "supplier" } }),
-    ).toBe("/supplier/orders");
+    ).toBe("/dobavljac/porudzbine");
     expect(
       destinationFor({ kind: "actor", actor: { orgType: "platform" } }),
     ).toBe("/admin");
   });
 
   it("sends a user without an organization to company setup", () => {
-    expect(destinationFor({ kind: "no-organization" })).toBe("/complete-setup");
+    expect(destinationFor({ kind: "no-organization" })).toBe(
+      "/podesavanje-firme",
+    );
   });
 
   it("sends an anonymous visitor to the login page", () => {
-    expect(destinationFor({ kind: "anonymous" })).toBe("/login");
+    expect(destinationFor({ kind: "anonymous" })).toBe("/prijava");
   });
 
   it("knows an area for every organization type that exists", () => {
     for (const orgType of ORG_TYPES) {
-      expect(areaFor(orgType)).toMatch(/^\/(buyer|supplier|admin)$/);
+      expect(areaFor(orgType)).toMatch(/^\/(kupac|dobavljac|admin)$/);
     }
   });
 

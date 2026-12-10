@@ -11,7 +11,7 @@ import {
   sortHref,
 } from "./table-url";
 
-const PATH = "/supplier/products";
+const PATH = "/dobavljac/proizvodi";
 
 describe("readSort", () => {
   it("is null without a sort", () => {

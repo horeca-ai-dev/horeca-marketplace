@@ -2,7 +2,7 @@
  * proxy.ts (Next.js 16's name for middleware) — D5-A2, D14-A1. Two jobs, for pages only:
  *
  * 1. One cheap, optimistic check: a request into an area WITHOUT a Better Auth session cookie is sent
- *    to /login before any rendering. The cookie is not validated here (no database, no Better Auth
+ *    to /prijava before any rendering. The cookie is not validated here (no database, no Better Auth
  *    instance) — a present but expired or forged cookie passes, and the area layout's requireArea()
  *    makes the real decision. Nothing else may rely on this (CLAUDE.md rule 6).
  *    getSessionCookie() also finds the `__Secure-` prefixed cookie used over HTTPS.
@@ -17,11 +17,12 @@ import { isDevServer } from "@/env.core";
 import { contentSecurityPolicy, createNonce } from "@/lib/security/headers";
 
 const CSP = "Content-Security-Policy";
-const AREA = /^\/(buyer|supplier|admin)(\/|$)/;
+// A whole first segment: /kupac and /kupac/… are in the area, /kupaci is not.
+const AREA = /^\/(kupac|dobavljac|admin)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   if (AREA.test(request.nextUrl.pathname) && !getSessionCookie(request))
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL("/prijava", request.url));
 
   const policy = contentSecurityPolicy({
     nonce: createNonce(),
