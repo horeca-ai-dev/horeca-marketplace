@@ -277,7 +277,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **S5-B2** (B · 2.5h) S5: accept quote → **`createOrder(source = rfq)`**; tests (accept twice, expired quote).
 - [ ] **S5-A1** (A · 3.5h) S5: buyer RFQ create + list; supplier RFQ inbox + quote form.
 - [ ] **S5-A2** (A · 2.5h) S5: buyer quote comparison + accept.
-- [ ] **S2-A1** (A · 3h) Product compare: select up to 4, side-by-side attribute table; "also offered by another supplier" (same GTIN).
+- [x] **S2-A1** (A · 3h) Product compare: select up to 4, side-by-side attribute table; "also offered by another supplier" (same GTIN). *Compare done; 'also offered by' (GTIN) → Known limitations. Done as: a „Uporedite“ checkbox on the catalogue tiles and the product page (the selection in the tab's sessionStorage, at most 4), a line with the count above the grid, and `/kupac/poredjenje?p=<id>,<id>` — a framed table read with `getProductDetail` (matrix: `product.view`; no new domain read), the union of the attributes across categories, „Vaša cijena“ per ADR 017.*
 - [ ] **S7-B1** (B · 2h) Member invitations: Better Auth invitations through the e-mail pipeline, owner only.
 - [ ] **S7-A1** (A · 2h) Members page + accept-invitation page.
 

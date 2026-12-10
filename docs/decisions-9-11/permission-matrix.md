@@ -157,7 +157,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 ### Stretch
 | Action | Allowed | Ownership | Status preconditions | Audited |
 |---|---|---|---|---|
-| `compare.view` | B\*, S\*, P | visible products | — | — |
+| `compare.view` | B\*, S\*, P | visible products — *S2-A1 (10.12): not a policy of its own yet; the compare page reads each product through `product.view` (`getProductDetail`), which has the same audience and ownership rule* | — | — |
 | `rfq.create` / `.invite` / `.close` | B\* | own | `open` / `quoted` | — |
 | `rfq.view` | B\*, S\* (invited), P | buyer_org_id or invitation | — | — |
 | `rfqQuote.submit` / `.withdraw` | S\* | invited | RFQ `open`/`quoted`; before deadline | — |
