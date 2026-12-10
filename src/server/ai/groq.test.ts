@@ -4,7 +4,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aiProviderOf, callModel, suggestAttributes } from "./client";
-import { GROQ_CHAT_URL } from "./groq";
+import { GROQ_CHAT_URL, groqChat } from "./groq";
+import { attributeOutputSchema } from "./prompt";
 import { TRAY_DEFINITIONS } from "./testing";
 
 type Sent = { url: string; init: RequestInit };
@@ -72,7 +73,7 @@ describe("the provider", () => {
 });
 
 describe("callModel through Groq", () => {
-  it("sends the model, strict JSON schema, low reasoning without the reasoning text, the key as a Bearer token", async () => {
+  it("sends the model, JSON object mode with the schema in the system prompt, low reasoning without the reasoning text, the key as a Bearer token", async () => {
     const { groqFetch, sent } = fakeFetch(ok(completion("{}")));
     await suggestAttributes(
       TRAY_DEFINITIONS,
@@ -93,11 +94,17 @@ describe("callModel through Groq", () => {
       model: "openai/gpt-oss-120b",
       reasoning_effort: "low",
       include_reasoning: false,
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: "answer", strict: true },
-      },
+      // Not Groq's strict json_schema: it checks only after writing and refuses the whole answer (issue 353).
+      response_format: { type: "json_object" },
     });
+    // The schema goes into the system prompt instead; our own checks stay the validation.
+    const [system, user] = body.messages as { role: string; content: string }[];
+    expect(system!.role).toBe("system");
+    expect(system!.content).toContain("JSON");
+    expect(system!.content).toContain(
+      JSON.stringify(attributeOutputSchema(TRAY_DEFINITIONS)),
+    );
+    expect(user!.role).toBe("user");
     expect(JSON.stringify(body.messages)).not.toContain("prodaja@firma.me");
   });
 
@@ -166,6 +173,29 @@ describe("callModel through Groq", () => {
       failureCode: "TIMEOUT",
     });
     expect(sent).toHaveLength(2);
+  });
+
+  it("a refused request answers Groq's error code (logged; never its message, which may quote the request)", async () => {
+    const refused = Response.json(
+      {
+        error: {
+          message: "Generated JSON does not match … kolica …",
+          type: "invalid_request_error",
+          code: "json_validate_failed",
+        },
+      },
+      { status: 400 },
+    );
+    const { groqFetch } = fakeFetch(refused);
+    expect(
+      await groqChat(CALL, {
+        apiKey: "k",
+        model: "openai/gpt-oss-120b",
+        maxTokens: 10,
+        timeoutMs: 1000,
+        fetch: groqFetch,
+      }),
+    ).toEqual({ kind: "error", status: 400, code: "json_validate_failed" });
   });
 
   it("an answer of the wrong shape → MODEL_ERROR", async () => {

@@ -65,6 +65,21 @@ describe("checkInterpretation", () => {
     });
   });
 
+  it("reads a null list as an empty one (Groq's JSON object mode does not enforce the schema, issue 353)", () => {
+    expect(
+      checkInterpretation(
+        V,
+        answer({
+          q: "kolica",
+          maxPrice: "200",
+          suppliers: null,
+          attributes: null,
+        }),
+        "nerđajuća kolica do 200 €",
+      ),
+    ).toEqual({ q: "kolica", maxPriceCents: 20000 });
+  });
+
   it("drops an unknown category, and with it every attribute", () => {
     expect(
       checkInterpretation(

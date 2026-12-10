@@ -151,8 +151,11 @@ async function callGroq(
   });
   if (result.kind === "timeout") return failed("TIMEOUT", NO_USAGE);
   if (result.kind === "error") {
-    // The status only: Groq's error text may quote the request.
-    log.error({ status: result.status }, "Groq API call failed");
+    // The status and Groq's error code only: its error text may quote the request.
+    log.error(
+      { status: result.status, code: result.code },
+      "Groq API call failed",
+    );
     return failed("MODEL_ERROR", NO_USAGE);
   }
   const price = priceOf(result.model) ?? HIGHEST_PRICE;

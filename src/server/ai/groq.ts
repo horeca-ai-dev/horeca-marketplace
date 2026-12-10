@@ -4,9 +4,10 @@
  *
  * Groq's chat completions API is OpenAI-compatible, so it is called with plain `fetch` (no SDK, no new dependency):
  *   POST https://api.groq.com/openai/v1/chat/completions, `Authorization: Bearer <key>`
- *   structured output: `response_format: { type: "json_schema", json_schema: { name, strict: true, schema } }` — our
- *   schemas already follow strict mode's rules (every property required, `additionalProperties: false`, null through
- *   `anyOf`); supported on `openai/gpt-oss-120b` and `openai/gpt-oss-20b` (Groq docs, read 10.12.2026 — verify).
+ *   JSON object mode (`response_format: { type: "json_object" }`) with the feature's JSON schema written into the system
+ *   prompt. NOT Groq's strict `json_schema`: Groq checks it only AFTER the model has written the answer and then refuses
+ *   the whole answer (400 `json_validate_failed` — seen in the first real test, where `openai/gpt-oss-120b` wrote `null`
+ *   for an empty list; issue 353). Our own checks of the answer (each feature's Zod schema) stay the validation.
  *   These are reasoning models: `reasoning_effort: "low"` (as with Claude) and `include_reasoning: false`, so the
  *   answer's `content` is the JSON alone.
  * One retry after a network error, a timeout or a 5xx (as the Anthropic SDK does); never after a 4xx — 429 is Groq's
@@ -37,10 +38,16 @@ export type GroqResult =
       completionTokens: number;
     }
   | { kind: "timeout" }
-  /** `status` null = no HTTP answer (network) or an answer of the wrong shape. */
-  | { kind: "error"; status: number | null };
+  /**
+   * `status` null = no HTTP answer (network) or an answer of the wrong shape. `code` = Groq's error code (e.g.
+   * `json_validate_failed`), safe to log — never its message, which may quote the request.
+   */
+  | { kind: "error"; status: number | null; code: string | null };
 
 const tokens = z.number().int().nonnegative();
+const errorSchema = z.object({
+  error: z.object({ code: z.string().max(100).optional() }),
+});
 const completionSchema = z.object({
   model: z.string().min(1),
   choices: z
@@ -54,22 +61,33 @@ const completionSchema = z.object({
   usage: z.object({ prompt_tokens: tokens, completion_tokens: tokens }),
 });
 
-/** The request body: the same system prompt, user message and JSON schema the Claude call sends. */
+/** The request body: the same system prompt and user message the Claude call sends, the JSON schema in the prompt. */
 export function groqRequestBody(call: ModelCall, settings: GroqSettings) {
+  const system = `${call.system}
+
+Answer with ONE JSON object that matches this JSON schema exactly — every property present, [] for an empty list, null only where the schema allows it:
+${JSON.stringify(call.schema)}`;
   return {
     model: settings.model,
     max_completion_tokens: settings.maxTokens,
     reasoning_effort: "low",
     include_reasoning: false,
-    response_format: {
-      type: "json_schema",
-      json_schema: { name: "answer", strict: true, schema: call.schema },
-    },
+    response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: call.system },
+      { role: "system", content: system },
       { role: "user", content: call.user },
     ],
   };
+}
+
+/** Groq's error code from a refused request's body, or null. */
+async function errorCodeOf(response: Response): Promise<string | null> {
+  try {
+    const parsed = errorSchema.safeParse(await response.json());
+    return parsed.success ? (parsed.data.error.code ?? null) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function attempt(
@@ -92,13 +110,19 @@ async function attempt(
       err instanceof Error &&
       (err.name === "TimeoutError" || err.name === "AbortError");
     return {
-      result: timedOut ? { kind: "timeout" } : { kind: "error", status: null },
+      result: timedOut
+        ? { kind: "timeout" }
+        : { kind: "error", status: null, code: null },
       retry: true,
     };
   }
   if (!response.ok) {
     return {
-      result: { kind: "error", status: response.status },
+      result: {
+        kind: "error",
+        status: response.status,
+        code: await errorCodeOf(response),
+      },
       retry: response.status >= 500,
     };
   }
@@ -106,11 +130,17 @@ async function attempt(
   try {
     body = await response.json();
   } catch {
-    return { result: { kind: "error", status: null }, retry: false };
+    return {
+      result: { kind: "error", status: null, code: null },
+      retry: false,
+    };
   }
   const parsed = completionSchema.safeParse(body);
   if (!parsed.success) {
-    return { result: { kind: "error", status: null }, retry: false };
+    return {
+      result: { kind: "error", status: null, code: null },
+      retry: false,
+    };
   }
   const [choice] = parsed.data.choices;
   return {
