@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { LEGACY_REDIRECTS } from "./src/lib/routes/legacy-redirects";
 import { SECURITY_HEADERS } from "./src/lib/security/headers";
 
 // Loads src/i18n/request.ts (locale, time zone, messages) for every request.
@@ -16,6 +17,11 @@ const nextConfig: NextConfig = {
   // Content-Security-Policy needs a nonce per request, so src/proxy.ts sets it.
   async headers() {
     return [{ source: "/:path*", headers: [...SECURITY_HEADERS] }];
+  },
+  // The English page addresses from before D18-A2 → the Montenegrin ones, permanently (308). Checked before the
+  // proxy and the pages; the query string is passed through.
+  async redirects() {
+    return LEGACY_REDIRECTS.map((entry) => ({ ...entry, permanent: true }));
   },
   experimental: {
     serverActions: {
