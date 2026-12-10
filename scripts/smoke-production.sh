@@ -11,7 +11,7 @@
 # Checks (PASS/FAIL each; exit 1 if any fails):
 #   1 /api/health → 200 with status "ok" ("degraded" = WARN: search, mail, worker, Garage or
 #     mock-services not healthy — the same rule as the deploy gate; the components are printed)
-#   2 /login → 200 and the page holds the password field
+#   2 /prijava → 200 and the page holds the password field
 #   3 wrong password (/api/auth/sign-in/email, trusted Origin) → 401
 set -euo pipefail
 
@@ -50,12 +50,12 @@ else
 fi
 
 # 2 ── the login page renders ──────────────────────────────────────────────────────────────────────
-code="$(http "$base/login")"
+code="$(http "$base/prijava")"
 # -i: React writes the attribute as autoComplete="…" (HTML attribute names are case-insensitive).
 if [[ $code == 200 ]] && grep -qi 'autocomplete="current-password"' "$body"; then
-  pass "2 /login → 200 with the password field"
+  pass "2 /prijava → 200 with the password field"
 else
-  fail "2 /login → $code (expected 200 with the login form)"
+  fail "2 /prijava → $code (expected 200 with the login form)"
 fi
 
 # 3 ── wrong password is refused ───────────────────────────────────────────────────────────────────
