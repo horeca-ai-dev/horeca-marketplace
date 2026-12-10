@@ -10,6 +10,12 @@
  * - on any other buyer page: `/kupac?q=…` as a NEW history entry (Back returns to that page); the catalogue's
  *   loading.tsx draws the skeleton.
  *
+ * AI interpretation (stretch S4, D18-A1; DESIGN.md → Interpreted search): with `aiSearch` on, a sentence
+ * (`qualifiesForInterpretation`) is first sent to `interpretSearchAction` — it only stores the request and queues
+ * the job — and the navigation then carries its id (`nl`); the catalogue page shows the plain search and polls.
+ * Whatever goes wrong there (AI off, a limit, no answer in 2 s) the search goes on as a plain one, with no message.
+ * Any new search drops the previous interpretation's parameters.
+ *
  * Label: visually hidden — a 56 px header has no room for a label above. The search icon and the visible
  * submit button ("Pretražite"; icon-only below `md`, its name stays for screen readers) say what it is.
  */
@@ -22,14 +28,47 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CATALOGUE_HREF } from "@/lib/products/catalogue-href";
+import {
+  qualifiesForInterpretation,
+  withInterpretation,
+} from "@/lib/products/catalogue-interpretation";
 import { headerSearchTarget } from "@/lib/products/catalogue-url";
 import { cn } from "@/lib/utils";
-import { useCatalogueUrl } from "./catalogue-navigation";
+import { interpretSearchAction } from "@/server/actions/ai-search";
+import {
+  useCatalogueNavigation,
+  useCatalogueUrl,
+} from "./catalogue-navigation";
+
+/** The action is one insert and one queued job; past this the search does not wait for it. */
+const ASK_TIMEOUT_MS = 2000;
+
+/** The id of a new interpretation request, or null: every failure means "search plainly" (ai-search.ts). */
+async function askForInterpretation(query: string): Promise<string | null> {
+  let timer: number | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = window.setTimeout(() => resolve(null), ASK_TIMEOUT_MS);
+  });
+  try {
+    const result = await Promise.race([
+      interpretSearchAction({ query }),
+      timeout,
+    ]);
+    return result?.data?.requestId ?? null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 export function HeaderSearch({
   cataloguePath = CATALOGUE_HREF,
+  aiSearch = false,
   className,
 }: {
+  /** `env.AI_ENABLED`, from the layout's Server Component. Off: the action is never called. */
+  aiSearch?: boolean;
   /** The page that IS the catalogue (/dev/style for its sample). */
   cataloguePath?: string;
   className?: string;
@@ -37,8 +76,10 @@ export function HeaderSearch({
   const t = useTranslations("catalogue.list.search");
   const router = useRouter();
   const pathname = usePathname();
-  const { filters, go } = useCatalogueUrl();
+  const { filters, hrefFor } = useCatalogueUrl();
+  const { navigate } = useCatalogueNavigation();
   const id = useId();
+  const [asking, setAsking] = useState(false);
 
   // On the catalogue the box shows the URL's query, re-keyed by it, so Back and "Poništite…" also reset
   // the text. On other pages it starts empty.
@@ -50,22 +91,35 @@ export function HeaderSearch({
     setQ(urlQ);
   }
 
-  function search(event: FormEvent) {
+  async function search(event: FormEvent) {
     event.preventDefault();
+    if (asking) return;
     const target = headerSearchTarget({
       pathname,
       filters,
       text: q,
       cataloguePath,
     });
-    if (target.onCatalogue) go(target.filters);
-    else router.push(target.href);
+    let requestId: string | null = null;
+    if (aiSearch && qualifiesForInterpretation(q, urlQ)) {
+      setAsking(true);
+      requestId = await askForInterpretation(q.trim());
+      setAsking(false);
+    }
+    const marker = requestId === null ? null : { requestId };
+    if (target.onCatalogue) {
+      navigate(withInterpretation(hrefFor(target.filters), marker), {
+        optimistic: target.filters,
+      });
+    } else {
+      router.push(withInterpretation(target.href, marker));
+    }
   }
 
   return (
     <form
       role="search"
-      onSubmit={search}
+      onSubmit={(event) => void search(event)}
       className={cn("flex min-w-0 items-center gap-2", className)}
     >
       <Label htmlFor={id} className="sr-only">
