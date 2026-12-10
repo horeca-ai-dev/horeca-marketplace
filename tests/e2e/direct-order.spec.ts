@@ -26,7 +26,7 @@ test("a buyer orders directly from a supplier it has an active contract with", a
   await emptyCart(page);
 
   // Catalogue: the product is there, and every tile carries a stock badge.
-  await page.goto(`/buyer?q=${encodeURIComponent("Orjen Bar B-15")}`);
+  await page.goto(`/kupac?q=${encodeURIComponent("Orjen Bar B-15")}`);
   const add = page.getByRole("button", { name: `Dodajte u korpu: ${PRODUCT}` });
   await expect(add).toBeVisible();
   const tiles = page.getByRole("button", { name: /^Dodajte u korpu: / });
@@ -36,7 +36,7 @@ test("a buyer orders directly from a supplier it has an active contract with", a
 
   await addToCart(page, PRODUCT);
   await page.getByRole("link", { name: "Pregledajte korpu" }).click();
-  await expect(page).toHaveURL(/\/buyer\/cart/);
+  await expect(page).toHaveURL(/\/kupac\/korpa/);
 
   // Cart: the supplier's group, bought directly under the contract.
   const modes = page.getByRole("radiogroup", {
@@ -52,7 +52,7 @@ test("a buyer orders directly from a supplier it has an active contract with", a
   await page.getByRole("link", { name: "Nastavite na porudžbinu" }).click();
 
   // Checkout: one supplier, confirm.
-  await expect(page).toHaveURL(/\/buyer\/checkout/);
+  await expect(page).toHaveURL(/\/kupac\/nova-porudzbina/);
   const submit = page.getByRole("button", {
     name: "Potvrdite porudžbinu (1 dobavljač)",
   });
@@ -61,7 +61,7 @@ test("a buyer orders directly from a supplier it has an active contract with", a
   await submit.click();
 
   // Confirmation: the order number and the direct mode.
-  await expect(page).toHaveURL(/\/buyer\/orders\/[0-9a-f-]{36}\/confirmation/);
+  await expect(page).toHaveURL(/\/kupac\/porudzbine\/[0-9a-f-]{36}\/potvrda/);
   await expect(
     page.getByRole("heading", { name: "Porudžbina je primljena" }),
   ).toBeVisible();

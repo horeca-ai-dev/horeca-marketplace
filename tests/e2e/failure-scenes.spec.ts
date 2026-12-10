@@ -32,11 +32,11 @@ const DECLINED_CARD = "4000 0000 0000 0002";
 /** Cart with one card product → checkout → the gateway's hosted page. */
 async function cardOrderToGateway(page: Page) {
   await emptyCart(page);
-  await page.goto(`/buyer?q=${encodeURIComponent("Morača Staklo Izvor")}`);
+  await page.goto(`/kupac?q=${encodeURIComponent("Morača Staklo Izvor")}`);
   await addToCart(page, CARD_PRODUCT);
-  await page.goto("/buyer/cart");
+  await page.goto("/kupac/korpa");
   await page.getByRole("link", { name: "Nastavite na porudžbinu" }).click();
-  await expect(page).toHaveURL(/\/buyer\/checkout/);
+  await expect(page).toHaveURL(/\/kupac\/nova-porudzbina/);
   await page
     .getByRole("button", { name: "Potvrdite porudžbinu (1 dobavljač)" })
     .click();
@@ -55,12 +55,12 @@ async function payOnGateway(page: Page, card: string) {
 /** Back from the gateway with the success card: waits for the confirmation; answers the order's id. */
 async function confirmedOrderId(page: Page): Promise<string> {
   // "Čekamo potvrdu" refreshes itself until the worker has booked the gateway's event.
-  await expect(page).toHaveURL(/\/confirmation/, { timeout: 60_000 });
-  return /\/buyer\/orders\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+  await expect(page).toHaveURL(/\/potvrda/, { timeout: 60_000 });
+  return /\/kupac\/porudzbine\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 }
 
 async function expectPaid(page: Page, orderId: string) {
-  await page.goto(`/buyer/orders?open=${orderId}`);
+  await page.goto(`/kupac/porudzbine?open=${orderId}`);
   await expect(
     page.getByRole("dialog").getByText("Plaćeno").first(),
   ).toBeVisible();
@@ -77,7 +77,9 @@ test.describe.serial("Failure scenes (D15-B1)", () => {
     await cardOrderToGateway(page);
     await payOnGateway(page, DECLINED_CARD);
 
-    await expect(page).toHaveURL(/\/buyer\/orders\/[0-9a-f-]{36}\/payment/);
+    await expect(page).toHaveURL(
+      /\/kupac\/porudzbine\/[0-9a-f-]{36}\/placanje/,
+    );
     await expect(
       page.getByRole("heading", { name: "Kartica je odbijena" }),
     ).toBeVisible();
@@ -158,14 +160,14 @@ test.describe.serial("Failure scenes (D15-B1)", () => {
     );
 
     await emptyCart(page);
-    await page.goto(`/buyer?q=${encodeURIComponent("Lovćen Inox RS-160")}`);
+    await page.goto(`/kupac?q=${encodeURIComponent("Lovćen Inox RS-160")}`);
     await addToCart(page, DIRECT_PRODUCT);
     await page.goto(
-      `/buyer?q=${encodeURIComponent("Bjelasica Tekstil Damast")}`,
+      `/kupac?q=${encodeURIComponent("Bjelasica Tekstil Damast")}`,
     );
     await addToCart(page, DOWN_PRODUCT);
 
-    await page.goto("/buyer/cart");
+    await page.goto("/kupac/korpa");
     await page
       .getByRole("radiogroup", { name: `Način kupovine — ${GASTRO}` })
       .getByRole("radio", { name: /Dobavljač Vam fakturiše direktno/ })
@@ -173,7 +175,7 @@ test.describe.serial("Failure scenes (D15-B1)", () => {
     await page.getByRole("link", { name: "Nastavite na porudžbinu" }).click();
 
     // The checkout asks every supplier's API: Hotel Tekstil does not answer.
-    await expect(page).toHaveURL(/\/buyer\/checkout/);
+    await expect(page).toHaveURL(/\/kupac\/nova-porudzbina/);
     await expect(
       page.getByText(/^Dostupnost nepoznata: dobavljač trenutno ne odgovara/),
     ).toBeVisible();
@@ -182,13 +184,11 @@ test.describe.serial("Failure scenes (D15-B1)", () => {
     });
     await expect(submit).toBeEnabled();
     await submit.click();
-    await expect(page).toHaveURL(
-      /\/buyer\/orders\/[0-9a-f-]{36}\/confirmation/,
-    );
+    await expect(page).toHaveURL(/\/kupac\/porudzbine\/[0-9a-f-]{36}\/potvrda/);
     await expect(page.getByText(GASTRO)).toBeVisible();
 
     // Hotel Tekstil's line was not ordered: it is still in the cart.
-    await page.goto("/buyer/cart");
+    await page.goto("/kupac/korpa");
     await expect(page.getByText(DOWN_PRODUCT)).toBeVisible();
     await emptyCart(page);
   });

@@ -15,10 +15,10 @@ export const ACCOUNTS = {
 } as const;
 
 /** Where each kind of account lands after logging in. */
-const AREA = /\/(buyer|supplier|admin)(\/|\?|$)/;
+const AREA = /\/(kupac|dobavljac|admin)(\/|\?|$)/;
 
 export async function logIn(page: Page, email: string) {
-  await page.goto("/login");
+  await page.goto("/prijava");
   await page.getByLabel("E-mail adresa").fill(email);
   await page.getByLabel("Lozinka", { exact: true }).fill(e2eEnv.password());
   await page.getByRole("button", { name: "Prijavite se" }).click();
@@ -35,7 +35,7 @@ export async function pageAs(browser: Browser, email: string): Promise<Page> {
 
 /** Starts from an empty cart, whatever an earlier run (or a person) left in it. */
 export async function emptyCart(page: Page) {
-  await page.goto("/buyer/cart");
+  await page.goto("/kupac/korpa");
   const remove = page.getByRole("button", { name: /^Uklonite iz korpe/ });
   while ((await remove.count()) > 0) {
     const before = await remove.count();

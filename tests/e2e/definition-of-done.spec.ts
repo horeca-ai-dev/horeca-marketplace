@@ -61,7 +61,7 @@ test.describe.serial("Definition of Done (G3)", () => {
   });
 
   test("1. search finds products of at least three suppliers and the filters narrow them", async () => {
-    await buyer.goto("/buyer");
+    await buyer.goto("/kupac");
     // The supplier filter counts the products each supplier has in the result: at least three with some.
     const supplierFilter = buyer.getByRole("group", { name: "Dobavljač" });
     await expect(supplierFilter.getByRole("checkbox").first()).toBeVisible();
@@ -107,10 +107,10 @@ test.describe.serial("Definition of Done (G3)", () => {
   });
 
   test("2. one order in both modes; the card part is paid on the gateway's page", async () => {
-    await buyer.goto(`/buyer?q=${encodeURIComponent("Lovćen Inox RS-120")}`);
+    await buyer.goto(`/kupac?q=${encodeURIComponent("Lovćen Inox RS-120")}`);
     await addToCart(buyer, DIRECT_PRODUCT);
 
-    await buyer.goto("/buyer/cart");
+    await buyer.goto("/kupac/korpa");
     const mode = (supplier: string, title: RegExp) =>
       buyer
         .getByRole("radiogroup", { name: `Način kupovine — ${supplier}` })
@@ -123,7 +123,7 @@ test.describe.serial("Definition of Done (G3)", () => {
     await expect(mode(STOLNI, /Platite odmah karticom/)).toBeChecked();
     await buyer.getByRole("link", { name: "Nastavite na porudžbinu" }).click();
 
-    await expect(buyer).toHaveURL(/\/buyer\/checkout/);
+    await expect(buyer).toHaveURL(/\/kupac\/nova-porudzbina/);
     const submit = buyer.getByRole("button", {
       name: "Potvrdite porudžbinu (2 dobavljača)",
     });
@@ -139,18 +139,18 @@ test.describe.serial("Definition of Done (G3)", () => {
     await buyer.getByLabel("CVC", { exact: true }).fill("123");
     await buyer.getByRole("button", { name: /^Platite / }).click();
     await expect(buyer).toHaveURL(
-      /\/buyer\/orders\/[0-9a-f-]{36}\/(payment|confirmation)/,
+      /\/kupac\/porudzbine\/[0-9a-f-]{36}\/(placanje|potvrda)/,
     );
     // "Čekamo potvrdu" refreshes itself until the worker has booked the gateway's event.
-    await expect(buyer).toHaveURL(/\/confirmation/, { timeout: 60_000 });
-    order.id = /\/buyer\/orders\/([0-9a-f-]{36})\//.exec(buyer.url())![1]!;
+    await expect(buyer).toHaveURL(/\/potvrda/, { timeout: 60_000 });
+    order.id = /\/kupac\/porudzbine\/([0-9a-f-]{36})\//.exec(buyer.url())![1]!;
     const number = await buyer
       .getByText(/Broj porudžbine ORD-\d{4}-\d{6}/)
       .textContent();
     order.number = /ORD-\d{4}-\d{6}/.exec(number ?? "")![0];
 
     // The order's panel: the card part is paid; both suppliers, each in its mode.
-    await buyer.goto(`/buyer/orders?open=${order.id}`);
+    await buyer.goto(`/kupac/porudzbine?open=${order.id}`);
     const panel = buyer.getByRole("dialog");
     await expect(panel.getByText("Plaćeno").first()).toBeVisible();
     await expect(panel.getByText(GASTRO)).toBeVisible();
@@ -171,7 +171,7 @@ test.describe.serial("Definition of Done (G3)", () => {
     expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
 
     // And the order panel links it.
-    await buyer.goto(`/buyer/orders?open=${order.id}`);
+    await buyer.goto(`/kupac/porudzbine?open=${order.id}`);
     await expect(
       buyer.getByRole("dialog").getByRole("link", { name: /\(PDF\)$/ }),
     ).toHaveAttribute("href", path);
@@ -182,7 +182,7 @@ test.describe.serial("Definition of Done (G3)", () => {
   }) => {
     for (const email of [ACCOUNTS.supplierA, ACCOUNTS.supplierB]) {
       const page = await open(browser, email);
-      await page.goto("/supplier/orders");
+      await page.goto("/dobavljac/porudzbine");
       const ours = page
         .getByRole("table", { name: "Porudžbine kupaca" })
         .getByRole("link", { name: new RegExp(`^${order.number}-\\d+$`) });
@@ -201,7 +201,7 @@ test.describe.serial("Definition of Done (G3)", () => {
   test("5. supplier B opens supplier A's sub-order by its real id → not found", async () => {
     const supplierB = pages.at(-1)!;
     await supplierB.goto(
-      `/supplier/orders?open=${subOrders[ACCOUNTS.supplierA]!.id}`,
+      `/dobavljac/porudzbine?open=${subOrders[ACCOUNTS.supplierA]!.id}`,
     );
     // The area's not-found page and nothing of the sub-order. The HTTP status is 200, not 404: the page has a
     // loading.tsx, so Next.js has started streaming before the read fails, and then marks the page `noindex`
@@ -235,7 +235,7 @@ test.describe.serial("Definition of Done (G3)", () => {
       [ACCOUNTS.supplierA, GASTRO],
       [ACCOUNTS.supplierB, STOLNI],
     ] as const) {
-      await admin.goto("/admin/commission");
+      await admin.goto("/admin/provizija");
       await admin
         .getByRole("table", { name: "Dobavljači i stanja" })
         .getByRole("link", { name: supplier })

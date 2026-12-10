@@ -15,7 +15,7 @@
 #     (a rollback past a migration, README → Rollback), or both
 #   2 sign-up  (/api/auth/sign-up/email, Origin = base URL) → 200
 #   3 sign-in  (/api/auth/sign-in/email, trusted Origin) → 200 + session cookie
-#   4 /complete-setup with the cookie → 200 and its title: the page renders only for a signed-in user WITHOUT
+#   4 /podesavanje-firme with the cookie → 200 and its title: the page renders only for a signed-in user WITHOUT
 #     a company (anybody else is redirected), so the server recognised the session
 #   5 the page's Server Action (completeCompanySetupAction) ID is found in its client JS
 #   6 the Server Action, same Origin, with an empty company → 200 + next-safe-action envelope with
@@ -90,12 +90,12 @@ else
 fi
 
 # 4 ── a page for signed-in users without a company sees the session ──────────────────────────────
-code="$(http "$base/complete-setup")"
+code="$(http "$base/podesavanje-firme")"
 cp "$body" "$work/page.html"
 if [[ $code == 200 ]] && grep -q 'Završite podešavanje firme' "$work/page.html"; then
-  pass "4 /complete-setup → 200, session recognised (no company yet)"
+  pass "4 /podesavanje-firme → 200, session recognised (no company yet)"
 else
-  fail "4 /complete-setup → $code (expected 200 with the page's title)"
+  fail "4 /podesavanje-firme → $code (expected 200 with the page's title)"
 fi
 
 # 5 ── find the Server Action's ID in the page's client chunks ─────────────────────────────────────
@@ -114,7 +114,7 @@ else
 fi
 
 call_action() {
-  http -X POST "$base/complete-setup" -H "Origin: $1" -H "Next-Action: $action_id" \
+  http -X POST "$base/podesavanje-firme" -H "Origin: $1" -H "Next-Action: $action_id" \
     -H 'Accept: text/x-component' -H 'Content-Type: text/plain;charset=UTF-8' \
     --data '[{}]'
 }
