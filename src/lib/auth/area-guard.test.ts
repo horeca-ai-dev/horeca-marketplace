@@ -3,27 +3,27 @@ import type { OrgType } from "@/server/domain/actor";
 import { guardArea } from "./area-guard";
 import type { Area } from "./destination";
 
-const AREAS: Area[] = ["/buyer", "/supplier", "/admin"];
+const AREAS: Area[] = ["/kupac", "/dobavljac", "/admin"];
 const HOME: Record<OrgType, Area> = {
-  buyer: "/buyer",
-  supplier: "/supplier",
+  buyer: "/kupac",
+  supplier: "/dobavljac",
   platform: "/admin",
 };
 
 describe("guardArea", () => {
-  it.each(AREAS)("sends an anonymous visitor of %s to /login", (area) => {
+  it.each(AREAS)("sends an anonymous visitor of %s to /prijava", (area) => {
     expect(guardArea({ kind: "anonymous" }, area)).toEqual({
       kind: "redirect",
-      to: "/login",
+      to: "/prijava",
     });
   });
 
   it.each(AREAS)(
-    "sends a user without an organization in %s to /complete-setup",
+    "sends a user without an organization in %s to /podesavanje-firme",
     (area) => {
       expect(guardArea({ kind: "no-organization" }, area)).toEqual({
         kind: "redirect",
-        to: "/complete-setup",
+        to: "/podesavanje-firme",
       });
     },
   );

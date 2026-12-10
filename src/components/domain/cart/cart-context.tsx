@@ -96,7 +96,7 @@ export function CartProvider({
       }
       const failure = mapCartActionError(result);
       if (failure.kind === "unauthenticated") {
-        loadPage("/login");
+        loadPage("/prijava");
         // The page is leaving: the control stays "pending" instead of flashing an error.
         return new Promise<never>(() => {});
       }

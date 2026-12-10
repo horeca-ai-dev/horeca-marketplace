@@ -4,7 +4,7 @@
  * comes from the session (rule 3).
  *
  *   200  application/pdf, inline
- *   303  not logged in → /login (the link is in an e-mail, so a browser without a session lands here)
+ *   303  not logged in → /prijava (the link is in an e-mail, so a browser without a session lands here)
  *   404  a supplier, another buyer's order, a malformed id, or an order without a pro-forma
  *   503  not rendered yet (or the file is lost): the render job is enqueued again; `Retry-After`
  *
@@ -25,7 +25,7 @@ export async function GET(
     return await handleInvoiceDownload(actor, orderId);
   } catch (error) {
     if (error instanceof Unauthenticated) {
-      return Response.redirect(new URL("/login", request.url), 303);
+      return Response.redirect(new URL("/prijava", request.url), 303);
     }
     return problemFromError(error);
   }

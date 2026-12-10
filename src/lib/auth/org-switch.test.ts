@@ -24,7 +24,7 @@ describe("switchOrganization", () => {
     const setActive = gateway([BUYER, SUPPLIER, PLATFORM]);
     expect(
       await switchOrganization({ organizations, targetId: BUYER, setActive }),
-    ).toEqual({ kind: "switched", to: "/buyer" });
+    ).toEqual({ kind: "switched", to: "/kupac" });
     expect(setActive.mock.calls).toEqual([[BUYER]]);
   });
 

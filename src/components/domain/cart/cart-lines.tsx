@@ -1,7 +1,7 @@
 /**
  * The cart as a read-only list (D8-A1; DESIGN.md → Cart drawer): the lines grouped by supplier — each group
  * is one future sub-order — with the group's sub-total, then the total. Used by the cart drawer and, until
- * the full cart page lands (D8-A1, second part), by /buyer/cart.
+ * the full cart page lands (D8-A1, second part), by /kupac/korpa.
  *
  * - All amounts are NET and come from the `CartView` as the server computed them; `BigInt()` is a type
  *   conversion for MoneyText, not arithmetic (rule 7). VAT is added at checkout, and the note says so.

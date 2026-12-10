@@ -1,5 +1,5 @@
 /**
- * The URL of /admin/orders → the input of `listOrders` (D12-A2). Pure, no React.
+ * The URL of /admin/porudzbine → the input of `listOrders` (D12-A2). Pure, no React.
  *
  *   ?status=in_progress|completed|cancelled   ?payment=unpaid|paid|refund_due|not_applicable   ?page=<n>   ?open=<order id>
  *

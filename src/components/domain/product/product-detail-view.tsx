@@ -1,6 +1,6 @@
 /**
  * The buyer's product page, drawn from a `ProductDetail` and nothing else (D7-A2; DESIGN.md → Shopping mode →
- * Product page). Used by the route (`/buyer/products/[productId]`) and by the sample on /dev/style.
+ * Product page). Used by the route (`/kupac/proizvodi/[productId]`) and by the sample on /dev/style.
  *
  *   desktop (lg+):  gallery in the left half · buy block in the right half, pinned (sticky) while the left
  *                   side scrolls · description and specification below

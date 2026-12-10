@@ -66,7 +66,7 @@ export function PayOrderButton({
     }
     const failure = mapPayOrderActionError(result);
     if (failure.kind === "unauthenticated") {
-      loadPage("/login");
+      loadPage("/prijava");
       return;
     }
     busy.current = false;

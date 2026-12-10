@@ -1,5 +1,5 @@
 /**
- * The frame around every page of an area (/buyer, /supplier, /admin) — DESIGN.md → Layout.
+ * The frame around every page of an area (/kupac, /dobavljac, /admin) — DESIGN.md → Layout.
  *
  *   header   wordmark · [buyer: navigation row · search box · cart] · who you act as · account menu
  *            The buyer's search box (the `search` slot) is in the first row from `xl` and a full-width

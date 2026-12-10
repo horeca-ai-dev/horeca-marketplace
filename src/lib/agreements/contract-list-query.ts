@@ -1,5 +1,5 @@
 /**
- * The URL of /buyer/contracts and /supplier/contracts → the input of `listAgreements` (D12-A3). Pure, no React.
+ * The URL of /kupac/ugovori and /dobavljac/ugovori → the input of `listAgreements` (D12-A3). Pure, no React.
  *
  *   ?status=requested|active|rejected|ended   ?page=<n>   ?open=<contract id>
  *

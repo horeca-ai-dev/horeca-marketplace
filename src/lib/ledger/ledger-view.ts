@@ -68,7 +68,7 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 /**
- * The URL of /supplier/ledger → the input of `getOwnLedger`: only `?page=<n>`. A URL is typed by hand or shared, so a
+ * The URL of /dobavljac/finansije → the input of `getOwnLedger`: only `?page=<n>`. A URL is typed by hand or shared, so a
  * bad page is page 1, never a 422 page. The domain validates the input again.
  */
 export function readLedgerQuery(params: SearchParams): {

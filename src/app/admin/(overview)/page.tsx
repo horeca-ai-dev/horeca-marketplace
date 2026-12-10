@@ -4,9 +4,9 @@
  * where the work is done. Read-only: no button, no action.
  *
  *   1. Isplate i provizija   the suppliers the platform can pay out now, or that owe it commission, largest amount
- *                            first → the supplier's ledger page. /admin/commission keeps the four totals and every
+ *                            first → the supplier's ledger page. /admin/provizija keeps the four totals and every
  *                            supplier; this page shows only the two debts and who to act on.
- *   2. Porudžbine            three counts as links into /admin/orders with that filter, and the newest orders
+ *   2. Porudžbine            three counts as links into /admin/porudzbine with that filter, and the newest orders
  *                            → the order's panel.
  *   3. Zatraženi ugovori     contract requests a supplier has not answered yet. Information only: the supplier
  *                            answers, and the platform has no contracts screen to link to.

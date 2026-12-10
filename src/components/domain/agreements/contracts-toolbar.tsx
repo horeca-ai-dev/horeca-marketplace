@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The filter above a contract table (D12-A3; /buyer/contracts and /supplier/contracts): the contract's status — the
+ * The filter above a contract table (D12-A3; /kupac/ugovori and /dobavljac/ugovori): the contract's status — the
  * one filter `listAgreements` has. All state lives in the URL (contract-list-query.ts); the page reads it and
  * re-queries. A change applies at once, goes back to page 1, closes the panel and REPLACES the history entry
  * (table-url.ts), so Back leaves the page. A copy of the buyer's order toolbar, shared by both sides.

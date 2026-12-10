@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import messages from "../../../../messages/sr-Latn-ME.json";
-import { type Area, AREAS, isActive } from "./nav";
+import { type Area, AREA_ROOT, AREAS, isActive } from "./nav";
 
 const areas = Object.keys(AREAS) as Area[];
 
@@ -34,7 +34,8 @@ describe("navigation entries", () => {
       expect(nav.map((e) => e.href)).toContain(home);
       for (const entry of nav) {
         expect(
-          entry.href === `/${area}` || entry.href.startsWith(`/${area}/`),
+          entry.href === AREA_ROOT[area] ||
+            entry.href.startsWith(`${AREA_ROOT[area]}/`),
           entry.href,
         ).toBe(true);
       }
@@ -55,18 +56,22 @@ describe("navigation entries", () => {
 
 describe("isActive", () => {
   it("marks the home entry only on the home page itself", () => {
-    expect(isActive("buyer", "/buyer", "/buyer")).toBe(true);
-    expect(isActive("buyer", "/buyer", "/buyer/orders")).toBe(false);
+    expect(isActive("buyer", "/kupac", "/kupac")).toBe(true);
+    expect(isActive("buyer", "/kupac", "/kupac/porudzbine")).toBe(false);
   });
 
   it("keeps an entry active on the pages below it", () => {
-    expect(isActive("buyer", "/buyer/orders", "/buyer/orders")).toBe(true);
-    expect(isActive("buyer", "/buyer/orders", "/buyer/orders/123")).toBe(true);
+    expect(isActive("buyer", "/kupac/porudzbine", "/kupac/porudzbine")).toBe(
+      true,
+    );
+    expect(
+      isActive("buyer", "/kupac/porudzbine", "/kupac/porudzbine/123"),
+    ).toBe(true);
   });
 
   it("does not match a path that merely starts with the same letters", () => {
-    expect(isActive("admin", "/admin/orders", "/admin/orders-export")).toBe(
-      false,
-    );
+    expect(
+      isActive("admin", "/admin/porudzbine", "/admin/porudzbine-export"),
+    ).toBe(false);
   });
 });

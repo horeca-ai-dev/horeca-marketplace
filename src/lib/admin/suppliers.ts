@@ -3,13 +3,13 @@
  */
 type SearchParams = Record<string, string | string[] | undefined>;
 
-export const ADMIN_SUPPLIERS_PATH = "/admin/suppliers";
-export const ADMIN_NEW_SUPPLIER_PATH = "/admin/suppliers/new";
+export const ADMIN_SUPPLIERS_PATH = "/admin/dobavljaci";
+export const ADMIN_NEW_SUPPLIER_PATH = "/admin/dobavljaci/novi";
 
 export const SUPPLIERS_PAGE_SIZE = 25;
 
 /**
- * The URL of /admin/suppliers → the input of `listSuppliers`: only `?page=<n>`. A URL is typed by hand or shared, so
+ * The URL of /admin/dobavljaci → the input of `listSuppliers`: only `?page=<n>`. A URL is typed by hand or shared, so
  * a bad page is page 1, never a 422 page. The domain validates the input again.
  */
 export function readSuppliersQuery(params: SearchParams): {

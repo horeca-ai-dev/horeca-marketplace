@@ -90,7 +90,7 @@ export function SubOrderActions({
     } else {
       const failure = mapTransitionActionError(result);
       if (failure.kind === "unauthenticated") {
-        loadPage("/login");
+        loadPage("/prijava");
         return;
       }
       reread = failure.stale;

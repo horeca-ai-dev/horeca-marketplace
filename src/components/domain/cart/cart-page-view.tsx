@@ -1,6 +1,6 @@
 /**
  * The cart page, drawn from a `CartView` and its amounts (D8-A1; DESIGN.md → Key layouts → Cart). Used by the
- * route (`/buyer/cart`) and by the sample on /dev/style.
+ * route (`/kupac/korpa`) and by the sample on /dev/style.
  *
  *   left    one card per supplier — a future sub-order: its lines (photo, name, unit price, stock badge,
  *           "price changed", quantity stepper, remove, line amount), the group's net / VAT / gross, and the

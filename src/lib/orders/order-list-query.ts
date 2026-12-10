@@ -1,5 +1,5 @@
 /**
- * The URL of /buyer/orders → the input of `listOrders` (D10-A1). Pure, no React.
+ * The URL of /kupac/porudzbine → the input of `listOrders` (D10-A1). Pure, no React.
  *
  *   ?status=in_progress|completed|cancelled   ?page=<n>   ?open=<order id>
  *

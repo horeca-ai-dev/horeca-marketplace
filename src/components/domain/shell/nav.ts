@@ -4,7 +4,7 @@
  *
  * `labelKey` is a key of the message catalogue (type-checked). An area's `home` is where its users
  * start and where the logo leads (`homeOf`, src/lib/auth/destination.ts): the first entry for buyers
- * and the admin; for suppliers the sub-orders list — /supplier has no screen of its own (D16-A2).
+ * and the admin; for suppliers the sub-orders list — /dobavljac has no screen of its own (D16-A2).
  */
 import {
   Building2,
@@ -21,9 +21,16 @@ import {
   Wallet,
 } from "lucide-react";
 import type { MessageKeys, Messages, NestedKeyOf } from "next-intl";
-import { homeOf } from "@/lib/auth/destination";
+import { type Area as AreaPath, homeOf } from "@/lib/auth/destination";
 
 export type Area = "buyer" | "supplier" | "admin";
+
+/** Each area's address (D18-A2). The area KEYS above stay English: they name code and message keys, not addresses. */
+export const AREA_ROOT: Record<Area, AreaPath> = {
+  buyer: "/kupac",
+  supplier: "/dobavljac",
+  admin: "/admin",
+};
 
 type MessageKey = MessageKeys<Messages, NestedKeyOf<Messages>>;
 
@@ -43,85 +50,85 @@ export const AREAS: Record<
   }
 > = {
   buyer: {
-    home: homeOf("/buyer"),
+    home: homeOf(AREA_ROOT.buyer),
     orgTypeKey: "orgType.buyer",
     nav: [
-      { href: "/buyer", labelKey: "nav.buyer.catalogue", icon: LayoutGrid },
+      { href: "/kupac", labelKey: "nav.buyer.catalogue", icon: LayoutGrid },
       {
-        href: "/buyer/orders",
+        href: "/kupac/porudzbine",
         labelKey: "nav.buyer.orders",
         icon: ClipboardList,
       },
       {
-        href: "/buyer/contracts",
+        href: "/kupac/ugovori",
         labelKey: "nav.buyer.contracts",
         icon: FileText,
       },
       {
-        href: "/buyer/company",
+        href: "/kupac/firma",
         labelKey: "nav.buyer.company",
         icon: Building2,
       },
     ],
   },
   supplier: {
-    home: homeOf("/supplier"),
+    home: homeOf(AREA_ROOT.supplier),
     orgTypeKey: "orgType.supplier",
     nav: [
       {
-        href: "/supplier/products",
+        href: "/dobavljac/proizvodi",
         labelKey: "nav.supplier.products",
         icon: Package,
       },
       {
-        href: "/supplier/import",
+        href: "/dobavljac/uvoz",
         labelKey: "nav.supplier.import",
         icon: Upload,
       },
       {
-        href: "/supplier/orders",
+        href: "/dobavljac/porudzbine",
         labelKey: "nav.supplier.orders",
         icon: ClipboardList,
       },
       {
-        href: "/supplier/contracts",
+        href: "/dobavljac/ugovori",
         labelKey: "nav.supplier.contracts",
         icon: FileText,
       },
       {
-        href: "/supplier/ledger",
+        href: "/dobavljac/finansije",
         labelKey: "nav.supplier.ledger",
         icon: Wallet,
       },
       {
-        href: "/supplier/company",
+        href: "/dobavljac/firma",
         labelKey: "nav.supplier.company",
         icon: Building2,
       },
     ],
   },
   admin: {
-    home: homeOf("/admin"),
+    home: homeOf(AREA_ROOT.admin),
     orgTypeKey: "orgType.platform",
     nav: [
       { href: "/admin", labelKey: "nav.admin.overview", icon: LayoutDashboard },
       {
-        href: "/admin/suppliers",
+        href: "/admin/dobavljaci",
         labelKey: "nav.admin.suppliers",
         icon: Truck,
       },
       {
-        href: "/admin/categories",
+        href: "/admin/kategorije",
         labelKey: "nav.admin.categories",
         icon: FolderTree,
       },
       {
-        href: "/admin/commission",
+        href: "/admin/provizija",
         labelKey: "nav.admin.commission",
         icon: Percent,
       },
       {
-        href: "/admin/orders",
+        href: "/admin/porudzbine",
         labelKey: "nav.admin.orders",
         icon: ClipboardList,
       },
@@ -130,10 +137,10 @@ export const AREAS: Record<
 };
 
 /**
- * Is this entry the current page? The area's root (/buyer, /admin) matches only itself; every other
- * entry also matches the pages below it (/buyer/orders/123 keeps "Porudžbine" active).
+ * Is this entry the current page? The area's root (/kupac, /admin) matches only itself; every other
+ * entry also matches the pages below it (/kupac/porudzbine/123 keeps "Porudžbine" active).
  */
 export function isActive(area: Area, href: string, pathname: string): boolean {
-  if (href === `/${area}`) return pathname === href;
+  if (href === AREA_ROOT[area]) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

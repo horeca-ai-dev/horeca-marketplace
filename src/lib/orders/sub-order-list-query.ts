@@ -1,5 +1,5 @@
 /**
- * The URL of /supplier/orders → the input of `listSubOrders` (D10-A1). Pure, no React.
+ * The URL of /dobavljac/porudzbine → the input of `listSubOrders` (D10-A1). Pure, no React.
  *
  *   ?status=pending|confirmed|shipped|delivered|cancelled   ?mode=direct|platform   ?page=<n>   ?open=<sub-order id>
  *
