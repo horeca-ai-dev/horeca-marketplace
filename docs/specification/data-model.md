@@ -72,8 +72,13 @@ Owner = which organization type owns the rows. RLS = who may read / write under 
 | `audit_log` | who did what, `before` / `after` | P | insert own; read P; insert-only | `actor_user_id IS NULL` = the worker |
 
 ### Stretch (not in the MVP; after G3)
-`price_tiers`, `buyer_prices` (S1), `rfq_requests`, `rfq_invitations`, `rfq_quotes` (S5). Seams already in the
-MVP: `order_lines.price_source`, `orders.source` + `rfq_quote_id`.
+| Table | Purpose | Owner | RLS (summary) | Key rules |
+|---|---|---|---|---|
+| `price_tiers` *(S1, migration 0014, [ADR 017](../decisions/017-volume-and-buyer-prices.md))* | a product's volume tiers: from `min_quantity` pieces of one line, a lower net unit price | S | read: whoever sees the product; insert / delete: own supplier, not suspended; no update; W read | `min_quantity` 2…100 000, unique per product; price 1…100 000 000 cents; (product, supplier) is a composite FK onto `products` |
+| `buyer_prices` *(S1, migration 0014)* | one buyer's net unit price for a product, `valid_from` … `valid_to` (dates, both included; NULL = open-ended) | S | read: the supplier, the named buyer **only while valid today** (Podgorica), P; insert: own supplier, not suspended, buyer with an **active** contract; delete: own supplier; no update; W read | periods of one product and buyer never overlap (`EXCLUDE USING gist`, `btree_gist`); the buyer must be a buyer organization (trigger); never the supplier itself |
+
+Not built: `rfq_requests`, `rfq_invitations`, `rfq_quotes` (S5). Seams in the MVP: `order_lines.price_source`
+(written by checkout from S1-B1 part 3), `orders.source` + `rfq_quote_id`.
 
 ### Removed since the drafts
 `invoice_counters` (a sequence replaces it) · `orders.payment_method` and its enum · `product_images.thumb_key` ·

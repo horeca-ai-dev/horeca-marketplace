@@ -258,6 +258,9 @@ export const products = pgTable(
   },
   (t) => [
     uniqueIndex("products_supplier_sku_uq").on(t.supplierOrgId, t.sku),
+    // The target of the S1 price tables' composite foreign key (migration 0014): a tier or a buyer price names the
+    // product AND its supplier, so the database itself guarantees the price belongs to the product's own supplier.
+    uniqueIndex("products_id_supplier_uq").on(t.id, t.supplierOrgId),
     index("products_supplier_status_updated_idx").on(
       t.supplierOrgId,
       t.status,
