@@ -4,8 +4,9 @@
  *
  *   rail         the filter panel, from `lg`; below it the same panel in a bottom sheet ("Filteri")
  *   toolbar      sort · the "Filteri" button (below `lg`); the search box is in the buyer header (D7-A4)
- *   chips        the active filters, each removable, and "Poništite sve"
- *   summary      "61 proizvod"
+ *   chips        the active filters, each removable, and "Poništite sve"; the ones an AI interpretation of
+ *                the search set come first, under "Protumačeno iz Vaše pretrage" (stretch S4, D18-A1)
+ *   summary      "61 proizvod" · "Tumačimo Vašu pretragu…" while an interpretation is pending
  *   grid         tiles, 1 / 2 / 3 / 4 columns — skeleton tiles while a change is loading
  *   pagination   only when there is more than one page
  *
@@ -20,6 +21,7 @@ import { useTranslations } from "next-intl";
 import { pageRange } from "@/components/domain/data-table/table-url";
 import { EmptyState } from "@/components/domain/empty-state";
 import { Button } from "@/components/ui/button";
+import type { CatalogueInterpretation } from "@/lib/products/catalogue-interpretation";
 import { hasFilters } from "@/lib/products/catalogue-url";
 import type { CategoryStep } from "@/lib/products/category-path";
 import {
@@ -37,6 +39,7 @@ import { CataloguePagination } from "./catalogue-pagination";
 import { CatalogueToolbar } from "./catalogue-toolbar";
 import { FilterPanel } from "./filter-panel";
 import { FilterSheet } from "./filter-sheet";
+import { InterpretationPending } from "./interpretation-pending";
 import { RAIL, RESULTS_ID, SUMMARY, WITH_RAIL } from "./layout";
 import { ProductGrid, ProductGridSkeleton } from "./product-grid";
 
@@ -47,8 +50,11 @@ export function CatalogueView({
   result,
   filters,
   categoryPath,
+  interpretation = null,
 }: {
   result: ProductSearchResult;
+  /** The AI interpretation of the search, pending or applied; null without one (and always while AI is off). */
+  interpretation?: CatalogueInterpretation | null;
   /** From the root down to the chosen category; empty when none is chosen (or it is not known). */
   categoryPath: CategoryStep[];
   /** The filters the result answers — decides between "empty catalogue" and "nothing matches". */
@@ -62,6 +68,7 @@ export function CatalogueView({
   const range = pageRange(result.page, result.pageSize, result.total);
   const narrowed = Boolean(filters.q) || hasFilters(filters);
   const nothing = result.total === 0;
+  const interpreting = interpretation?.status === "pending";
 
   // Meilisearch pages through the first SEARCH_MAX_HITS only; `total` stops there.
   const count =
@@ -90,6 +97,9 @@ export function CatalogueView({
         <ActiveFilterChips
           facets={result.facets}
           categoryName={categoryPath.at(-1)?.name ?? null}
+          interpretation={
+            interpretation?.status === "ready" ? interpretation : null
+          }
         />
         <section
           id={RESULTS_ID}
@@ -100,9 +110,10 @@ export function CatalogueView({
           <h2 id={RESULTS_TITLE_ID} className="sr-only">
             {t("results")}
           </h2>
-          {nothing ? null : (
+          {nothing && !interpreting ? null : (
             <div className={SUMMARY}>
-              <p>{count}</p>
+              {nothing ? null : <p>{count}</p>}
+              {interpreting ? <InterpretationPending /> : null}
             </div>
           )}
           <CatalogueResults
