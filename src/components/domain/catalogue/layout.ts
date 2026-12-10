@@ -25,6 +25,8 @@ export const TILE_NAME = "line-clamp-2 min-h-12 text-base";
 export const TILE_SUPPLIER = "truncate text-sm text-muted-foreground";
 /** The badge's line (a badge is 24 px high). */
 export const TILE_BADGE = "flex min-h-6 items-center";
+/** The „Uporedite“ checkbox's line (stretch S2): one control high — 40 px, 44 px on touch. */
+export const COMPARE_TOGGLE_ROW = "flex h-(--control-h) items-center gap-2";
 /** Price (18 / 26 px) with the note (12 / 16 px) under it, pushed to the tile's bottom. */
 export const TILE_PRICE = "mt-auto pt-1";
 

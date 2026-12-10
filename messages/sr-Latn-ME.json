@@ -1613,6 +1613,34 @@
         "tierFrom": "od {qty} {unit}",
         "tiersNote": "Važi za količinu jedne stavke porudžbine."
       }
+    },
+    "compare": {
+      "toggle": "Uporedite",
+      "toggleNamed": "Uporedite: {name}",
+      "status": {
+        "none": "Za poređenje izaberite do {max} proizvoda.",
+        "one": "Za poređenje izabrano: 1 od {max}. Izaberite još jedan proizvod.",
+        "selected": "Za poređenje izabrano: {count} od {max}."
+      },
+      "open": "Uporedite izabrane",
+      "clear": "Poništite izbor",
+      "limit": "Možete uporediti najviše {max} proizvoda. Uklonite jedan iz izbora da biste dodali drugi.",
+      "title": "Poređenje proizvoda",
+      "tableLabel": "Poređenje: {count} proizvoda",
+      "rowHeader": "Svojstvo",
+      "rows": {
+        "supplier": "Dobavljač",
+        "price": "Cijena bez PDV-a",
+        "vat": "PDV",
+        "stock": "Dostupnost"
+      },
+      "vatValue": "{rate} %",
+      "differs": "Razlikuje se",
+      "missing": "Nema podatka",
+      "remove": "Uklonite iz poređenja",
+      "removeNamed": "Uklonite iz poređenja: {name}",
+      "empty": "Za poređenje izaberite najmanje dva proizvoda u katalogu.",
+      "emptyAction": "Otvorite katalog"
     }
   },
   "cart": {
