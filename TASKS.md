@@ -259,7 +259,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 
 ### D18 · Thu 10.12 — S4 NL search
 - [x] **D18-B1** (B · 3h) S4: query → filter object (same Zod filter schema) → `searchProducts()`; falls back to plain search. *Done in parts: **1** (issue #329: the contract for D18-A1 — schemas, `search.naturalLanguage`, a stub service) · **2a** (issue #331: migration 0013 — `ai_requests` for every organization, `org_id`; the hourly limit per kind) · **2b** (issue #333: the prompt, the output check, the `ai.search` job, the tests).*
-- [ ] **D18-A1** (A · 2h) S4: interpreted-filter chips ("Interpreted from your search", each removable).
+- [x] **D18-A1** (A · 2h) S4: interpreted-filter chips ("Interpreted from your search", each removable). *Done: a sentence in the header search asks for an interpretation (`nl` in the URL, the page polls); `ready` puts the filters in the URL (`nlq` keeps the sentence) and shows them under „Protumačeno iz Vaše pretrage"; no e2e — the worker has no fake model outside Vitest.*
 - [x] **D18-A2** (A · 2h) Montenegrin URL paths; old English paths redirect permanently.
 - *A ≈ 2h, B ≈ 3h — the rest of the day is spill-over or the next stretch goal (S1) from "Only if time".*
 
