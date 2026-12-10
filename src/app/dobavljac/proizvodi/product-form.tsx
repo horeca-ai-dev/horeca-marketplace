@@ -14,6 +14,9 @@
  *   Until the new definitions arrive the attribute area shows a skeleton and saving waits.
  * - Saving: create → a draft, then its edit page (images are added there); edit → stays, toast.
  * - A failed save: the summary on top takes focus and links to every marked field.
+ * - AI suggestion (stretch S3, D17-A1; only with `ai`): attribute-suggestion.tsx. It writes `?ai=<id>` next
+ *   to `category` and re-reads the page while it waits — the form stays mounted through that too. A new
+ *   category drops `ai` with the rest of the query: a suggestion belongs to one category.
  *
  * `readOnly`: an archived product, or a suspended supplier — fields are shown disabled with the reason.
  */
@@ -72,7 +75,15 @@ import {
   updateProductAction,
 } from "@/server/actions/products";
 import type { AttributeDefinition } from "@/server/domain/attributes";
+import { AI_SUGGESTION_PARAM } from "@/lib/products/attribute-suggestion";
 import { attributeFieldId, AttributeFields } from "./attribute-fields";
+import {
+  SuggestionControls,
+  SuggestionRowView,
+  SuggestionSummary,
+  useAttributeSuggestion,
+  type ProductFormAi,
+} from "./attribute-suggestion";
 import { CATEGORY_PARAM, editProductHref } from "./hrefs";
 
 const PRODUCTS_HREF = "/dobavljac/proizvodi";
@@ -113,6 +124,8 @@ export type ProductFormProps = {
   category: ProductFormCategory | null;
   /** The product's saved category is no longer offered: the user must choose another. */
   categoryGone?: boolean;
+  /** AI attribute suggestions; null / missing = off (`AI_ENABLED`), or the form is read-only: no AI button. */
+  ai?: ProductFormAi | null;
   initial: ProductFormValues;
 };
 
@@ -140,12 +153,16 @@ export function ProductForm({
   categories,
   category,
   categoryGone = false,
+  ai = null,
   initial,
 }: ProductFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const hasCategoryParam = useSearchParams().has(CATEGORY_PARAM);
+  const searchParams = useSearchParams();
+  // What the form itself wrote into the URL: the chosen category and the AI suggestion's id.
+  const hasFormParams =
+    searchParams.has(CATEGORY_PARAM) || searchParams.has(AI_SUGGESTION_PARAM);
   const mode = productId ? "edit" : "create";
 
   const text = useCallback(
@@ -170,6 +187,7 @@ export function ProductForm({
     handleSubmit,
     getValues,
     setValue,
+    setFocus,
     setError,
     reset,
     formState: { errors, isSubmitting },
@@ -203,6 +221,15 @@ export function ProductForm({
   // The attribute fields on screen belong to the chosen category only once the server has answered.
   const attributesReady =
     !loadingCategory && (category?.id ?? "") === chosenCategoryId;
+
+  const suggestion = useAttributeSuggestion({
+    suggestion: ai?.suggestion ?? null,
+    definitions,
+    getValues,
+    setValue,
+    setFocus,
+  });
+  const suggestionRows = new Map(suggestion.rows.map((row) => [row.key, row]));
 
   function chooseCategory(id: string) {
     setValue("categoryId", id, { shouldDirty: true, shouldValidate: true });
@@ -292,8 +319,9 @@ export function ProductForm({
       busy.current = false;
       notify.success(t("products.form.updated", { name: values.name }));
       reset(values);
-      // The saved category is the product's now: the URL no longer needs to carry the choice.
-      if (hasCategoryParam) router.replace(pathname, { scroll: false });
+      // The saved category is the product's now, and a suggestion was for the form before this save: the URL
+      // no longer needs to carry either.
+      if (hasFormParams) router.replace(pathname, { scroll: false });
       else router.refresh();
       return;
     }
@@ -596,6 +624,14 @@ export function ProductForm({
         <h3 id="product-attributes" className="mt-2 text-base font-semibold">
           {t("products.form.attributes.heading")}
         </h3>
+        {ai && readOnly === null ? (
+          <SuggestionControls
+            ai={suggestion}
+            control={control}
+            categoryReady={Boolean(chosenCategoryId) && attributesReady}
+            attributeCount={definitions.length}
+          />
+        ) : null}
         {/* Announces "loading" and the arrival of the new fields to a screen reader. */}
         <div aria-live="polite" aria-busy={loadingCategory}>
           {!chosenCategoryId ? (
@@ -632,12 +668,23 @@ export function ProductForm({
                     : t("products.form.attributes.draftNote")}
                 </p>
               ) : null}
+              <SuggestionSummary ai={suggestion} />
               <AttributeFields
                 definitions={definitions}
                 control={control}
                 register={register}
                 errorText={attributeError}
                 complete={complete}
+                after={(def) => {
+                  const row = suggestionRows.get(def.key);
+                  return row ? (
+                    <SuggestionRowView
+                      ai={suggestion}
+                      row={row}
+                      control={control}
+                    />
+                  ) : null;
+                }}
               />
             </div>
           )}
