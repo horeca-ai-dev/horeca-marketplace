@@ -702,6 +702,110 @@
           "textLength": "Najviše 200 znakova.",
           "invalid": "Vrijednost ovog atributa nije ispravna."
         }
+      },
+      "pricesLink": "Količinske cijene i cijene za kupce"
+    },
+    "prices": {
+      "title": "Cijene proizvoda",
+      "back": "Nazad na izmjenu proizvoda",
+      "base": "Osnovna cijena: {price} / {unit}, bez PDV-a. Mijenjate je u izmjeni proizvoda.",
+      "precedence": "Kupac sa posebnom cijenom plaća tu cijenu. Ostali kupci plaćaju količinsku cijenu najvišeg nivoa koji dostignu količinom jedne stavke, a inače osnovnu cijenu.",
+      "archivedNote": "Cijene arhiviranog proizvoda nije moguće mijenjati. Vratite ga iz arhive na listi proizvoda.",
+      "tiers": {
+        "title": "Količinske cijene",
+        "description": "Niža cijena po jedinici od određene količine jedne stavke. Vide je svi kupci. Najviše {max} nivoa.",
+        "level": "Nivo {n}",
+        "minQuantity": "Od količine",
+        "price": "Cijena bez PDV-a",
+        "add": "Dodajte nivo",
+        "maxReached": "Najviše {max} nivoa.",
+        "remove": "Uklonite",
+        "removeLabel": "Uklonite nivo {n}",
+        "empty": "Nema količinskih cijena: kupci bez posebne cijene plaćaju osnovnu cijenu.",
+        "notLower": "Ova cijena nije niža od osnovne.",
+        "submit": "Sačuvajte količinske cijene",
+        "saving": "Čuvamo…",
+        "saved": "Količinske cijene su sačuvane.",
+        "errors": {
+          "minQuantity": {
+            "invalid": "Unesite cijeli broj od {min} do {max}.",
+            "duplicate": "Dva nivoa počinju od iste količine."
+          }
+        }
+      },
+      "buyerPrices": {
+        "title": "Cijene za kupce",
+        "description": "Posebna cijena za jednog kupca sa kojim imate aktivan ugovor, u periodu koji odredite. Vide je samo taj kupac i Vi.",
+        "columns": {
+          "buyer": "Kupac",
+          "price": "Cijena bez PDV-a",
+          "validFrom": "Važi od",
+          "validTo": "Važi do",
+          "state": "Stanje",
+          "actions": "Radnje"
+        },
+        "openEnded": "bez roka",
+        "state": {
+          "upcoming": "Počinje kasnije",
+          "current": "Važi",
+          "ended": "Istekla"
+        },
+        "notLower": "Ova cijena nije niža od osnovne.",
+        "empty": "Nema cijena za kupce.",
+        "add": "Dodajte cijenu za kupca",
+        "noBuyers": "Posebnu cijenu možete odrediti samo kupcu sa kojim imate aktivan ugovor, a trenutno nemate nijedan.",
+        "contractsLink": "Otvorite ugovore",
+        "delete": "Obrišite",
+        "deleteLabel": "Obrišite cijenu: {buyer}, od {from}",
+        "dialog": {
+          "title": "Nova cijena za kupca",
+          "description": "Sačuvanu cijenu nije moguće mijenjati. Da biste je ispravili, obrišite je i dodajte novu.",
+          "buyer": {
+            "label": "Kupac",
+            "placeholder": "Izaberite kupca"
+          },
+          "price": {
+            "label": "Cijena bez PDV-a"
+          },
+          "validFrom": {
+            "label": "Važi od"
+          },
+          "validTo": {
+            "label": "Važi do (neobavezno)",
+            "help": "Bez datuma cijena važi do opoziva."
+          },
+          "submit": "Dodajte cijenu",
+          "submitting": "Čuvamo…",
+          "cancel": "Odustanite",
+          "created": "Cijena za kupca {buyer} je sačuvana."
+        },
+        "deleteDialog": {
+          "title": "Obrišite cijenu za kupca {buyer}?",
+          "description": "Kupac od sada plaća količinsku ili osnovnu cijenu. Postojeće porudžbine se ne mijenjaju.",
+          "confirm": "Obrišite",
+          "deleting": "Brišemo…",
+          "cancel": "Odustanite",
+          "deleted": "Cijena za kupca {buyer} je obrisana."
+        },
+        "errors": {
+          "buyerOrgId": {
+            "required": "Izaberite kupca."
+          },
+          "validFrom": {
+            "required": "Unesite datum početka.",
+            "invalid": "Datum nije ispravan."
+          },
+          "validTo": {
+            "invalid": "Datum nije ispravan.",
+            "beforeStart": "Datum završetka je prije datuma početka.",
+            "passed": "Datum završetka je već prošao."
+          }
+        }
+      },
+      "errors": {
+        "validation": "Provjerite označena polja.",
+        "changed": "Proizvod je u međuvremenu arhiviran ili promijenjen. Osvježite stranicu i pokušajte ponovo.",
+        "generic": "Promjenu nismo uspjeli da sačuvamo. Pokušajte ponovo."
       }
     }
   },
@@ -1500,7 +1604,15 @@
       "specification": "Specifikacija",
       "sku": "Šifra",
       "yes": "Da",
-      "no": "Ne"
+      "no": "Ne",
+      "prices": {
+        "yourPrice": "Vaša cijena",
+        "basePrice": "Osnovna cijena: {price}",
+        "validTo": "Važi do {date}.",
+        "tiersTitle": "Količinske cijene",
+        "tierFrom": "od {qty} {unit}",
+        "tiersNote": "Važi za količinu jedne stavke porudžbine."
+      }
     }
   },
   "cart": {
@@ -1527,7 +1639,12 @@
       "removeLabel": "Uklonite iz korpe: {name}",
       "removing": "Uklanjamo iz korpe…",
       "removed": "Proizvod je uklonjen iz korpe.",
-      "priceChanged": "Cijena je promijenjena. Ranije: {old}."
+      "priceChanged": "Cijena je promijenjena. Ranije: {old}.",
+      "source": {
+        "buyer": "Vaša cijena",
+        "tier": "Količinska cijena"
+      },
+      "basePrice": "Osnovna cijena: {price}"
     },
     "group": {
       "net": "Neto",
