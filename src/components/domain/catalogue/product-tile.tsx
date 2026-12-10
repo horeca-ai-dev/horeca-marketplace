@@ -10,12 +10,14 @@
  * - Stock is a StatusBadge without a quantity — buyers never see one.
  * - The add control (TileAdd, D8-A1): "Dodajte" → QuantityStepper once the product is in the cart. Out of
  *   stock switches it off, and the stock badge — the visible reason — describes it (`stockBadgeId`).
+ * - „Uporedite“ (CompareToggle, stretch S2): a checkbox under the add control, above the link layer too.
  *
  * No "use client": a Server Component (only the photo and the add control are client code).
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { TileAdd } from "@/components/domain/cart/tile-add";
+import { CompareToggle } from "@/components/domain/compare/compare-toggle";
 import { MoneyText } from "@/components/domain/money-text";
 import { ProductImage } from "@/components/domain/product-image";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
@@ -78,6 +80,11 @@ export function ProductTile({ product }: { product: ProductCard }) {
           unitLabel={t(`units.${product.unit}`)}
           outOfStock={product.stock === "out_of_stock"}
           stockBadgeId={stockBadgeId}
+        />
+        <CompareToggle
+          productId={product.id}
+          name={product.name}
+          className="relative z-10"
         />
       </div>
     </article>

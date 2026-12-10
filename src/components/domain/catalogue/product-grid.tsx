@@ -3,13 +3,15 @@
  * square tiles of the final size, no spinner, no pulse).
  *
  * The skeleton tile is built from the same classes as ProductTile (layout.ts), block for block: the
- * square, two name lines, the supplier line, the badge line, the price with its note, the button.
+ * square, two name lines, the supplier line, the badge line, the price with its note, the button, the
+ * compare checkbox.
  */
 import { useTranslations } from "next-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCard } from "@/lib/schemas/search";
 import { cn } from "@/lib/utils";
 import {
+  COMPARE_TOGGLE_ROW,
   GRID,
   RAIL,
   SKELETON_TILES,
@@ -62,6 +64,11 @@ function TileSkeleton() {
           </div>
         </div>
         <Skeleton className="h-(--control-h) w-full" />
+        {/* The „Uporedite“ checkbox (20 px) and its label. */}
+        <div className={COMPARE_TOGGLE_ROW}>
+          <Skeleton className="size-5" />
+          <Skeleton className="h-3.5 w-20" />
+        </div>
       </div>
     </div>
   );
@@ -116,6 +123,10 @@ export function CatalogueSkeleton() {
         </div>
         <div className="min-w-0">
           <ToolbarSkeleton />
+          {/* The compare line (CompareStatus): one control high, 16 px above the summary. */}
+          <div className="mb-4 flex h-(--control-h) items-center">
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+          </div>
           <div className={SUMMARY}>
             <Skeleton className="h-5 w-28" />
           </div>

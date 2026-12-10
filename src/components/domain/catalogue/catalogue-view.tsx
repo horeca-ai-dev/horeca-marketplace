@@ -6,6 +6,7 @@
  *   toolbar      sort · the "Filteri" button (below `lg`); the search box is in the buyer header (D7-A4)
  *   chips        the active filters, each removable, and "Poništite sve"; the ones an AI interpretation of
  *                the search set come first, under "Protumačeno iz Vaše pretrage" (stretch S4, D18-A1)
+ *   compare      the compare selection in one line, always there (stretch S2, S2-A1)
  *   summary      "61 proizvod" · "Tumačimo Vašu pretragu…" while an interpretation is pending
  *   grid         tiles, 1 / 2 / 3 / 4 columns — skeleton tiles while a change is loading
  *   pagination   only when there is more than one page
@@ -19,6 +20,7 @@
  */
 import { useTranslations } from "next-intl";
 import { pageRange } from "@/components/domain/data-table/table-url";
+import { CompareStatus } from "@/components/domain/compare/compare-status";
 import { EmptyState } from "@/components/domain/empty-state";
 import { Button } from "@/components/ui/button";
 import type { CatalogueInterpretation } from "@/lib/products/catalogue-interpretation";
@@ -110,6 +112,7 @@ export function CatalogueView({
           <h2 id={RESULTS_TITLE_ID} className="sr-only">
             {t("results")}
           </h2>
+          <CompareStatus className="mb-4" />
           {nothing && !interpreting ? null : (
             <div className={SUMMARY}>
               {nothing ? null : <p>{count}</p>}

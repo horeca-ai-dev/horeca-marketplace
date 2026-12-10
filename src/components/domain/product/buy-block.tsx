@@ -12,12 +12,15 @@
  * - Stock is a StatusBadge like every other status (no quantity: buyers never see one), with a
  *   "Provjereno u 14:32" caption when the supplier's stock service has been asked. The time is formatted in
  *   the app's time zone (`formatTime`), never the server's.
+ * - Stretch S2 (S2-A1): the „Uporedite“ checkbox and the compare selection's line, under the add area.
  * - `agreement` (D9-A3) is given only when a BUYER looks at the page: the contract with this supplier — the
  *   request action, "Zahtjev poslat" or the active contract. Without it (a supplier or the platform admin
  *   looking at the product) nothing about contracts is drawn.
  */
 import { useTranslations } from "next-intl";
 import { RequestAgreement } from "@/components/domain/agreements/request-agreement";
+import { CompareStatus } from "@/components/domain/compare/compare-status";
+import { CompareToggle } from "@/components/domain/compare/compare-toggle";
 import { MoneyText } from "@/components/domain/money-text";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { formatMoney, formatNumber, formatTime } from "@/lib/format";
@@ -184,6 +187,11 @@ export function BuyBlock({
         orderStep={product.orderStep}
         unitLabel={unit}
       />
+
+      <div>
+        <CompareToggle productId={product.id} name={product.name} />
+        <CompareStatus />
+      </div>
 
       {agreement ? (
         <ContractBlock product={product} agreement={agreement} />
