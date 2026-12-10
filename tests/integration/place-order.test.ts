@@ -763,8 +763,8 @@ describe("order e-mails: what the email.send processor sends", () => {
       "Beta d.o.o.",
       sku("AL-1"),
       sku("BE-1"),
-      // The list page opens the order's panel (there is no /buyer/orders/<id> page).
-      new URL(`/buyer/orders?open=${order.id}`, env.APP_URL).toString(),
+      // The list page opens the order's panel (there is no /kupac/porudzbine/<id> page).
+      new URL(`/kupac/porudzbine?open=${order.id}`, env.APP_URL).toString(),
     ]) {
       expect(mail!.text).toContain(piece);
     }
@@ -792,7 +792,7 @@ describe("order e-mails: what the email.send processor sends", () => {
     expect(mail!.text).toContain(sku("BE-1"));
     expect(mail!.text).toContain("Kupac kupuje po ugovoru sa Vama");
     expect(mail!.text).toContain(
-      new URL("/supplier/orders", env.APP_URL).toString(),
+      new URL("/dobavljac/porudzbine", env.APP_URL).toString(),
     );
     expect(mail!.text).not.toContain(sku("AL-1"));
     expect(mail!.text).not.toContain("Alfa d.o.o.");
@@ -1162,7 +1162,7 @@ describe('card payment: started after the checkout, picked up again by "Platite"
       reference: row!.id,
       description: order.number,
       returnUrl: new URL(
-        `/buyer/orders/${order.id}/payment`,
+        `/kupac/porudzbine/${order.id}/placanje`,
         env.APP_URL,
       ).toString(),
     });
@@ -2527,7 +2527,7 @@ describe("sub-order status e-mails: enqueued with the change, sent to the other 
       ].sort(),
     );
     expect(toBuyer[0]!.text).toContain(
-      new URL(`/buyer/orders?open=`, env.APP_URL).toString(),
+      new URL(`/kupac/porudzbine?open=`, env.APP_URL).toString(),
     );
     expect(await mailsAbout(beta, betaSub.number)).toEqual([]);
   });
@@ -2546,7 +2546,10 @@ describe("sub-order status e-mails: enqueued with the change, sent to the other 
       `kupac ${buyerName} je otkazao porudžbinu ${betaSub.number}`,
       "Predomislili smo se",
       "Ovu porudžbinu ne treba pripremati ni slati.",
-      new URL(`/supplier/orders?open=${betaSub.id}`, env.APP_URL).toString(),
+      new URL(
+        `/dobavljac/porudzbine?open=${betaSub.id}`,
+        env.APP_URL,
+      ).toString(),
     ]) {
       expect(mail!.text).toContain(piece);
     }
@@ -2590,7 +2593,10 @@ describe("sub-order status e-mails: enqueued with the change, sent to the other 
       "Roba oštećena",
       // formatMoney puts a no-break space before the euro sign.
       "Iznos od 12,10 € biće vraćen na karticu kojom ste platili.",
-      new URL(`/buyer/orders?open=${placedOrder.id}`, env.APP_URL).toString(),
+      new URL(
+        `/kupac/porudzbine?open=${placedOrder.id}`,
+        env.APP_URL,
+      ).toString(),
     ]) {
       expect(mail!.text).toContain(piece);
     }

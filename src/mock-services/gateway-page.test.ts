@@ -31,7 +31,7 @@ const input: CreatePaymentInput = {
   currency: "EUR",
   reference: "00000000-0000-4000-8000-000000000001",
   returnUrl:
-    "https://horeca.example/buyer/orders/00000000-0000-4000-8000-000000000002/payment",
+    "https://horeca.example/kupac/porudzbine/00000000-0000-4000-8000-000000000002/placanje",
   callbackUrl: "http://web:3000/api/payments/callback",
   description: "Porudžbina ORD-2026-000123",
 };

@@ -244,7 +244,7 @@ async function askGateway(
         // The order's payment return page (D10-A3): it waits for the worker to record the payment, then sends the
         // buyer on to the confirmation (or shows a declined card). The gateway appends `?payment=…&status=…`.
         returnUrl: new URL(
-          `/buyer/orders/${attempt.orderId}/payment`,
+          `/kupac/porudzbine/${attempt.orderId}/placanje`,
           env.APP_URL,
         ).toString(),
         callbackUrl: paymentCallbackUrl(),
