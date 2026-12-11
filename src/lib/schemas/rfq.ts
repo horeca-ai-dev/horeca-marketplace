@@ -149,7 +149,7 @@ export type RfqQuoteView = {
   acceptModes: PurchaseMode[];
 };
 
-/** An invited supplier, as the buyer and the platform see it (a supplier never sees the others). */
+/** An invited supplier, as the buyer and the platform see it (a supplier never sees the others). `name` = when invited. */
 export type RfqInvitedSupplier = {
   orgId: string;
   name: string;
@@ -169,7 +169,7 @@ export type RfqSummary = {
   status: RfqStatus;
   /** `open` and `quotesDueOn` not passed: suppliers may still quote. */
   acceptingQuotes: boolean;
-  /** The buyer's current legal name (the supplier's inbox and the platform show it). */
+  /** The buyer's legal name when it sent the RFQ (a copy: the supplier's inbox and the platform show it). */
   buyerName: string;
   /** Buyer / platform: all quotes received; supplier: 1 if it has quoted, else 0. */
   quoteCount: number;
