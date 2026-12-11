@@ -453,9 +453,10 @@ export async function placeOrder(
 /**
  * After the order committed (D11-B2): start the card payment of its platform part. The order exists whatever happens
  * here, so nothing is thrown — without a URL the order page offers "Platite" (payOrder). A repeated request picks up
- * the same open attempt, so a double click never starts a second payment.
+ * the same open attempt, so a double click never starts a second payment. Also used after accepting an RFQ quote
+ * (S5-B2).
  */
-async function paymentRedirectOf(
+export async function paymentRedirectOf(
   actor: Actor,
   order: PlacedOrder,
   deps: PaymentDeps,

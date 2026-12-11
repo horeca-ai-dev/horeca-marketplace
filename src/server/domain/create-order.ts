@@ -8,7 +8,7 @@
  *   PLATFORM part (only if there is one) → app.recompute_order() → the jobs (the buyer's confirmation e-mail, the PDF,
  *   and for every DIRECT sub-order the supplier's e-mail and the submission to its API — D9-B1d; a PLATFORM
  *   sub-order gets both only once paid, D11-B2).
- * It checks again what is a rule of ANY order, whatever its source (the cart today, an RFQ quote in S5): the delivery
+ * It checks again what is a rule of ANY order, whatever its source (the cart, or an accepted RFQ quote — S5-B2): the delivery
  * location is the buyer's own and not archived, `direct` only under an active contract, the buyer does not buy from its
  * own company (same tax ID, decision 3). RLS checks the rest a second time (insert policies of every table, the
  * ledger amounts against the sub-order, `direct` needs an active contract).
@@ -49,16 +49,39 @@ import { Conflict, NotFound } from "./errors";
 import { checkoutLedgerEntries, commissionCents, sumAmounts } from "./money";
 import { assertCan } from "./policy";
 
-/** One supplier group to order. Its lines carry their amounts already (money.ts, per line). */
+/**
+ * One line to order, with its amounts already computed (money.ts, per line). A checkout line is one; an RFQ line
+ * (S5-B2, ADR 019) has no catalogue product (`productId` null) and `priceSource` `rfq`.
+ */
+export type OrderLine = Pick<
+  CheckoutLine,
+  | "sku"
+  | "name"
+  | "unit"
+  | "quantity"
+  | "unitPriceCents"
+  | "vatRateBps"
+  | "netCents"
+  | "vatCents"
+  | "grossCents"
+> &
+  (
+    | { productId: string; priceSource: CheckoutLine["priceSource"] }
+    | { productId: null; priceSource: "rfq" }
+  );
+
+/** One supplier group to order. */
 export type OrderGroup = {
   supplierOrgId: string;
   supplierName: string;
   mode: PurchaseMode;
-  lines: CheckoutLine[];
+  lines: OrderLine[];
 };
 
-export type NewOrder = {
-  source: "cart";
+/** Where the order comes from: the cart, or the RFQ quote the buyer has just accepted (RLS checks it is `accepted`). */
+type OrderSource = { source: "cart" } | { source: "rfq"; rfqQuoteId: string };
+
+export type NewOrder = OrderSource & {
   idempotencyKey: string;
   /** Hash of the checkout input: the same key with a different input is refused (decision 11.8 step 2). */
   requestHash: string;
@@ -75,10 +98,8 @@ export function paymentReferenceOf(invoiceNumber: string): string {
 }
 
 /** Per VAT rate, sums of the rounded lines (never re-rounded), lowest rate first. */
-export function vatBreakdownOf(
-  lines: readonly CheckoutLine[],
-): ProformaVatRow[] {
-  const rows = new Map<number, CheckoutLine[]>();
+export function vatBreakdownOf(lines: readonly OrderLine[]): ProformaVatRow[] {
+  const rows = new Map<number, OrderLine[]>();
   for (const line of lines) {
     rows.set(line.vatRateBps, [...(rows.get(line.vatRateBps) ?? []), line]);
   }
@@ -213,6 +234,7 @@ export async function createOrder(
       idempotencyKey: order.idempotencyKey,
       requestHash: order.requestHash,
       source: order.source,
+      rfqQuoteId: order.source === "rfq" ? order.rfqQuoteId : null,
       buyerSnapshot: buyer,
       deliverySnapshot: delivery,
       ...total,
@@ -230,7 +252,7 @@ export async function createOrder(
     paymentRedirectUrl: null,
   };
   const content: ProformaContent = { order_number: orderNumber, sections: [] };
-  const platformLines: CheckoutLine[] = [];
+  const platformLines: OrderLine[] = [];
 
   for (const [index, group] of groups.entries()) {
     const number = `${orderNumber}-${index + 1}`;

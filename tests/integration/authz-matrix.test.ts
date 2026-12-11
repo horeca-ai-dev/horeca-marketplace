@@ -797,9 +797,6 @@ const NOT_BUILT: Record<string, string> = {
   "auditLog.view": "no service yet (no audit screen)",
   "jobs.view": "no service yet (no jobs screen)",
   "jobs.retry": "no service yet (no jobs screen)",
-  // Stretch S5: stub services until migration 0015 (S5-B1 part 2); their cases come with the real ones (part 3).
-  "rfqQuote.accept":
-    "stub until S5-B2 (acceptRfqQuote takes the actor, like placeOrder)",
   // S7: stub services until S7-B1 part 2; their cases come with the real ones.
   "member.invite": "stub service until S7-B1 part 2",
   "member.cancelInvitation": "stub service until S7-B1 part 2",
@@ -811,6 +808,8 @@ const COVERED_ELSEWHERE: Record<string, string> = {
     "search-products.test.ts: every actor may search; what each one sees (visibility) is tested there against a real Meilisearch",
   "checkout.placeOrder":
     "place-order.test.ts: placeOrder takes the actor, not a transaction (the stock check is an external call before it, rule 11), so it cannot run in a rolled-back transaction; suppliers and the platform → not found there",
+  "rfqQuote.accept":
+    "rfq.test.ts: acceptRfqQuote takes the actor, like placeOrder (the card payment starts after its transaction commits), so it cannot run in a rolled-back transaction; a buyer member accepts there, a supplier, another buyer and the platform → not found",
   "payment.payByCard":
     "pay-order.test.ts: payOrder calls the gateway after its transaction commits; suppliers and the platform → not found there, another buyer's order in place-order.test.ts",
 };
