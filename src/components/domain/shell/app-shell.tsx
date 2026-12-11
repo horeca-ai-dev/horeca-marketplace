@@ -1,14 +1,17 @@
 /**
  * The frame around every page of an area (/kupac, /dobavljac, /admin) — DESIGN.md → Layout.
  *
- *   header   wordmark · [buyer: navigation row · search box · cart] · who you act as · account menu
- *            The buyer's search box (the `search` slot) is in the first row from `xl` and a full-width
- *            second row below it — the header is then taller than 56 px. It is in the page flow (never
- *            pinned), so no page offsets anything for its height (DESIGN.md → Header search).
+ *   header   wordmark · [buyer: navigation row · cart] · who you act as · account menu
+ *            The buyer's search box (the `search` slot) is a second row of its own at every width
+ *            (D19-A1: next to the navigation the row was too narrow at 1280 px and the links wrapped);
+ *            at most 672 px wide from `md`. Both rows have a fixed height, so nothing moves, and the
+ *            Tab order is the visual one: first row, then the box. The header is in the page flow
+ *            (never pinned), so no page offsets anything for its height (DESIGN.md → Header search).
  *   sidebar  supplier and admin, from `lg`; the buyer has none (the catalogue's filter rail lives there)
  *   main     the page, max 1200 px
  *
- * Below `md` (buyer) / `lg` (supplier, admin) the navigation moves into a sheet opened from the header.
+ * Below `lg` the navigation moves into a sheet opened from the header — in every area. The buyer's row
+ * never wraps or shrinks; the company name next to it is what gets cut.
  *
  * A Server Component that reads nothing: no session, no database — the area layout passes the company
  * name and the user's organizations (for the organization switcher). Who may enter an area is decided by the layout's route guard (requireArea, D5-A2) and, for
@@ -38,7 +41,7 @@ export async function AppShell({
   orgName: string;
   /** Every organization of the user (listMyOrganizations); two or more show the switcher. */
   organizations: MyOrganization[];
-  /** Buyer only: the catalogue's search box. Without it the header is exactly one 56 px row. */
+  /** Buyer only: the catalogue's search box, in a second row. Without it the header is one 56 px row. */
   search?: ReactNode;
   /** Buyer only: the cart link with its count (CartButton), before "who you act as". */
   cart?: ReactNode;
@@ -50,10 +53,7 @@ export async function AppShell({
 
   const firstRow = (
     <>
-      <MobileNav
-        area={area}
-        className={hasSidebar ? "lg:hidden" : "md:hidden"}
-      />
+      <MobileNav area={area} className="lg:hidden" />
       <Link
         href={AREAS[area].home}
         aria-label={t("shell.home", { appName })}
@@ -65,17 +65,12 @@ export async function AppShell({
       {hasSidebar ? null : (
         <nav
           aria-label={t("shell.mainNavigation")}
-          className="ml-4 hidden md:block"
+          className="ml-4 hidden shrink-0 lg:block"
         >
           <NavList area={area} layout="row" />
         </nav>
       )}
-      <div
-        className={cn(
-          "ml-auto flex min-w-0 items-center gap-3",
-          search ? "xl:order-last" : null,
-        )}
-      >
+      <div className="ml-auto flex min-w-0 items-center gap-3">
         {cart}
         <OrgSlot area={area} orgName={orgName} organizations={organizations} />
         <UserMenu area={area} />
@@ -89,25 +84,12 @@ export async function AppShell({
         {/* Without a sidebar the header lines up with the centred page container below it. */}
         <div
           className={cn(
-            search
-              ? "px-4 md:px-8 xl:flex xl:h-14 xl:items-center xl:gap-3"
-              : "flex h-14 items-center gap-3 px-4 md:px-8",
+            "px-4 md:px-8",
             hasSidebar ? null : "mx-auto max-w-[1200px]",
           )}
         >
-          {search ? (
-            // The first row; from `xl` it dissolves into the header's own row and the box joins it.
-            <div className="flex h-14 items-center gap-3 xl:contents">
-              {firstRow}
-            </div>
-          ) : (
-            firstRow
-          )}
-          {search ? (
-            <div className="pb-3 xl:ml-4 xl:max-w-md xl:min-w-56 xl:flex-1 xl:pb-0">
-              {search}
-            </div>
-          ) : null}
+          <div className="flex h-14 items-center gap-3">{firstRow}</div>
+          {search ? <div className="pb-3 md:max-w-2xl">{search}</div> : null}
         </div>
       </header>
 

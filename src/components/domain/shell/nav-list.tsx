@@ -31,7 +31,8 @@ export function NavList({ area, layout, onNavigate }: NavListProps) {
     <ul
       className={cn(
         "flex gap-1",
-        layout === "row" ? "items-center" : "flex-col",
+        // The header row never wraps a label („Firma i lokacije“ stays on one line).
+        layout === "row" ? "items-center whitespace-nowrap" : "flex-col",
       )}
     >
       {AREAS[area].nav.map((entry) => (

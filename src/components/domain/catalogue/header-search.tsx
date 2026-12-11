@@ -16,7 +16,7 @@
  * Whatever goes wrong there (AI off, a limit, no answer in 2 s) the search goes on as a plain one, with no message.
  * Any new search drops the previous interpretation's parameters.
  *
- * Label: visually hidden — a 56 px header has no room for a label above. The search icon and the visible
+ * Label: visually hidden — the box is a header row of its own (app-shell.tsx), one control high. The search icon and the visible
  * submit button ("Pretražite"; icon-only below `md`, its name stays for screen readers) say what it is.
  */
 import { useId, useState, type FormEvent } from "react";
