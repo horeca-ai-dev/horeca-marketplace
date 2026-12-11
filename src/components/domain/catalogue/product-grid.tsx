@@ -124,7 +124,7 @@ export function CatalogueSkeleton() {
         <div className="min-w-0">
           <ToolbarSkeleton />
           {/* The compare line (CompareStatus): one control high, 16 px above the summary. */}
-          <div className="mb-4 flex h-(--control-h) items-center">
+          <div className="mb-4 flex h-(--control-h) items-center max-md:h-[calc(var(--control-h)*2+0.25rem)] max-md:items-start">
             <Skeleton className="h-3.5 w-64 max-w-full" />
           </div>
           <div className={SUMMARY}>

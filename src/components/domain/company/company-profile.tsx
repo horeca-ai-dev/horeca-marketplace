@@ -16,7 +16,7 @@
  */
 import { useEffect, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -66,6 +66,9 @@ export function CompanyProfile({
   const t = useTranslations();
   // Focus follows the switch: into the form's first field, and back to this button when it closes.
   const { editing, open, close, trigger } = useInlineEdit();
+  // A side panel is open on this page (the buyer's location form, `?open=`): its submit is the view's green
+  // button, so the profile form's steps back to secondary while both are on screen (one green per view).
+  const panelOpen = useSearchParams().has("open");
 
   return (
     <section aria-labelledby="profile-heading" className="flex flex-col gap-4">
@@ -85,7 +88,7 @@ export function CompanyProfile({
         </p>
       ) : null}
       {editing ? (
-        <ProfileForm profile={profile} onDone={close} />
+        <ProfileForm profile={profile} onDone={close} quiet={panelOpen} />
       ) : (
         <ProfileDetails profile={profile} />
       )}
@@ -130,9 +133,12 @@ function ProfileDetails({ profile }: { profile: CompanyProfileView }) {
 export function ProfileForm({
   profile,
   onDone,
+  quiet = false,
 }: {
   profile: CompanyProfileView;
   onDone: () => void;
+  /** The submit is secondary, not green: another view's green button is on screen (SubmitButton). */
+  quiet?: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -257,11 +263,12 @@ export function ProfileForm({
         type="tel"
         autoComplete="tel"
       />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 md:grid-cols-2">
         <SubmitButton
           pending={pending}
           label={t("company.profile.submit")}
           pendingLabel={t("company.profile.submitting")}
+          quiet={quiet}
         />
         <Button
           type="button"

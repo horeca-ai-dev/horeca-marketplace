@@ -9,15 +9,21 @@ export function SubmitButton({
   pending,
   label,
   pendingLabel,
+  quiet = false,
 }: {
   pending: boolean;
   label: string;
   pendingLabel: string;
+  /**
+   * Secondary instead of green — for a form that is on screen together with another view's green button (the
+   * company profile's inline edit next to an open location panel): one green per view (DESIGN.md).
+   */
+  quiet?: boolean;
 }) {
   return (
     <Button
       type="submit"
-      variant="primary"
+      variant={quiet ? "secondary" : "primary"}
       disabled={pending}
       className="w-full"
     >

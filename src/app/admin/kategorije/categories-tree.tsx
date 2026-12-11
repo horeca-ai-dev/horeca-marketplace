@@ -28,6 +28,7 @@ import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { loadPage } from "@/lib/auth/load-page";
+import { cn } from "@/lib/utils";
 import { mapCategoryActionError } from "@/lib/categories/category-form";
 import type {
   CategoryState,
@@ -107,7 +108,8 @@ export function CategoriesTree({ rows }: { rows: CategoryTableRow[] }) {
     col.accessor("name", {
       header: t("adminCategories.columns.name"),
       cell: ({ row }) => (
-        <span className={INDENT[row.original.depth]}>
+        // block: a name that wraps keeps its indentation on the second line too.
+        <span className={cn("block", INDENT[row.original.depth])}>
           {row.original.name}
           {/* The indentation is visual only: say the level too. */}
           <span className="sr-only">
@@ -122,7 +124,7 @@ export function CategoriesTree({ rows }: { rows: CategoryTableRow[] }) {
       header: t("adminCategories.columns.status"),
       cell: ({ row }) =>
         pendingId === row.original.id ? (
-          <span className="text-sm text-muted-foreground">
+          <span role="status" className="text-sm text-muted-foreground">
             {t("adminCategories.saving")}
           </span>
         ) : (
