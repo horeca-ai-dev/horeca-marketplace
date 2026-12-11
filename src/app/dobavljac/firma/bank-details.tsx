@@ -23,6 +23,11 @@ import { TextField } from "@/components/domain/form/text-field";
 import { useActionForm } from "@/components/domain/form/use-action-form";
 import { useInlineEdit } from "@/components/domain/form/use-inline-edit";
 import { notify } from "@/components/domain/toaster";
+import {
+  DETAIL_LIST,
+  DETAIL_ROW,
+  SECTION_HEADING_ROW,
+} from "@/components/domain/company/layout";
 import { Button } from "@/components/ui/button";
 import {
   companyFailure,
@@ -49,7 +54,7 @@ export function BankDetails(
       aria-labelledby="bank-heading"
       className="mt-8 flex flex-col gap-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className={SECTION_HEADING_ROW}>
         <h2 id="bank-heading" className="text-xl">
           {t("company.bank.heading")}
         </h2>
@@ -71,8 +76,8 @@ export function BankDetails(
           {editing ? (
             <IbanForm iban={props.iban} onDone={close} />
           ) : (
-            <dl className="max-w-3xl">
-              <div className="grid gap-1 border-b border-border py-2 md:grid-cols-[14rem_1fr] md:gap-4">
+            <dl className={DETAIL_LIST}>
+              <div className={DETAIL_ROW}>
                 <dt className="text-sm text-muted-foreground">
                   {t("company.bank.iban")}
                 </dt>
