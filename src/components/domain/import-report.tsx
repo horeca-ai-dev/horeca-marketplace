@@ -109,7 +109,7 @@ export function ImportReport({
           {counts.map(([label, value]) => (
             <div key={label} className="flex flex-col gap-0.5">
               <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-xl tabular-nums">{value}</dd>
+              <dd className="text-xl">{value}</dd>
             </div>
           ))}
         </dl>

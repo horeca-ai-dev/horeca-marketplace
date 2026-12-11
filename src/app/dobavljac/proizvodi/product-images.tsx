@@ -323,10 +323,7 @@ export function ProductImages({
                   />
                 </div>
                 {/* Not read out: in the live region every progress event would repeat it; the progressbar has the value. */}
-                <p
-                  aria-hidden="true"
-                  className="text-muted-foreground tabular-nums"
-                >
+                <p aria-hidden="true" className="text-muted-foreground">
                   {t("products.images.uploading", {
                     percent: upload.progress,
                   })}

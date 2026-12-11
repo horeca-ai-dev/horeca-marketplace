@@ -9,7 +9,8 @@
  *   on mobile, the footer bar ("1–25 od 61" + page buttons) — and the empty state, so a table looks
  *   the same whether it has rows or not. PageSkeleton draws the same frame while the page loads.
  * - Amount columns: `meta.align = "end"` and a <MoneyText tabular /> cell. Every `end` column (dates,
- *   quantities too) gets tabular figures here, so cells never write `tabular-nums` themselves.
+ *   quantities too) gets tabular figures here, and so does a left-aligned column of digits marked
+ *   `meta.numeric` (a tax ID) — `figureClass`, columns.ts. Cells never write `tabular-nums` themselves.
  * - Sort, page and the open row are links that change the URL (table-url.ts); the Server Component
  *   page reads them, queries, and passes the rows back in. No client-side fetching or sorting. Sort
  *   and page links REPLACE the history entry (`TABLE_LINK`): one Back leaves the page.
@@ -66,6 +67,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   dataTableFeatures,
+  figureClass,
   type DataTableColumn,
   type DataTableColumnMeta,
 } from "./columns";
@@ -354,11 +356,8 @@ export function DataTable<TData extends RowData>({
                     return (
                       <TableCell
                         key={cell.id}
-                        // Right-aligned columns are amounts, quantities, dates: tabular figures (DESIGN.md).
-                        className={cn(
-                          meta.align === "end" && "text-right tabular-nums",
-                          priorityClass(meta),
-                        )}
+                        // Amounts, quantities, dates, numbers: tabular figures (DESIGN.md).
+                        className={cn(figureClass(meta), priorityClass(meta))}
                       >
                         {cell.column.id === titleColumnId
                           ? titleLink(row.original, row.id, content)

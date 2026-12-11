@@ -23,6 +23,11 @@ import {
 export type DataTableColumnMeta = {
   /** "end" for amounts, quantities, dates and numbers (DESIGN.md: right-aligned in a column). */
   align?: "start" | "end";
+  /**
+   * Tabular figures WITHOUT the right alignment: a column of digits that is not an amount (a tax ID, a date that
+   * stays on the left). An `end` column is tabular already and does not need it.
+   */
+  numeric?: boolean;
   /** The `sort` URL value; set it to make the header a sort link. The page allow-lists these keys. */
   sortKey?: string;
   /**
@@ -38,6 +43,17 @@ export type DataTableColumnMeta = {
    */
   mobile?: "title" | "meta" | "hidden";
 };
+
+/**
+ * The figure classes of a table cell (DESIGN.md → Typography, "Figures"): values that stack in a column get
+ * tabular figures here, so a cell never writes `tabular-nums` itself. `end` also right-aligns.
+ */
+export function figureClass(
+  meta: Pick<DataTableColumnMeta, "align" | "numeric">,
+): string | undefined {
+  if (meta.align === "end") return "text-right tabular-nums";
+  return meta.numeric ? "tabular-nums" : undefined;
+}
 
 export const dataTableFeatures = tableFeatures({
   columnMeta: metaHelper<DataTableColumnMeta>(),
