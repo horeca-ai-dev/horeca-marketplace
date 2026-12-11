@@ -18,6 +18,7 @@ import {
 import {
   CARD_PAYMENT_STATUSES,
   CONTRACT_STATUSES,
+  MEMBER_STATES,
   STATUS_MAP,
   STOCK_STATUSES,
   TONES,
@@ -37,6 +38,7 @@ const SOURCES: Record<StatusEntity, readonly string[]> = {
   supplier: orgStatus.enumValues,
   stock: STOCK_STATUSES,
   csvImport: importStatus.enumValues,
+  member: MEMBER_STATES,
 };
 
 // Type level: a stock value the contract gains (Member B's STOCK_BADGES) without a text here fails `tsc`,

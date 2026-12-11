@@ -212,6 +212,11 @@
       "rejected": "Odbijen",
       "ended": "Okončan"
     },
+    "member": {
+      "active": "Aktivan",
+      "invited": "Pozvan",
+      "expired": "Pozivnica istekla"
+    },
     "purchaseMode": {
       "direct": "Direktno",
       "platform": "Kartica"
@@ -329,6 +334,7 @@
     "closePanel": "Zatvorite detalje"
   },
   "company": {
+    "membersLink": "Članovi firme",
     "description": {
       "buyer": "Podaci Vaše firme i lokacije na koje Vam dobavljači isporučuju robu.",
       "supplier": "Podaci Vaše firme i račun na koji Vam platforma isplaćuje potraživanja."
@@ -2160,6 +2166,70 @@
       "AL": "Albanija",
       "XK": "Kosovo",
       "MK": "Sjeverna Makedonija"
+    }
+  },
+  "members": {
+    "title": "Članovi firme",
+    "description": "Osobe koje rade u nalogu Vaše firme. Vlasnik firme poziva nove članove; pozvana osoba sama postavlja lozinku i time postaje član.",
+    "back": "Nazad na firmu",
+    "caption": "Članovi firme",
+    "empty": "Firma još nema članova.",
+    "you": "(Vi)",
+    "columns": {
+      "name": "Ime i prezime",
+      "email": "E-mail adresa",
+      "role": "Uloga",
+      "state": "Status",
+      "link": "Link važi do"
+    },
+    "roles": {
+      "owner": "Vlasnik",
+      "member": "Član"
+    },
+    "link": {
+      "none": "Nema pozivnice na čekanju",
+      "expiredOn": "Istekao {date}",
+      "expired": "Istekao"
+    },
+    "expiredHint": "Istekla pozivnica se ne može obnoviti: otkažite je i pozovite osobu ponovo.",
+    "ownerOnly": "Samo vlasnik firme može pozivati članove i otkazivati pozivnice.",
+    "invite": {
+      "open": "Pozovite člana",
+      "title": "Pozovite člana",
+      "description": "Osoba dobija nalog u Vašoj firmi sa ulogom „Član“. Na njenu e-mail adresu šaljemo link za postavljanje lozinke.",
+      "cancel": "Odustanite",
+      "submit": "Pošaljite pozivnicu",
+      "submitting": "Šaljemo pozivnicu…"
+    },
+    "invited": {
+      "title": "Pozivnica je poslata",
+      "summary": "{name} ({email}) postaje član Vaše firme čim postavi lozinku.",
+      "warning": "Ovaj link vidite samo sada. Kada zatvorite ovaj prozor ili napustite stranicu, više ga nije moguće prikazati.",
+      "linkLabel": "Link za postavljanje lozinke",
+      "handOver": "Možete ga i sami predati pozvanoj osobi. Ko ima link, može postaviti lozinku ovog naloga.",
+      "copy": "Kopirajte link",
+      "copied": "Link je kopiran.",
+      "copyFailed": "Kopiranje nije uspjelo. Link je označen: kopirajte ga ručno.",
+      "validity": "Link važi do {date} i može se iskoristiti samo jednom.",
+      "emailed": "Isti link je poslat i na {email}.",
+      "close": "Zatvorite"
+    },
+    "cancel": {
+      "action": "Otkažite pozivnicu",
+      "actionLabel": "Otkažite pozivnicu: {name}",
+      "title": "Otkažite pozivnicu za: {name}?",
+      "description": "Link za postavljanje lozinke prestaje da važi i osoba neće postati član Vaše firme. Kasnije je možete pozvati ponovo.",
+      "keep": "Odustanite",
+      "confirm": "Otkažite pozivnicu",
+      "cancelling": "Otkazujemo…",
+      "cancelled": "Pozivnica je otkazana: {name}."
+    },
+    "errors": {
+      "emailTaken": "Nalog sa ovom e-mail adresom već postoji. Jedna osoba može biti član samo jedne firme.",
+      "validation": "Podaci nisu ispravni. Provjerite ime i e-mail adresu.",
+      "ownerOnly": "Samo vlasnik firme može pozivati članove i otkazivati pozivnice.",
+      "notFound": "Ova pozivnica više ne postoji. Lista je osvježena.",
+      "generic": "Nešto nije u redu. Pokušajte ponovo."
     }
   }
 }
