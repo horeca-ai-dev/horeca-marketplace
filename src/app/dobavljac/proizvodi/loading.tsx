@@ -12,6 +12,7 @@ export default function Loading() {
   return (
     <PageSkeleton
       density="compact"
+      action="w-40"
       toolbar={
         <FilterBarSkeleton
           fields={[

@@ -5,5 +5,12 @@
 import { PageSkeleton } from "@/components/domain/page-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton density="comfortable" rows={3} withFooter={false} />;
+  return (
+    <PageSkeleton
+      density="comfortable"
+      rows={3}
+      withFooter={false}
+      action="w-36"
+    />
+  );
 }
