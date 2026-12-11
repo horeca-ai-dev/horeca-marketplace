@@ -16,6 +16,7 @@ import type {
   subOrderStatus,
   supplierSubmission,
 } from "@/server/db/schema";
+import type { MemberState } from "@/lib/schemas/member";
 import { STOCK_BADGES } from "@/lib/schemas/search";
 
 type EnumValue<T extends { enumValues: readonly string[] }> =
@@ -49,6 +50,15 @@ export const CARD_PAYMENT_STATUSES = [
  * (`STOCK_BADGES`), not a copy: a new value there fails the type check of STATUS_MAP below.
  */
 export const STOCK_STATUSES = STOCK_BADGES;
+/**
+ * A company member's state (S7, ADR 020): derived by `listMembers`, not stored — so there is no enum to read. The
+ * contract's `MemberState` types the list: a state it gains fails the type check of STATUS_MAP below.
+ */
+export const MEMBER_STATES = [
+  "active",
+  "invited",
+  "expired",
+] as const satisfies readonly MemberState[];
 
 export const TONES = [
   "positive",
@@ -74,6 +84,7 @@ type Values = {
   supplier: EnumValue<typeof orgStatus>;
   stock: (typeof STOCK_STATUSES)[number];
   csvImport: EnumValue<typeof importStatus>;
+  member: MemberState;
 };
 
 export type StatusEntity = keyof Values;
@@ -151,6 +162,12 @@ export const STATUS_MAP = {
     completed: { tone: "positive" },
     failed: { tone: "negative" },
     cancelled: { tone: "neutral" },
+  },
+  // Invited waits for the person (attention); an expired link waits for nobody until the owner invites again.
+  member: {
+    active: { tone: "positive" },
+    invited: { tone: "attention" },
+    expired: { tone: "neutral" },
   },
 } as const satisfies {
   [E in StatusEntity]: Record<StatusValue<E>, StatusEntry>;
