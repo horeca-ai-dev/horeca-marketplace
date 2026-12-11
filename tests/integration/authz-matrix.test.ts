@@ -85,6 +85,14 @@ import {
 import { listMyOrganizations } from "@/server/domain/my-organizations";
 import { listMembers } from "@/server/domain/members";
 import {
+  closeRfq,
+  createRfq,
+  getRfq,
+  listRfqSuppliers,
+  listRfqs,
+  submitRfqQuote,
+} from "@/server/domain/rfq";
+import {
   getOrder,
   getSubOrder,
   listOrders,
@@ -217,6 +225,7 @@ const w = {
   activeAB: "", // contract buyer A – supplier B, active
   aiRequestA: "", // supplier A's pending AI suggestion request
   aiSearchA: "", // buyer A's pending AI search interpretation
+  rfqA: "", // buyer A's open RFQ; supplier A is invited
 };
 
 // ── The cases ───────────────────────────────────────────────────────────────────────────────────
@@ -232,6 +241,9 @@ type Case = {
 };
 
 const unique = () => `${run}-${randomBytes(3).toString("hex")}`;
+/** A date `n` days from now (UTC is close enough: the RFQ windows are 60 and 90 days wide). */
+const inDays = (n: number) =>
+  new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 const profileInput = (a: Actor) => ({
   legalName: `Firma ${a.orgId}`,
@@ -712,6 +724,56 @@ const CASES: Case[] = [
     call: (tx, a) => listMembers(tx, a),
   },
   {
+    action: "rfq.create",
+    label: "send an RFQ for buyer A's location (createRfq)",
+    target: { owners: [ORG.buyerA] },
+    call: (tx, a) =>
+      createRfq(tx, a, {
+        title: "Stolice",
+        quantity: 20,
+        unit: "piece",
+        quotesDueOn: inDays(7),
+        deliveryLocationId: w.locationA,
+        supplierOrgIds: [ORG.supplierA],
+      }),
+  },
+  {
+    action: "rfq.create",
+    label: "the suppliers to invite (listRfqSuppliers)",
+    target: "context",
+    call: (tx, a) => listRfqSuppliers(tx, a),
+  },
+  {
+    action: "rfq.view",
+    label: "one RFQ (getRfq): the buyer and the invited supplier",
+    target: { owners: [ORG.buyerA, ORG.supplierA] },
+    call: (tx, a) => getRfq(tx, a, { rfqId: w.rfqA }),
+  },
+  {
+    action: "rfq.view",
+    label: "the list (listRfqs)",
+    target: "context",
+    call: (tx, a) => listRfqs(tx, a),
+  },
+  {
+    action: "rfq.close",
+    target: { owners: [ORG.buyerA] },
+    call: (tx, a) => closeRfq(tx, a, { rfqId: w.rfqA }),
+  },
+  {
+    action: "rfqQuote.submit",
+    label: "an invited supplier quotes (supplier B is not invited)",
+    target: { owners: [ORG.supplierA] },
+    call: (tx, a) =>
+      submitRfqQuote(tx, a, {
+        rfqId: w.rfqA,
+        unitPriceCents: 15_900,
+        vatRateBps: 2100,
+        leadTimeDays: 7,
+        validUntil: inDays(30),
+      }),
+  },
+  {
     action: "commission.report",
     target: "context",
     call: (tx, a) => listSupplierBalances(tx, a),
@@ -736,10 +798,6 @@ const NOT_BUILT: Record<string, string> = {
   "jobs.view": "no service yet (no jobs screen)",
   "jobs.retry": "no service yet (no jobs screen)",
   // Stretch S5: stub services until migration 0015 (S5-B1 part 2); their cases come with the real ones (part 3).
-  "rfq.create": "stub service until S5-B1 part 3",
-  "rfq.close": "stub service until S5-B1 part 3",
-  "rfq.view": "stub service until S5-B1 part 3",
-  "rfqQuote.submit": "stub service until S5-B1 part 3",
   "rfqQuote.accept":
     "stub until S5-B2 (acceptRfqQuote takes the actor, like placeOrder)",
   // S7: stub services until S7-B1 part 2; their cases come with the real ones.
@@ -1071,9 +1129,38 @@ beforeAll(async () => {
     totalRows: 1,
     validRows: 1,
   });
+
+  // S5: buyer A's open RFQ, supplier A invited (supplier B is not).
+  const [rfq] = await owner
+    .insert(schema.rfqRequests)
+    .values({
+      number: `RFQ-T-${run}`,
+      buyerOrgId: ORG.buyerA,
+      createdByUserId: WHO.buyerAOwner.userId,
+      buyerName: `Firma ${ORG.buyerA}`,
+      deliveryLocationId: w.locationA,
+      deliveryCity: "Bar",
+      title: "Kolica",
+      quantity: 10,
+      unit: "piece",
+      quotesDueOn: "2099-12-31",
+    })
+    .returning({ id: schema.rfqRequests.id });
+  w.rfqA = rfq!.id;
+  await owner.insert(schema.rfqInvitations).values({
+    rfqId: w.rfqA,
+    supplierOrgId: ORG.supplierA,
+    buyerOrgId: ORG.buyerA,
+    supplierName: `Firma ${ORG.supplierA}`,
+  });
 });
 
 afterAll(async () => {
+  for (const table of ["rfq_quotes", "rfq_invitations", "rfq_requests"]) {
+    await owner.execute(
+      sql`delete from ${sql.identifier(table)} where buyer_org_id = ${ORG.buyerA}`,
+    );
+  }
   await owner
     .delete(ledgerEntries)
     .where(inArray(ledgerEntries.supplierOrgId, orgIds));
