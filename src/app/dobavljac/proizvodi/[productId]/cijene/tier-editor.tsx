@@ -10,8 +10,10 @@
  * - Each row is a fieldset („Nivo 1“), so two fields with the same label are told apart by a screen reader.
  * - A price that is not below the base price is allowed by the domain; the row says so, it does not block.
  * - The save button is the page's one solid green button. A disabled "Dodajte nivo" states its reason in text.
+ * - „Uklonite" removes its own row: focus goes to the next row's „Uklonite", else the previous one's, else to
+ *   "Dodajte nivo" (D20-A1). The row goes at once, so this is done in the click itself.
  */
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { TextField } from "@/components/domain/form/text-field";
@@ -92,6 +94,22 @@ export function TierEditor({
       if (stale) router.refresh();
     },
   });
+
+  const addButton = useRef<HTMLButtonElement>(null);
+
+  function remove(event: MouseEvent<HTMLButtonElement>, id: number) {
+    const button = event.currentTarget;
+    const all = [
+      ...(button.form?.querySelectorAll<HTMLElement>("[data-tier-remove]") ??
+        []),
+    ];
+    const at = all.indexOf(button);
+    // These stay (rows are keyed by id); the add button is enabled whenever a row can be removed.
+    (all[at + 1] ?? all[at - 1] ?? addButton.current)?.focus();
+    setRows((current) => current.filter((other) => other.id !== id));
+    // Row errors are kept by index: after a removal they would point at other rows.
+    setErrors({});
+  }
 
   const disabled = readOnly || pending;
   const full = rows.length >= MAX_PRICE_TIERS;
@@ -190,14 +208,9 @@ export function TierEditor({
                     type="button"
                     variant="ghost"
                     disabled={pending}
+                    data-tier-remove=""
                     aria-label={t("products.prices.tiers.removeLabel", { n })}
-                    onClick={() => {
-                      setRows((current) =>
-                        current.filter((other) => other.id !== row.id),
-                      );
-                      // Row errors are kept by index: after a removal they would point at other rows.
-                      setErrors({});
-                    }}
+                    onClick={(event) => remove(event, row.id)}
                     className="justify-self-start md:mt-6"
                   >
                     {t("products.prices.tiers.remove")}
@@ -216,6 +229,7 @@ export function TierEditor({
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button
+                ref={addButton}
                 type="button"
                 disabled={pending || full}
                 onClick={() => {

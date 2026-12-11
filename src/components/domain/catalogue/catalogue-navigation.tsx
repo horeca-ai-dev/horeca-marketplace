@@ -37,6 +37,7 @@ import {
   TABLE_LINK,
   navigateTable,
 } from "@/components/domain/data-table/table-url";
+import { byId, focusIfLost } from "@/components/domain/focus-targets";
 import {
   catalogueHref,
   clearSearch,
@@ -48,6 +49,11 @@ import { RESULTS_ID } from "./layout";
 type NavigateOptions = {
   /** Scroll to the top of the results when they arrive (a page change). */
   toResults?: boolean;
+  /**
+   * Move focus to the results' section when they arrive, if it was lost: for a control that the change itself
+   * removes — the no-results „clear search" link (D20-A1).
+   */
+  focusResults?: boolean;
   /** The state the href leads to, shown by the controls while the navigation is on its way. */
   optimistic?: SearchProductsFilters;
 };
@@ -67,10 +73,12 @@ export function CatalogueNavigation({ children }: { children: ReactNode }) {
   const [optimistic, setOptimistic] =
     useOptimistic<SearchProductsFilters | null>(null);
   const scrollWhenDone = useRef(false);
+  const focusWhenDone = useRef(false);
 
   const navigate = useCallback(
     (href: string, options?: NavigateOptions) => {
       scrollWhenDone.current = options?.toResults ?? false;
+      focusWhenDone.current = options?.focusResults ?? false;
       startTransition(() => {
         setOptimistic(options?.optimistic ?? null);
         navigateTable(router, href);
@@ -80,9 +88,15 @@ export function CatalogueNavigation({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (pending || !scrollWhenDone.current) return;
-    scrollWhenDone.current = false;
-    document.getElementById(RESULTS_ID)?.scrollIntoView({ block: "start" });
+    if (pending) return;
+    if (scrollWhenDone.current) {
+      scrollWhenDone.current = false;
+      document.getElementById(RESULTS_ID)?.scrollIntoView({ block: "start" });
+    }
+    if (focusWhenDone.current) {
+      focusWhenDone.current = false;
+      focusIfLost(() => byId(RESULTS_ID));
+    }
   }, [pending]);
 
   const value = useMemo(
@@ -113,7 +127,7 @@ export function useCatalogueUrl(): {
   hrefFor: (filters: SearchProductsFilters) => string;
   go: (
     filters: SearchProductsFilters,
-    options?: { toResults?: boolean },
+    options?: { toResults?: boolean; focusResults?: boolean },
   ) => void;
 } {
   const pathname = usePathname();
@@ -189,12 +203,27 @@ export function FilterLink({
   );
 }
 
-/** The no-results action: the catalogue without the query and without filters (the sort stays). */
+/**
+ * The no-results action: the catalogue without the query and without filters (the sort stays). The link goes
+ * with the empty state it stands in, so focus moves to the results' section when they arrive.
+ */
 export function ClearSearchLink(
   props: Omit<ComponentProps<typeof FilterLink>, "to">,
 ) {
-  const { filters } = useCatalogueUrl();
-  return <FilterLink {...props} to={clearSearch(filters)} />;
+  const { filters, hrefFor, go } = useCatalogueUrl();
+  const to = clearSearch(filters);
+  return (
+    <Link
+      {...props}
+      {...TABLE_LINK}
+      href={hrefFor(to)}
+      onClick={(event) => {
+        if (!isPlainClick(event)) return;
+        event.preventDefault();
+        go(to, { focusResults: true });
+      }}
+    />
+  );
 }
 
 /** The results, or — while a change is on its way — `skeleton` in their place. */

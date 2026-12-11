@@ -31,12 +31,21 @@ import type { ProductDetail } from "@/lib/schemas/search";
 import { cn } from "@/lib/utils";
 import { CompareRemove } from "./compare-remove";
 
-/** The first column (the row's name): 112 px, pinned while the products scroll under it. */
+/**
+ * The first column (the row's name), pinned while the products scroll under it: 112 px, and 88 px below `md` —
+ * with the product columns' 118 px that is 88 + 2 × 118 = 324 px, so a 360 px phone (a 326 px frame) shows two
+ * products at once (D20-A1, F22).
+ */
 export const COMPARE_LABEL_COLUMN =
-  "sticky left-0 z-10 w-28 min-w-28 max-w-28 border-r border-border";
-/** A product's column: never narrower than 148 px. */
-export const COMPARE_PRODUCT_COLUMN = "min-w-37";
-const CELL = "border-t border-border px-3 py-3 text-left align-top";
+  "sticky left-0 z-10 w-22 min-w-22 max-w-22 border-r border-border md:w-28 md:min-w-28 md:max-w-28";
+/** A product's column: never narrower than 148 px (118 px below `md`). */
+export const COMPARE_PRODUCT_COLUMN = "min-w-[7.375rem] md:min-w-37";
+/** A cell's side padding: 12 px, 8 px below `md` (the narrow columns need the room). The skeleton uses it too. */
+export const COMPARE_CELL_X = "px-2 md:px-3";
+const CELL = cn(
+  COMPARE_CELL_X,
+  "border-t border-border py-3 text-left align-top",
+);
 
 type Attribute = ProductDetail["attributes"][number];
 
@@ -173,7 +182,11 @@ export function CompareTable({ products }: { products: ProductDetail[] }) {
             <tr>
               <th
                 scope="col"
-                className={cn(COMPARE_LABEL_COLUMN, "bg-surface px-3 py-3")}
+                className={cn(
+                  COMPARE_LABEL_COLUMN,
+                  COMPARE_CELL_X,
+                  "bg-surface py-3",
+                )}
               >
                 <span className="sr-only">
                   {t("catalogue.compare.rowHeader")}
@@ -185,7 +198,8 @@ export function CompareTable({ products }: { products: ProductDetail[] }) {
                   scope="col"
                   className={cn(
                     COMPARE_PRODUCT_COLUMN,
-                    "bg-surface px-3 py-3 text-left align-top font-medium",
+                    COMPARE_CELL_X,
+                    "bg-surface py-3 text-left align-top font-medium",
                   )}
                 >
                   <ProductImage

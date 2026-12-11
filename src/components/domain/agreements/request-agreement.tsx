@@ -13,10 +13,15 @@
  * also what stops a second request. If the server says the page was stale (a colleague already asked: 409
  * AGREEMENT_ALREADY_OPEN; the supplier is gone: 404) the dialog closes, the reason stays in a toast until it
  * is dismissed, and the page is read again. Any other failure is shown inside the dialog.
+ *
+ * In both of those cases the button that opened the dialog is gone on the new page, so the dialog returns focus
+ * to something near it that stays (`focusAfterClose`, D20-A1): in the cart the supplier's available purchase mode,
+ * on the product page the contract section (`data-focus-after`), else the page's heading.
  */
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { pageHeading } from "@/components/domain/focus-targets";
 import { Field } from "@/components/domain/form/field";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { notify } from "@/components/domain/toaster";
@@ -28,6 +33,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -52,8 +58,19 @@ export function RequestAgreement({
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<AgreementErrorKey | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  /** Looked up now, while the button is still there: the new page may arrive before the dialog has closed. */
+  const survivor = () => {
+    const near =
+      button.current
+        ?.closest('[role="radiogroup"]')
+        ?.querySelector<HTMLElement>('[role="radio"]:not(:disabled)') ??
+      button.current?.closest<HTMLElement>("[data-focus-after]");
+    return () => (near?.isConnected ? near : pageHeading());
+  };
   const { submit, pending } = useActionSubmit(requestAgreementAction, {
     onSuccess() {
+      focusAfterClose(survivor());
       setOpen(false);
       setNote("");
       notify.success(t("agreements.request.sent", { name: supplierName }));
@@ -62,6 +79,7 @@ export function RequestAgreement({
     onFailure(failure) {
       const { key, stale } = agreementFailure(failure);
       if (stale) {
+        focusAfterClose(survivor());
         setOpen(false);
         notify.error(t(key));
         router.refresh();
@@ -85,7 +103,7 @@ export function RequestAgreement({
 
   return (
     <>
-      <Button type="button" onClick={() => change(true)}>
+      <Button ref={button} type="button" onClick={() => change(true)}>
         {t("agreements.request.button")}
       </Button>
       <Dialog open={open} onOpenChange={change}>

@@ -17,7 +17,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Field } from "@/components/domain/form/field";
-import { byId } from "@/components/domain/focus-targets";
+import { subOrderHeading } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
 import { useLast } from "@/components/domain/use-last";
 import { Button } from "@/components/ui/button";
@@ -93,11 +93,7 @@ function CancelForm({
       );
       // A cancelled sub-order offers no buttons: focus goes to its card's heading (buyer, admin) or to the
       // panel's title (supplier).
-      focusAfterClose(
-        () =>
-          byId(`sub-order-${target.subOrderId}`) ??
-          document.querySelector<HTMLElement>('[data-slot="sheet-title"]'),
-      );
+      focusAfterClose(() => subOrderHeading(target.subOrderId));
       onClose();
       onDone();
       return;

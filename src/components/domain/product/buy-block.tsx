@@ -46,6 +46,9 @@ function ContractBlock({
     <section
       aria-label={t("title")}
       data-slot="product-contract"
+      // Takes the focus when „Zatražite ugovor" is replaced by „Zahtjev poslat." (RequestAgreement).
+      data-focus-after=""
+      tabIndex={-1}
       className="flex flex-col items-start gap-2 border-t border-border pt-4"
     >
       {agreement.status === "none" ? null : (

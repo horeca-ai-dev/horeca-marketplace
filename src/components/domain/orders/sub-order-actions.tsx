@@ -18,10 +18,17 @@
  * both update); the buttons stay disabled until the new page is there. A stale page (409 / 404) shows the text in a
  * toast that stays and is read again too. Other failures are shown under the buttons. A ref, not only `disabled`,
  * stops a second request from a double click.
+ *
+ * A step removes its own button (the next step's button, or none, takes its place): when the buttons are enabled
+ * again, focus goes to the step button that is there now, else to the sub-order's heading (`focusIfLost`, D20-A1).
  */
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import {
+  focusIfLost,
+  subOrderHeading,
+} from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import { loadPage } from "@/lib/auth/load-page";
@@ -65,12 +72,28 @@ export function SubOrderActions({
   const [refreshing, startRefresh] = useTransition();
   const [message, setMessage] = useState<TransitionErrorKey | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+
+  const locked = running !== null || refreshing;
+
+  // After a step, once the buttons are enabled again — the page has been read again, or the step failed and
+  // its button is back (a browser drops the focus of a button that gets disabled).
+  useEffect(() => {
+    if (locked || !refocus.current) return;
+    refocus.current = false;
+    focusIfLost(
+      () =>
+        container.current?.querySelector<HTMLElement>(
+          "button[data-step]:not(:disabled)",
+        ) ?? subOrderHeading(subOrderId),
+    );
+  }, [locked, subOrderId]);
 
   const buttons = subOrderButtonsOf(state, side);
   if (buttons.length === 0) return null;
   const blocked = buttons.find((button) => button.blockedBy !== null);
   const blockedId = `${id}-blocked`;
-  const locked = running !== null || refreshing;
   const wording = side === "supplier" ? "supplier" : "part";
 
   const refresh = () => startRefresh(() => router.refresh());
@@ -78,6 +101,7 @@ export function SubOrderActions({
   async function run(event: Step) {
     if (busy.current) return;
     busy.current = true;
+    refocus.current = true;
     setRunning(event);
     setMessage(null);
     const result = await transitionSubOrderAction({ subOrderId, event }).catch(
@@ -104,6 +128,7 @@ export function SubOrderActions({
 
   return (
     <div
+      ref={container}
       data-slot="sub-order-actions"
       className={cn("flex flex-col gap-2", className)}
     >
@@ -130,6 +155,7 @@ export function SubOrderActions({
               key={event}
               type="button"
               variant="primary"
+              data-step={event}
               disabled={locked || blockedBy !== null}
               aria-describedby={blockedBy !== null ? blockedId : undefined}
               onClick={() => void run(event)}
