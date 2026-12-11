@@ -9,13 +9,18 @@
  *   commission screen.
  * - As the table narrows, "Grad" goes first (`low`), then the contact e-mail (`medium`). Stacked rows (< 768 px):
  *   the name, then tax ID and status.
- * - No button here: the view's one green button ("Kreirajte dobavljača") is in the page header.
+ * - With rows there is no button here: the view's one green button ("Kreirajte dobavljača") is in the page header.
+ *   With no suppliers at all the empty state has it instead (the page leaves it out of the header then), so the
+ *   next step is where the reader is looking and the view still has one green button.
  */
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
 import { DataTable } from "@/components/domain/data-table/data-table";
 import { EmptyState } from "@/components/domain/empty-state";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
+import { Button } from "@/components/ui/button";
+import { ADMIN_NEW_SUPPLIER_PATH } from "@/lib/admin/suppliers";
 import type { SupplierListRow } from "@/lib/schemas/supplier";
 
 /** A row as the table shows it: `created` is the date, already formatted by the page. */
@@ -29,6 +34,7 @@ export function SuppliersTable({
   pagination: { page: number; pageSize: number; total: number };
 }) {
   const t = useTranslations("adminSuppliers.table");
+  const tSuppliers = useTranslations("adminSuppliers");
 
   const col = dataTableColumns<SupplierRowView>();
   const columns = col.columns([
@@ -38,10 +44,7 @@ export function SuppliersTable({
     }),
     col.accessor("taxId", {
       header: t("columns.taxId"),
-      cell: ({ getValue }) => (
-        <span className="tabular-nums">{getValue()}</span>
-      ),
-      meta: { mobile: "meta" },
+      meta: { mobile: "meta", numeric: true },
     }),
     col.accessor("city", {
       header: t("columns.city"),
@@ -60,10 +63,7 @@ export function SuppliersTable({
     }),
     col.accessor("created", {
       header: t("columns.created"),
-      cell: ({ getValue }) => (
-        <span className="tabular-nums">{getValue()}</span>
-      ),
-      meta: { mobile: "hidden" },
+      meta: { mobile: "hidden", numeric: true },
     }),
   ]);
 
@@ -75,7 +75,16 @@ export function SuppliersTable({
       getRowId={(row) => row.supplierId}
       rowLabel={(row) => row.legalName}
       density="compact"
-      empty={<EmptyState message={t("empty")} />}
+      empty={
+        <EmptyState
+          message={t("empty")}
+          action={
+            <Button asChild variant="primary">
+              <Link href={ADMIN_NEW_SUPPLIER_PATH}>{tSuppliers("create")}</Link>
+            </Button>
+          }
+        />
+      }
       pagination={pagination}
     />
   );

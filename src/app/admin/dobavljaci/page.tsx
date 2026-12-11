@@ -48,11 +48,14 @@ export default async function AdminSuppliersPage({
         title={t("nav.admin.suppliers")}
         description={t("adminSuppliers.description")}
         action={
-          <Button asChild>
-            <Link href={ADMIN_NEW_SUPPLIER_PATH}>
-              {t("adminSuppliers.create")}
-            </Link>
-          </Button>
+          // With no suppliers yet the table's empty state carries this button: one green button per view.
+          list.total > 0 ? (
+            <Button asChild variant="primary">
+              <Link href={ADMIN_NEW_SUPPLIER_PATH}>
+                {t("adminSuppliers.create")}
+              </Link>
+            </Button>
+          ) : null
         }
       />
       <SuppliersTable
