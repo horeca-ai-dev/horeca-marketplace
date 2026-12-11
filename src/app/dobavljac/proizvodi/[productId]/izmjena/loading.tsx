@@ -2,5 +2,5 @@
 import { ProductFormSkeleton } from "@/app/dobavljac/proizvodi/form-skeleton";
 
 export default function Loading() {
-  return <ProductFormSkeleton />;
+  return <ProductFormSkeleton status />;
 }

@@ -6,7 +6,7 @@ import {
   FilterBarSkeleton,
   PageSkeleton,
 } from "@/components/domain/page-skeleton";
-import { TOOLBAR_WIDTH } from "./toolbar-layout";
+import { TOOLBAR_FIELD, TOOLBAR_WIDTH } from "./toolbar-layout";
 
 export default function Loading() {
   return (
@@ -15,8 +15,8 @@ export default function Loading() {
       toolbar={
         <FilterBarSkeleton
           fields={[
-            { width: TOOLBAR_WIDTH.status },
-            { width: TOOLBAR_WIDTH.paymentStatus },
+            { width: TOOLBAR_WIDTH.status, className: TOOLBAR_FIELD },
+            { width: TOOLBAR_WIDTH.paymentStatus, className: TOOLBAR_FIELD },
           ]}
         />
       }

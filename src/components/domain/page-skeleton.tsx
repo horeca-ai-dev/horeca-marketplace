@@ -39,21 +39,53 @@ export const FILTER_FIELD = "flex flex-col gap-1";
 /**
  * The skeleton of a filter bar. `fields` are the controls' width classes, left to right; `label: false`
  * for a control without its own label — the search button, which sits on the controls' line 8 px after
- * its input (the search form's own gap), not 16 px.
+ * its input (the search form's own gap), not 16 px. `className` is for a field that is not as wide as its
+ * control at every width (the admin's order filters grow below `md`): the same class as the real field.
  */
 export function FilterBarSkeleton({
   fields,
 }: {
-  fields: readonly { width: string; label?: boolean }[];
+  fields: readonly { width: string; label?: boolean; className?: string }[];
 }) {
   return (
     <div className={FILTER_BAR}>
-      {fields.map(({ width, label = true }, i) => (
-        <div key={i} className={cn(FILTER_FIELD, !label && "-ml-2")}>
+      {fields.map(({ width, label = true, className }, i) => (
+        <div key={i} className={cn(FILTER_FIELD, !label && "-ml-2", className)}>
           {label ? <Skeleton className="h-5 w-20" /> : null}
           <Skeleton className={cn("h-(--control-h)", width)} />
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The height of a line that holds a text link (text-link.ts): the link is 24 px high, 44 px on touch — not the
+ * 20 px of the small text around it. For the skeleton of a back link or a link under a table.
+ */
+export const LINK_LINE = "h-6 pointer-coarse:h-11";
+
+/** A section heading (h2, `text-xl`): its line is 30 px. */
+export const SECTION_HEADING = "h-7.5";
+
+/**
+ * One form field as Field / TextField draw it: the label (20 px line), the optional help line, the control —
+ * each 4 px apart — and the always-present (empty) error region, which takes one more 4 px gap.
+ */
+export function FieldSkeleton({
+  help = false,
+  control = "h-(--control-h)",
+}: {
+  help?: boolean;
+  /** The control's height class (a textarea: `h-24`). */
+  control?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Skeleton className="h-5 w-32" />
+      {help ? <Skeleton className="h-5 w-full max-w-64" /> : null}
+      <Skeleton className={cn(control, "w-full")} />
+      <div />
     </div>
   );
 }

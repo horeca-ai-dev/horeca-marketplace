@@ -1,6 +1,7 @@
 /**
  * Loading state of the buyer's product page (DESIGN.md → States, "Loading"), in ProductDetailView's layout: the
- * breadcrumb line, the square photo, the buy block and the start of the specification.
+ * breadcrumb line, the square photo, the buy block (with the „Uporedite" line and the compare status under
+ * the add area) and the start of the specification.
  *
  * Only what every product has is drawn: thumbnails, "Vaša cijena", volume tiers, the contract block and the
  * description exist for some products only, so the page can still grow under the photo and the buy block when it
@@ -50,10 +51,20 @@ export function ProductDetailSkeleton() {
             </div>
             <Skeleton className="mt-2 h-4 w-64" />
           </div>
+          {/* „Uporedite" (one control high) and the compare status (one control high; two and 4 px below `md`,
+              where the sentence and „Poništite izbor" take two rows — CompareStatus). */}
+          <div>
+            <div className="flex h-(--control-h) items-center">
+              <Skeleton className="h-5 w-28" />
+            </div>
+            <div className="flex h-(--control-h) items-center max-md:h-[calc(var(--control-h)*2+0.25rem)] max-md:items-start">
+              <Skeleton className="h-5 w-full max-w-72" />
+            </div>
+          </div>
         </div>
       </div>
       <div className="mt-12">
-        <Skeleton className="mb-4 h-7 w-40" />
+        <Skeleton className="mb-4 h-7.5 w-40" />
         <div className="max-w-3xl border-t border-border">
           {Array.from({ length: SPECIFICATION_ROWS }, (_, i) => (
             <div

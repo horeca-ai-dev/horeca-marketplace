@@ -7,8 +7,10 @@
  * - A buyer price is never edited (ADR 017): a correction is delete + add, and the dialog says so.
  * - The buyers offered are the supplier's ACTIVE contracts, read by the page; the domain checks again (409
  *   BUYER_PRICE_AGREEMENT_REQUIRED). Without one the add button is off and the reason is next to it.
- * - The table is short and has no sorting or paging, so nothing is kept in the URL. Its frame is the tables'
- *   one frame, also when empty. Amounts and dates stack: right-aligned, tabular figures.
+ * - The table is a DataTable without sorting, paging or rows that open, so nothing is kept in the URL. Where its
+ *   frame is narrower than 768 px (a phone; also a small laptop next to the sidebar) it becomes stacked rows —
+ *   buyer, then price, the two dates with their names and the state, then „Obrišite" — instead of scrolling
+ *   sideways (D20-A1, F16). Amounts and dates: right-aligned, tabular figures.
  * - The dialog's submit is the dialog's one green button (as LedgerDialog); the button that opens it is
  *   secondary. The destructive button exists only in the confirmation.
  * - Overlap and "no contract" stay inside the dialog; a stale page (the product archived, the price already
@@ -18,12 +20,16 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { dataTableColumns } from "@/components/domain/data-table/columns";
+import {
+  DataTable,
+  StackedLabel,
+} from "@/components/domain/data-table/data-table";
 import { EmptyState } from "@/components/domain/empty-state";
 import { Field } from "@/components/domain/form/field";
 import { TextField } from "@/components/domain/form/text-field";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { MoneyText } from "@/components/domain/money-text";
-import { TABLE_FRAME } from "@/components/domain/page-skeleton";
 import { ToneBadge } from "@/components/domain/status-badge/tone-badge";
 import { TEXT_LINK } from "@/components/domain/text-link";
 import { byId } from "@/components/domain/focus-targets";
@@ -45,14 +51,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatIsoDate } from "@/lib/pricing/display";
 import {
   notLowerThanBase,
@@ -75,8 +73,6 @@ const STATE_TONE = {
   upcoming: "progress",
   ended: "neutral",
 } as const satisfies Record<BuyerPriceState, string>;
-
-const END = "text-right tabular-nums";
 
 function Spinner() {
   return (
@@ -112,6 +108,59 @@ export function BuyerPrices({
   const [toDelete, setToDelete] = useState<BuyerPriceView | null>(null);
   const noBuyers = buyers.length === 0;
 
+  const col = dataTableColumns<BuyerPriceView>();
+  const columns = col.columns([
+    col.accessor("buyerName", {
+      header: t("products.prices.buyerPrices.columns.buyer"),
+      cell: (cell) => <span className="font-medium">{cell.getValue()}</span>,
+      meta: { mobile: "title" },
+    }),
+    col.accessor("unitPriceCents", {
+      header: t("products.prices.buyerPrices.columns.price"),
+      cell: (cell) => <MoneyText cents={BigInt(cell.getValue())} tabular />,
+      meta: { align: "end", mobile: "meta" },
+    }),
+    // In stacked rows a bare date says nothing: each carries its column's name.
+    col.accessor("validFrom", {
+      header: t("products.prices.buyerPrices.columns.validFrom"),
+      cell: (cell) => (
+        <>
+          <StackedLabel>
+            {t("products.prices.buyerPrices.columns.validFrom")}
+          </StackedLabel>
+          {formatIsoDate(cell.getValue())}
+        </>
+      ),
+      meta: { align: "end", mobile: "meta" },
+    }),
+    col.accessor("validTo", {
+      header: t("products.prices.buyerPrices.columns.validTo"),
+      cell: (cell) => {
+        const validTo = cell.getValue();
+        return (
+          <>
+            <StackedLabel>
+              {t("products.prices.buyerPrices.columns.validTo")}
+            </StackedLabel>
+            {validTo === null
+              ? t("products.prices.buyerPrices.openEnded")
+              : formatIsoDate(validTo)}
+          </>
+        );
+      },
+      meta: { align: "end", mobile: "meta" },
+    }),
+    col.accessor("state", {
+      header: t("products.prices.buyerPrices.columns.state"),
+      cell: (cell) => (
+        <ToneBadge tone={STATE_TONE[cell.getValue()]}>
+          {t(`products.prices.buyerPrices.state.${cell.getValue()}`)}
+        </ToneBadge>
+      ),
+      meta: { mobile: "meta" },
+    }),
+  ]);
+
   return (
     <section aria-labelledby="buyer-prices" className="flex flex-col gap-4">
       <div>
@@ -122,83 +171,34 @@ export function BuyerPrices({
           {t("products.prices.buyerPrices.description")}
         </p>
       </div>
-      <div className={TABLE_FRAME}>
-        {prices.length === 0 ? (
-          <EmptyState message={t("products.prices.buyerPrices.empty")} />
-        ) : (
-          <Table aria-labelledby="buyer-prices">
-            <TableHeader>
-              <TableRow>
-                <TableHead>
-                  {t("products.prices.buyerPrices.columns.buyer")}
-                </TableHead>
-                <TableHead className="text-right">
-                  {t("products.prices.buyerPrices.columns.price")}
-                </TableHead>
-                <TableHead className="text-right">
-                  {t("products.prices.buyerPrices.columns.validFrom")}
-                </TableHead>
-                <TableHead className="text-right">
-                  {t("products.prices.buyerPrices.columns.validTo")}
-                </TableHead>
-                <TableHead>
-                  {t("products.prices.buyerPrices.columns.state")}
-                </TableHead>
-                {readOnly ? null : (
-                  <TableHead>
-                    <span className="sr-only">
-                      {t("products.prices.buyerPrices.columns.actions")}
-                    </span>
-                  </TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {prices.map((price) => (
-                <TableRow key={price.id} className="h-(--row-h-compact)">
-                  <TableCell className="font-medium">
-                    {price.buyerName}
-                  </TableCell>
-                  <TableCell>
-                    <MoneyText cents={BigInt(price.unitPriceCents)} tabular />
-                  </TableCell>
-                  <TableCell className={END}>
-                    {formatIsoDate(price.validFrom)}
-                  </TableCell>
-                  <TableCell className={END}>
-                    {price.validTo === null
-                      ? t("products.prices.buyerPrices.openEnded")
-                      : formatIsoDate(price.validTo)}
-                  </TableCell>
-                  <TableCell>
-                    <ToneBadge tone={STATE_TONE[price.state]}>
-                      {t(`products.prices.buyerPrices.state.${price.state}`)}
-                    </ToneBadge>
-                  </TableCell>
-                  {readOnly ? null : (
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label={t(
-                          "products.prices.buyerPrices.deleteLabel",
-                          {
-                            buyer: price.buyerName,
-                            from: formatIsoDate(price.validFrom),
-                          },
-                        )}
-                        onClick={() => setToDelete(price)}
-                      >
-                        {t("products.prices.buyerPrices.delete")}
-                      </Button>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+      <DataTable
+        caption={t("products.prices.buyerPrices.title")}
+        columns={columns}
+        data={prices}
+        getRowId={(price) => price.id}
+        rowLabel={(price) => price.buyerName}
+        density="compact"
+        rowAction={
+          readOnly
+            ? undefined
+            : (price) => (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={t("products.prices.buyerPrices.deleteLabel", {
+                    buyer: price.buyerName,
+                    from: formatIsoDate(price.validFrom),
+                  })}
+                  onClick={() => setToDelete(price)}
+                  // In stacked rows the button starts at the row's text, not 16 px after it.
+                  className="@max-[48rem]:-ml-4"
+                >
+                  {t("products.prices.buyerPrices.delete")}
+                </Button>
+              )
+        }
+        empty={<EmptyState message={t("products.prices.buyerPrices.empty")} />}
+      />
       {readOnly ? null : (
         <div className="flex flex-col items-start gap-2">
           <Button

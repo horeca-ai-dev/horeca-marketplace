@@ -9,7 +9,9 @@ import {
   CART_LAYOUT,
   CART_SUMMARY,
 } from "@/components/domain/cart/cart-page-view";
+import { LINK_LINE } from "@/components/domain/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 function GroupSkeleton() {
   return (
@@ -57,9 +59,11 @@ export default function Loading() {
         <div className={CART_SUMMARY}>
           <Skeleton className="h-[26px] w-40" />
           <div className="mt-3 flex flex-col gap-2">
+            {/* The location: label, select, the address, and the „manage locations" link's line. */}
             <Skeleton className="h-5 w-32" />
             <Skeleton className="h-(--control-h) w-full" />
             <Skeleton className="h-5 w-full" />
+            <Skeleton className={cn(LINK_LINE, "w-40")} />
           </div>
           <div className="mt-4 flex flex-col gap-1 border-t border-border pt-4">
             <Skeleton className="h-5 w-full" />

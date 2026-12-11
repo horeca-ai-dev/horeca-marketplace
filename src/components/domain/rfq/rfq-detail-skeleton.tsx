@@ -5,7 +5,11 @@
  */
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { PageHeaderSkeleton } from "@/components/domain/page-skeleton";
+import {
+  LINK_LINE,
+  PageHeaderSkeleton,
+} from "@/components/domain/page-skeleton";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function RfqDetailSkeleton({
@@ -32,7 +36,8 @@ export function RfqDetailSkeleton({
           wide ? "flex flex-col gap-8" : "flex max-w-3xl flex-col gap-8"
         }
       >
-        <Skeleton className="h-5 w-40" />
+        {/* The back link: a text link's line. */}
+        <Skeleton className={cn(LINK_LINE, "w-40")} />
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-2">
             {Array.from({ length: facts }, (_, i) => (
