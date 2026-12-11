@@ -12,17 +12,10 @@
  * commission entry in the ledger. Same kind of leftover as direct-order.spec.ts. The card (platform) accept is not
  * driven here: it needs the gateway's hosted page (manual test script).
  */
-import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS, pageAs } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { ACCOUNTS, pageAs, toast } from "./helpers";
 
 const SUPPLIER = "Gastro Oprema d.o.o.";
-
-/**
- * A toast's visible text. The toast is in the page twice — its description and a screen-reader live region
- * ("Notification …") — so a toast is always looked up by its description, never with a page-wide getByText.
- */
-const toast = (page: Page, text: string | RegExp) =>
-  page.locator('[data-slot="toast-description"]').filter({ hasText: text });
 
 test("a buyer sends an RFQ, the invited supplier quotes, the buyer accepts directly", async ({
   browser,
@@ -135,7 +128,10 @@ test("a buyer sends an RFQ, the invited supplier quotes, the buyer accepts direc
   const orderNumber = (await orderLink.textContent()) ?? "";
   await orderLink.click();
   await expect(buyer).toHaveURL(/\/kupac\/porudzbine\?open=[0-9a-f-]{36}$/);
-  await expect(buyer.getByText(orderNumber).first()).toBeVisible();
+  // In the order's panel: the "order created" toast carries the number too and may still be on screen.
+  await expect(
+    buyer.getByRole("dialog").getByText(orderNumber).first(),
+  ).toBeVisible();
 
   // ── The supplier sees what became of its quote. ──
   await supplier.reload();

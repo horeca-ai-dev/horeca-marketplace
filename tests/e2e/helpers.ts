@@ -33,6 +33,16 @@ export async function pageAs(browser: Browser, email: string): Promise<Page> {
   return page;
 }
 
+/**
+ * A toast, by its visible text. A toast is in the page twice — its description and a screen-reader live region
+ * ("Notification …") — so a page-wide `getByText` of its text matches two elements whenever both are there
+ * (a strict mode violation that depends on timing). A toast is always looked up through this helper; an
+ * assertion on page text that a toast can also contain is scoped to its region (a dialog, a row) instead.
+ * Only for what `notify` shows: the add-to-cart confirmation, for one, is the cart drawer's text (addToCart).
+ */
+export const toast = (page: Page, text: string | RegExp) =>
+  page.locator('[data-slot="toast-description"]').filter({ hasText: text });
+
 /** Starts from an empty cart, whatever an earlier run (or a person) left in it. */
 export async function emptyCart(page: Page) {
   await page.goto("/kupac/korpa");
@@ -50,5 +60,8 @@ export async function addToCart(page: Page, product: string) {
   await page
     .getByRole("button", { name: `Dodajte u korpu: ${product}` })
     .click();
-  await expect(page.getByText(`Dodato u korpu: ${product}`)).toBeVisible();
+  // Not a toast: the cart drawer opens and its description names the product (CartDrawer) — one element.
+  await expect(
+    page.getByRole("dialog").getByText(`Dodato u korpu: ${product}`),
+  ).toBeVisible();
 }
