@@ -66,4 +66,7 @@ RFQ and its own quote, the platform reads, the worker reads.
 - New 409 reasons: `RFQ_CLOSED`, `RFQ_QUOTES_DUE_PASSED`, `RFQ_QUOTE_ALREADY_SUBMITTED`, `RFQ_QUOTE_NOT_OPEN`,
   `RFQ_QUOTE_EXPIRED`.
 - An RFQ order line has no product: the order screens already show lines from their snapshots only (rule 8).
+- An RFQ sub-order is not sent to the supplier's order API (its line is no catalogue product, and the quote is the
+  supplier's commitment): once ready (direct, or its card part paid), the `supplier.submit` job marks it `accepted`
+  without calling the API (S5-B2).
 - README → Known limitations (at the freeze): one item per RFQ, no edit / withdraw, no e-mails, no inviting later.

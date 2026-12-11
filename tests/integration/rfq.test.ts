@@ -1,14 +1,16 @@
 /**
  * Stretch S5 RFQ services (S5-B1 part 3, ADR 019) against a real, migrated Postgres with RLS on: what is stored, who
  * sees what (the buyer everything of its own, an invited supplier only its own quote, nobody else anything), the
- * refusals (policy, input, dates, location, suppliers, suspended, closed, last day passed, a second quote) and closing.
+ * refusals (policy, input, dates, location, suppliers, suspended, closed, last day passed, a second quote), closing, and
+ * accepting a quote (S5-B2): the order it places, its money, its refusals, and the submission without the supplier API.
  *
  *   Buyers:    Hotel (active contract with Alfa; a location + an archived one) · Cafe (its own location)
- *   Suppliers: Alfa (owner, member) · Beta · Sigma (suspended) · Pendo (pending) · Self (the hotel's own company)
+ *   Suppliers: Alfa (owner, member; default commission) · Beta (commission 650 bps) · Sigma (suspended) ·
+ *              Pendo (pending) · Self (the hotel's own company)
  * The tests run in order: later ones use the RFQs and quotes of earlier ones.
  */
 import { randomBytes, randomInt } from "node:crypto";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -29,6 +31,14 @@ import {
   listRfqs,
   submitRfqQuote,
 } from "@/server/domain/rfq";
+import { commissionCents } from "@/server/domain/money";
+import { stopWebBoss } from "@/server/jobs/boss";
+import { processSupplierSubmit } from "@/server/jobs/supplier-submit";
+import type {
+  CreatePaymentRequest,
+  PaymentProvider,
+} from "@/server/payments/gateway-client";
+import { acceptRfqQuote, rfqOrderKey } from "@/server/rfq/accept-quote";
 
 const ownerPool = new Pool({ connectionString: env.DATABASE_MIGRATE_URL });
 const owner = drizzle(ownerPool, { schema });
@@ -121,6 +131,10 @@ beforeAll(async () => {
       contactEmail: `${id}@example.test`,
     })),
   );
+  await owner.insert(schema.supplierProfiles).values([
+    { organizationId: alfa, commissionOverrideBps: null },
+    { organizationId: beta, commissionOverrideBps: 650 },
+  ]);
   const addLocation = async (
     key: string,
     organizationId: string,
@@ -166,6 +180,34 @@ afterAll(async () => {
     orgIds.map((o) => sql`${o}`),
     sql`, `,
   );
+  // The orders the accepted quotes placed (and their jobs), before the quotes they name.
+  const mine = sql`select id from orders where buyer_org_id in (${ids})`;
+  const subs = sql`select id from sub_orders where order_id in (${mine})`;
+  await owner.execute(
+    sql`delete from pgboss.job where name in ('email.send', 'invoice.render', 'supplier.submit')
+        and (data->>'id' in (select id::text from orders where buyer_org_id in (${ids}))
+             or data->>'id' in (select id::text from sub_orders where buyer_org_id in (${ids}))
+             or data->>'subOrderId' in (select id::text from sub_orders where buyer_org_id in (${ids}))
+             or data->>'invoiceId' in (select id::text from proforma_invoices where buyer_org_id in (${ids})))`,
+  );
+  await owner.execute(
+    sql`delete from ledger_entries where sub_order_id in (${subs})`,
+  );
+  await owner.execute(
+    sql`delete from sub_order_events where sub_order_id in (${subs})`,
+  );
+  await owner.execute(
+    sql`delete from order_lines where sub_order_id in (${subs})`,
+  );
+  await owner.execute(
+    sql`delete from proforma_invoices where order_id in (${mine})`,
+  );
+  await owner.execute(
+    sql`delete from order_payments where order_id in (${mine})`,
+  );
+  await owner.execute(sql`delete from payments where order_id in (${mine})`);
+  await owner.execute(sql`delete from sub_orders where order_id in (${mine})`);
+  await owner.execute(sql`delete from orders where buyer_org_id in (${ids})`);
   await owner.execute(
     sql`delete from rfq_quotes where buyer_org_id in (${ids})`,
   );
@@ -181,6 +223,9 @@ afterAll(async () => {
   await owner.execute(
     sql`delete from buyer_locations where organization_id in (${ids})`,
   );
+  await owner.execute(
+    sql`delete from supplier_profiles where organization_id in (${ids})`,
+  );
   await owner
     .delete(orgProfiles)
     .where(inArray(orgProfiles.organizationId, orgIds));
@@ -189,6 +234,7 @@ afterAll(async () => {
     .where(inArray(schema.organization.id, orgIds));
   await owner.delete(schema.user).where(inArray(schema.user.id, userIds));
   await ownerPool.end();
+  await stopWebBoss(); // accepting a quote enqueues the order's jobs
   await closeDb();
 });
 
@@ -483,5 +529,295 @@ describe("closeRfq", () => {
     const rfq3 = await send(hotelOwner, { supplierOrgIds: [beta] });
     await as(hotelOwner, (tx) => closeRfq(tx, hotelOwner, { rfqId: rfq3.id }));
     expect(await conflictReason(quote(betaOwner, rfq3.id))).toBe("RFQ_CLOSED");
+  });
+});
+
+describe("acceptRfqQuote", () => {
+  /** A gateway that answers every new payment with a card page (the card payment after the commit). */
+  const paymentsAsked: CreatePaymentRequest[] = [];
+  const gateway: PaymentProvider = {
+    async createPayment(request) {
+      paymentsAsked.push(request);
+      return {
+        id: `gw_${request.reference.slice(0, 8)}`,
+        status: "requires_card",
+        amountCents: request.amountCents,
+        currency: "EUR",
+        reference: request.reference,
+        hostedUrl: `https://gateway.test/pay/${request.reference}`,
+        failureCode: null,
+        refundedCents: 0,
+        refunds: [],
+      };
+    },
+    async getPayment() {
+      return null;
+    },
+    async refundPayment() {
+      throw new Error("not used here");
+    },
+  };
+  const accept = (a: Actor, quoteId: string, mode: "direct" | "platform") =>
+    acceptRfqQuote(a, { quoteId, mode }, { provider: gateway });
+  const quoteOf = (detail: RfqDetail, supplier: string) =>
+    detail.quotes.find((q) => q.supplierOrgId === supplier)!;
+  const storedQuotes = (rfqId: string) =>
+    owner
+      .select({ supplier: rfqQuotes.supplierOrgId, status: rfqQuotes.status })
+      .from(rfqQuotes)
+      .where(eq(rfqQuotes.rfqId, rfqId));
+  const storedRfq = async (rfqId: string) =>
+    (
+      await owner
+        .select({ status: rfqRequests.status })
+        .from(rfqRequests)
+        .where(eq(rfqRequests.id, rfqId))
+    )[0]!.status;
+
+  let rfqA: RfqDetail; // Alfa + Beta quote; Beta's is accepted (platform)
+
+  beforeAll(async () => {
+    const sent = await send(hotelOwner, { title: "Kolica za room service" });
+    await quote(alfaOwner, sent.id);
+    await quote(betaOwner, sent.id, { unitPriceCents: 14_900 });
+    rfqA = await get(hotelOwner, sent.id);
+  });
+
+  it("a supplier, another buyer and the platform cannot accept (NotFound); a bad mode is 422", async () => {
+    const betaQuote = quoteOf(rfqA, beta).id;
+    for (const a of [betaOwner, cafeOwner, platform]) {
+      expect(await failure(accept(a, betaQuote, "platform"))).toBeInstanceOf(
+        NotFound,
+      );
+    }
+    expect(
+      await validationFields(
+        acceptRfqQuote(hotelOwner, {
+          quoteId: betaQuote,
+          mode: "cash" as "platform",
+        }),
+      ),
+    ).toEqual(["mode"]);
+  });
+
+  it("refuses direct without an active contract and changes nothing", async () => {
+    expect(
+      await conflictReason(
+        accept(hotelOwner, quoteOf(rfqA, beta).id, "direct"),
+      ),
+    ).toBe("AGREEMENT_STATE_INVALID");
+    expect(await storedRfq(rfqA.id)).toBe("open");
+    expect((await storedQuotes(rfqA.id)).map((q) => q.status)).toEqual([
+      "submitted",
+      "submitted",
+    ]);
+  });
+
+  it("places a platform order with the quote's price: one line, commission, ledger, pro-forma, card payment", async () => {
+    const betaQuote = quoteOf(rfqA, beta);
+    const order = await accept(hotelMember, betaQuote.id, "platform");
+    // 10 × 149.00 € net, 21 % VAT.
+    expect(order).toMatchObject({
+      netCents: 149_000,
+      vatCents: 31_290,
+      grossCents: 180_290,
+      platformGrossCents: 180_290,
+      directGrossCents: 0,
+    });
+    expect(order.subOrders).toEqual([
+      expect.objectContaining({
+        supplierOrgId: beta,
+        supplierName: `Firma ${beta}`,
+        mode: "platform",
+        grossCents: 180_290,
+      }),
+    ]);
+    expect(order.paymentRedirectUrl).toMatch(/^https:\/\/gateway\.test\/pay\//);
+    expect(paymentsAsked.at(-1)?.amountCents).toBe(180_290);
+
+    const [stored] = await owner
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.id, order.id));
+    expect(stored).toMatchObject({
+      source: "rfq",
+      rfqQuoteId: betaQuote.id,
+      idempotencyKey: rfqOrderKey(betaQuote.id),
+      placedByUserId: hotelMember.userId,
+    });
+    const subId = order.subOrders[0]!.id;
+    const lines = await owner
+      .select()
+      .from(schema.orderLines)
+      .where(eq(schema.orderLines.subOrderId, subId));
+    expect(lines).toEqual([
+      expect.objectContaining({
+        productId: null,
+        priceSource: "rfq",
+        sku: rfqA.number,
+        name: "Kolica za room service",
+        unit: "piece",
+        quantity: 10,
+        unitPriceCents: 14_900,
+        vatRateBps: 2100,
+        lineNetCents: 149_000,
+        lineVatCents: 31_290,
+        lineGrossCents: 180_290,
+      }),
+    ]);
+    const [sub] = await owner
+      .select()
+      .from(schema.subOrders)
+      .where(eq(schema.subOrders.id, subId));
+    expect(sub).toMatchObject({ commissionBps: 650 });
+    const commission = commissionCents(149_000, 650);
+    expect(sub!.commissionCents).toBe(commission);
+    const ledger = await owner
+      .select({
+        type: schema.ledgerEntries.type,
+        amountCents: schema.ledgerEntries.amountCents,
+      })
+      .from(schema.ledgerEntries)
+      .where(eq(schema.ledgerEntries.subOrderId, subId));
+    expect(ledger).toEqual(
+      expect.arrayContaining([
+        { type: "sale", amountCents: 180_290 },
+        { type: "commission", amountCents: -commission },
+      ]),
+    );
+    expect(ledger).toHaveLength(2);
+    const proformas = await owner
+      .select({ grossCents: schema.proformaInvoices.grossCents })
+      .from(schema.proformaInvoices)
+      .where(eq(schema.proformaInvoices.orderId, order.id));
+    expect(proformas).toEqual([{ grossCents: 180_290 }]);
+
+    // The RFQ is closed, Beta's quote accepted, Alfa's rejected — and the buyer's detail links the order.
+    const after = await get(hotelOwner, rfqA.id);
+    expect(after).toMatchObject({
+      status: "closed",
+      order: { id: order.id, number: order.number },
+    });
+    expect(quoteOf(after, beta).state).toBe("accepted");
+    expect(quoteOf(after, alfa).state).toBe("rejected");
+    expect(after.quotes.every((q) => q.acceptModes.length === 0)).toBe(true);
+  });
+
+  it("accepting again, or the rejected quote, is 409 RFQ_QUOTE_NOT_OPEN — still one order", async () => {
+    for (const supplier of [beta, alfa]) {
+      expect(
+        await conflictReason(
+          accept(hotelOwner, quoteOf(rfqA, supplier).id, "platform"),
+        ),
+      ).toBe("RFQ_QUOTE_NOT_OPEN");
+    }
+    const placed = await owner
+      .select({ id: schema.orders.id })
+      .from(schema.orders)
+      .where(
+        inArray(
+          schema.orders.rfqQuoteId,
+          rfqA.quotes.map((q) => q.id),
+        ),
+      );
+    expect(placed).toHaveLength(1);
+  });
+
+  it("refuses an expired quote (409) and leaves it submitted", async () => {
+    const expired = (await get(hotelOwner, rfq2.id)).quotes[0]!;
+    expect(expired.state).toBe("expired");
+    expect(await conflictReason(accept(hotelOwner, expired.id, "direct"))).toBe(
+      "RFQ_QUOTE_EXPIRED",
+    );
+    expect((await storedQuotes(rfq2.id)).map((q) => q.status)).toEqual([
+      "submitted",
+    ]);
+  });
+
+  it("direct under the active contract: no pro-forma, no card payment; submitted without the supplier API", async () => {
+    const sent = await send(hotelOwner, { supplierOrgIds: [alfa] });
+    await quote(alfaOwner, sent.id);
+    const alfaQuote = quoteOf(await get(hotelOwner, sent.id), alfa);
+    expect(alfaQuote.acceptModes).toEqual(["direct", "platform"]);
+    const asked = paymentsAsked.length;
+
+    const order = await accept(hotelOwner, alfaQuote.id, "direct");
+    expect(order).toMatchObject({
+      grossCents: 192_390,
+      platformGrossCents: 0,
+      directGrossCents: 192_390,
+      paymentRedirectUrl: null,
+    });
+    expect(paymentsAsked).toHaveLength(asked);
+    expect(
+      await owner
+        .select({ id: schema.proformaInvoices.id })
+        .from(schema.proformaInvoices)
+        .where(eq(schema.proformaInvoices.orderId, order.id)),
+    ).toEqual([]);
+    const subId = order.subOrders[0]!.id;
+    const ledger = await owner
+      .select({ type: schema.ledgerEntries.type })
+      .from(schema.ledgerEntries)
+      .where(eq(schema.ledgerEntries.subOrderId, subId));
+    expect(ledger.map((e) => e.type)).toEqual(["commission"]);
+
+    // No supplier API runs in this test: had the job called it, it would have thrown.
+    await processSupplierSubmit({ subOrderId: subId });
+    const [sub] = await owner
+      .select({ submission: schema.subOrders.supplierSubmission })
+      .from(schema.subOrders)
+      .where(eq(schema.subOrders.id, subId));
+    expect(sub?.submission).toBe("accepted");
+  });
+
+  it("two quotes of one RFQ accepted at the same time: one order, the other 409", async () => {
+    const sent = await send(hotelOwner, { title: "Stolnjaci" });
+    await quote(alfaOwner, sent.id);
+    await quote(betaOwner, sent.id);
+    const detail = await get(hotelOwner, sent.id);
+    const results = await Promise.allSettled([
+      accept(hotelOwner, quoteOf(detail, alfa).id, "platform"),
+      accept(hotelMember, quoteOf(detail, beta).id, "platform"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const [lost] = results.filter((r) => r.status === "rejected");
+    expect((lost as PromiseRejectedResult).reason).toBeInstanceOf(Conflict);
+    expect((await storedQuotes(sent.id)).map((q) => q.status).sort()).toEqual([
+      "accepted",
+      "rejected",
+    ]);
+  });
+
+  it("an archived delivery location refuses the order and rolls the acceptance back", async () => {
+    const [spare] = await owner
+      .insert(buyerLocations)
+      .values({
+        organizationId: hotel,
+        label: "spare",
+        addressLine: "Obala 2",
+        city: "Tivat",
+        postalCode: "85320",
+        isDefault: false,
+      })
+      .returning({ id: buyerLocations.id });
+    const sent = await send(hotelOwner, {
+      deliveryLocationId: spare!.id,
+      supplierOrgIds: [beta],
+    });
+    await quote(betaOwner, sent.id);
+    await owner
+      .update(buyerLocations)
+      .set({ archivedAt: new Date() })
+      .where(eq(buyerLocations.id, spare!.id));
+
+    const betaQuote = quoteOf(await get(hotelOwner, sent.id), beta);
+    expect(
+      await conflictReason(accept(hotelOwner, betaQuote.id, "platform")),
+    ).toBe("DELIVERY_LOCATION_ARCHIVED");
+    expect(await storedRfq(sent.id)).toBe("open");
+    expect((await storedQuotes(sent.id)).map((q) => q.status)).toEqual([
+      "submitted",
+    ]);
   });
 });

@@ -16,6 +16,10 @@
  * refund job (part 3) · no answer → the job throws and pg-boss retries it; on the LAST attempt the sub-order is
  * marked `failed` (nothing is cancelled automatically: the admin sees it, decision 012 §7).
  *
+ * An RFQ order (S5-B2, ADR 019) is not sent: its line is no catalogue product, the supplier's stock API does not
+ * know it, and the supplier already committed to it with its quote. Once ready (the same checks above), it is marked
+ * `accepted` without an API call.
+ *
  * The API call runs outside any transaction (rule 11); the update afterwards only changes a row that is still
  * `pending`, so two jobs for one sub-order cannot overwrite each other's answer.
  */
@@ -23,6 +27,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { SYSTEM_CANCEL_REASONS } from "@/lib/schemas/order";
 import {
   orderLines,
+  orders,
   organization,
   subOrderEvents,
   subOrders,
@@ -161,9 +166,11 @@ export async function processSupplierSubmit(
         submission: subOrders.supplierSubmission,
         paid: subOrders.orderPaymentStatus,
         code: organization.slug,
+        source: orders.source,
       })
       .from(subOrders)
       .innerJoin(organization, eq(organization.id, subOrders.supplierOrgId))
+      .innerJoin(orders, eq(orders.id, subOrders.orderId))
       .where(eq(subOrders.id, data.subOrderId));
     if (!sub) return null;
     const lines = await tx
@@ -194,6 +201,14 @@ export async function processSupplierSubmit(
         paid: sub.paid,
       },
       "sub-order not ready for submission (or already answered); nothing submitted",
+    );
+    return;
+  }
+  if (sub.source === "rfq") {
+    await markSubmission(subOrderId, "accepted");
+    log.info(
+      { subOrderId },
+      "RFQ sub-order accepted without the supplier API (its quote is the supplier's commitment)",
     );
     return;
   }
