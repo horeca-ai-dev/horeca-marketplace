@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useLast } from "@/components/domain/use-last";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,6 +42,8 @@ export function ArchiveProductDialog({
     }
   }
 
+  // The name stays in the title while the dialog fades out.
+  const shown = useLast(product);
   return (
     <Dialog
       open={product !== null}
@@ -48,7 +51,7 @@ export function ArchiveProductDialog({
     >
       <DialogContent closeLabel={t("cancel")}>
         <DialogHeader>
-          <DialogTitle>{t("title", { name: product?.name ?? "" })}</DialogTitle>
+          <DialogTitle>{t("title", { name: shown?.name ?? "" })}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
         <DialogFooter>

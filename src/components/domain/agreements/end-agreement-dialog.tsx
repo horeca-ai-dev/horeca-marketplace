@@ -17,7 +17,9 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
+import { rowLink } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
+import { useLast } from "@/components/domain/use-last";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import {
   agreementFailure,
@@ -54,6 +57,8 @@ function EndForm({
   const { submit, pending } = useActionSubmit(endAgreementAction, {
     onSuccess() {
       notify.success(t("agreements.end.done", { name: target.name }));
+      // An ended contract has no row menu any more: focus goes to the row's link.
+      focusAfterClose(() => rowLink(target.agreementId));
       onClose();
       router.refresh();
       // The dialog closes with this form in it: the button stays pending until it is gone.
@@ -129,11 +134,13 @@ export function EndAgreementDialog({
   onClose: () => void;
 }) {
   const t = useTranslations("agreements.end");
+  // The form stays while the dialog fades out (otherwise it shrank to an empty box for 200 ms).
+  const shown = useLast(target);
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent closeLabel={t("cancel")}>
-        {target ? (
-          <EndForm target={target} side={side} onClose={onClose} />
+        {shown ? (
+          <EndForm target={shown} side={side} onClose={onClose} />
         ) : null}
       </DialogContent>
     </Dialog>

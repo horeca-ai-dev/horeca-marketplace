@@ -17,7 +17,10 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 pt-8 pb-8">
       <div className="min-w-0">
-        <h1 className="text-2xl">{title}</h1>
+        {/* tabIndex -1: a dialog that removed its own button returns focus here (focus-targets.ts). */}
+        <h1 tabIndex={-1} className="text-2xl">
+          {title}
+        </h1>
         {description ? (
           <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
             {description}

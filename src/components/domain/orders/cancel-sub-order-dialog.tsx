@@ -17,7 +17,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Field } from "@/components/domain/form/field";
+import { byId } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
+import { useLast } from "@/components/domain/use-last";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { loadPage } from "@/lib/auth/load-page";
@@ -87,6 +90,13 @@ function CancelForm({
     if (result?.data) {
       notify.success(
         t("subOrderActions.cancel.done", { number: target.number }),
+      );
+      // A cancelled sub-order offers no buttons: focus goes to its card's heading (buyer, admin) or to the
+      // panel's title (supplier).
+      focusAfterClose(
+        () =>
+          byId(`sub-order-${target.subOrderId}`) ??
+          document.querySelector<HTMLElement>('[data-slot="sheet-title"]'),
       );
       onClose();
       onDone();
@@ -189,12 +199,14 @@ export function CancelSubOrderDialog({
   onDone: () => void;
 }) {
   const t = useTranslations("subOrderActions.cancel");
+  // The form stays while the dialog fades out (otherwise it shrank to an empty box for 200 ms).
+  const shown = useLast(target);
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent closeLabel={t("back")}>
-        {target ? (
+        {shown ? (
           <CancelForm
-            target={target}
+            target={shown}
             wording={wording}
             onClose={onClose}
             onDone={onDone}

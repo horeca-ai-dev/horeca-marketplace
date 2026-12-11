@@ -17,7 +17,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { pageHeading } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
+import { focusAfterClose } from "@/components/ui/dialog";
 import { loadPage } from "@/lib/auth/load-page";
 import { formatMoney } from "@/lib/format";
 import {
@@ -51,6 +53,8 @@ export function useRecordResult(kind: RecordKind, close: () => void) {
   function settle(result: RecordActionResult) {
     if (result?.data) {
       const balance = balanceStatement(result.data.balanceCents);
+      // A payout or commission payment that settles the balance removes or disables its own button.
+      if (kind !== "adjustment") focusAfterClose(pageHeading);
       close();
       notify.success(
         t(`adminLedger.record.${kind}.done`, {

@@ -14,6 +14,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
+import { pageHeading } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import { rfqFailure, type RfqErrorKey } from "@/lib/rfq/errors";
 import { closeRfqAction } from "@/server/actions/rfq";
@@ -42,6 +44,8 @@ function CloseForm({
   const { submit, pending } = useActionSubmit(closeRfqAction, {
     onSuccess() {
       notify.success(t("rfq.close.done"));
+      // „Zatvorite zahtjev" is gone once the request is closed.
+      focusAfterClose(pageHeading);
       onClose();
       router.refresh();
       // The dialog closes with this form in it: the button stays pending until it is gone.

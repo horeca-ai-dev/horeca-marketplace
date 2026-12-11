@@ -90,7 +90,7 @@ export function SubOrderCard({
       className={CART_CARD}
     >
       {/* font-semibold: the base style covers h1–h3 only, and this may be an h4. */}
-      <Heading id={titleId} className="text-lg font-semibold">
+      <Heading id={titleId} tabIndex={-1} className="text-lg font-semibold">
         {subOrder.supplierName}
       </Heading>
       <dl className="mt-2 flex flex-col gap-1 text-sm">

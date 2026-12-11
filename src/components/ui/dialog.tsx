@@ -8,13 +8,39 @@
  * Floating layer: the one shadow, a 200 ms fade, nothing scales. A dialog needs a <DialogTitle>
  * (screen readers announce it) and `closeLabel`, the close button's accessible name — passed in
  * because components/ui holds no texts.
+ *
+ * FOCUS ON CLOSE (D20-A1). Radix returns focus only to a <DialogTrigger>, and our dialogs are opened by
+ * state (`open={…}`) from a plain button or a row-menu item — so DialogContent does it itself:
+ *   1. when it opens it remembers the element that had focus (for a menu item: the menu's "⋯" button,
+ *      because the item is gone by the time the dialog closes) and focuses it again on close;
+ *   2. a dialog whose success REMOVES its opener (an archived row, a cancelled sub-order) names a
+ *      surviving element just before it closes: `focusAfterClose(() => element)`.
+ * A caller's own `onCloseAutoFocus` that calls preventDefault() still wins.
  */
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "./button";
 import { Icon } from "./icon";
+
+type FocusTarget = () => HTMLElement | null | undefined;
+/** Set by focusAfterClose, used and cleared by the next dialog that closes. */
+let afterClose: FocusTarget | null = null;
+
+/** Call right before closing a dialog whose opener will not be there any more (see the top of the file). */
+function focusAfterClose(target: FocusTarget) {
+  afterClose = target;
+}
+
+/** The element to return to: the focused one, or — for an item of a menu — the button that opened the menu. */
+function openerOf(element: Element | null): HTMLElement | null {
+  if (!(element instanceof HTMLElement)) return null;
+  const triggerId = element
+    .closest('[role="menu"]')
+    ?.getAttribute("aria-labelledby");
+  return triggerId ? document.getElementById(triggerId) : element;
+}
 
 function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -35,8 +61,11 @@ function DialogContent({
   className,
   children,
   closeLabel,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel: string }) {
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -50,6 +79,22 @@ function DialogContent({
           FADE,
           className,
         )}
+        // Runs before focus moves into the dialog: what is focused now is what opened it.
+        onOpenAutoFocus={(event) => {
+          opener.current = openerOf(document.activeElement);
+          onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          const named = afterClose?.();
+          afterClose = null;
+          if (event.defaultPrevented) return;
+          const target =
+            named ?? (opener.current?.isConnected ? opener.current : null);
+          if (!target) return;
+          event.preventDefault();
+          target.focus();
+        }}
         {...props}
       >
         {children}
@@ -126,4 +171,5 @@ export {
   DialogFooter,
   DialogTitle,
   DialogDescription,
+  focusAfterClose,
 };

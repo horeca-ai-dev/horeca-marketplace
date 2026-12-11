@@ -11,7 +11,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
+import { pageHeading } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
+import { useLast } from "@/components/domain/use-last";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,6 +22,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import {
   memberFailure,
@@ -39,7 +42,8 @@ export function CancelInvitationDialog({
   const t = useTranslations();
   const router = useRouter();
   const [error, setError] = useState<MemberFormErrorKey | null>(null);
-  const name = member?.name ?? "";
+  // The name stays in the title while the dialog fades out.
+  const name = useLast(member)?.name ?? "";
 
   const close = () => {
     setError(null);
@@ -47,6 +51,8 @@ export function CancelInvitationDialog({
   };
   const { submit, pending } = useActionSubmit(cancelInvitationAction, {
     onSuccess() {
+      // The cancelled row takes its button with it.
+      focusAfterClose(pageHeading);
       close();
       notify.success(t("members.cancel.cancelled", { name }));
       router.refresh();

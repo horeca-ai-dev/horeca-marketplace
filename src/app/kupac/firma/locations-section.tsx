@@ -27,7 +27,9 @@ import { TABLE_LINK } from "@/components/domain/data-table/table-url";
 import { usePanelNavigation } from "@/components/domain/data-table/use-panel-navigation";
 import { EmptyState } from "@/components/domain/empty-state";
 import { ToneBadge } from "@/components/domain/status-badge/tone-badge";
+import { byId } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
+import { focusAfterClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { loadPage } from "@/lib/auth/load-page";
@@ -128,7 +130,9 @@ export function LocationsSection({
 
   const addButton = (
     <Button asChild variant="secondary">
-      <Link {...panel.linkProps(NEW)}>{t("company.locations.add")}</Link>
+      <Link {...panel.linkProps(NEW)} data-row-link={NEW}>
+        {t("company.locations.add")}
+      </Link>
     </Button>
   );
 
@@ -143,7 +147,7 @@ export function LocationsSection({
       className="mt-8 flex flex-col gap-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="locations-heading" className="text-xl">
+        <h2 id="locations-heading" tabIndex={-1} className="text-xl">
           {t("company.locations.heading")}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -222,6 +226,8 @@ export function LocationsSection({
         location={toArchive}
         onClose={() => setToArchive(null)}
         onArchived={() => {
+          // The archived row leaves the list: focus goes to the section's heading.
+          focusAfterClose(() => byId("locations-heading"));
           setToArchive(null);
           router.refresh();
         }}

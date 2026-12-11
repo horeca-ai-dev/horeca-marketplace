@@ -22,7 +22,9 @@ import { EmptyState } from "@/components/domain/empty-state";
 import { MoneyText } from "@/components/domain/money-text";
 import { ProductImage } from "@/components/domain/product-image";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
+import { rowLink } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
+import { focusAfterClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { loadPage } from "@/lib/auth/load-page";
@@ -242,6 +244,8 @@ export function ProductsTable({
         onConfirm={async (row) => {
           // Failed or not, the dialog closes: an error stays on screen as a toast.
           await change(row, "archive");
+          // An archived row may have no menu left: focus goes to the row's link.
+          focusAfterClose(() => rowLink(row.id));
           setToArchive(null);
         }}
       />

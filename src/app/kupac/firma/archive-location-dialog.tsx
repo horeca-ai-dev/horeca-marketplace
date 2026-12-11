@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { notify } from "@/components/domain/toaster";
+import { useLast } from "@/components/domain/use-last";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -71,13 +72,15 @@ export function ArchiveLocationDialog({
     setError(failure.formKey);
   }
 
+  // The name stays in the title while the dialog fades out.
+  const shown = useLast(location);
   return (
     <Dialog open={location !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent closeLabel={t("company.locations.cancel")}>
         <DialogHeader>
           <DialogTitle>
             {t("company.locations.archiveTitle", {
-              label: location?.label ?? "",
+              label: shown?.label ?? "",
             })}
           </DialogTitle>
           <DialogDescription>
