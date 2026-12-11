@@ -22,6 +22,7 @@ import { useTranslations } from "next-intl";
 import { Field } from "@/components/domain/form/field";
 import { TextField } from "@/components/domain/form/text-field";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
+import { rowLink } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContractRow } from "@/lib/agreements/contract-row";
@@ -81,6 +83,8 @@ function DecideForm({
         notify.success(
           t(`agreements.decide.${decision}.done`, { name: request.buyerName }),
         );
+        // The decided row loses „Prihvatite" and its menu: focus goes to the row's link.
+        focusAfterClose(() => rowLink(request.id));
         onClose();
         router.refresh();
         // The dialog closes with this form in it: the button stays pending until it is gone.

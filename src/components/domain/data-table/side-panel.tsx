@@ -63,7 +63,8 @@ export function SidePanel({
         }}
       >
         <SheetHeader className="border-b border-border pr-12">
-          <SheetTitle>{title}</SheetTitle>
+          {/* tabIndex -1: a focus target after an action that removed its own button (D20-A1). */}
+          <SheetTitle tabIndex={-1}>{title}</SheetTitle>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
       </SheetContent>

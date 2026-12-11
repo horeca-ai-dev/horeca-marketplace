@@ -25,6 +25,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { MoneyText } from "@/components/domain/money-text";
+import { pageHeading } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +35,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { loadPage } from "@/lib/auth/load-page";
@@ -79,6 +81,8 @@ export function AcceptQuoteDialog({
       else if (next.kind === "order") loadPage(next.href);
       else {
         notify.success(t("rfq.accept.done", { number: order.number }));
+        // The request is closed now: no row offers „Prihvatite" any more.
+        focusAfterClose(pageHeading);
         onClose();
         router.refresh();
       }
@@ -224,7 +228,8 @@ export function AcceptQuoteDialog({
               {t(error)}
             </p>
           ) : null}
-          <DialogFooter>
+          {/* On a phone the dialog is taller than the screen: the buttons stay at its bottom edge while it scrolls. */}
+          <DialogFooter className="max-md:sticky max-md:bottom-0 max-md:-mx-6 max-md:-mb-6 max-md:border-t max-md:border-border max-md:bg-background max-md:px-6 max-md:py-4">
             <Button type="button" onClick={onClose} disabled={pending}>
               {t("rfq.accept.cancel")}
             </Button>

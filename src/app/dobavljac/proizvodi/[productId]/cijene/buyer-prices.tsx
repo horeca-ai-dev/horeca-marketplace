@@ -26,6 +26,7 @@ import { MoneyText } from "@/components/domain/money-text";
 import { TABLE_FRAME } from "@/components/domain/page-skeleton";
 import { ToneBadge } from "@/components/domain/status-badge/tone-badge";
 import { TEXT_LINK } from "@/components/domain/text-link";
+import { byId } from "@/components/domain/focus-targets";
 import { notify } from "@/components/domain/toaster";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusAfterClose,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -113,7 +115,7 @@ export function BuyerPrices({
   return (
     <section aria-labelledby="buyer-prices" className="flex flex-col gap-4">
       <div>
-        <h2 id="buyer-prices" className="text-xl">
+        <h2 id="buyer-prices" tabIndex={-1} className="text-xl">
           {t("products.prices.buyerPrices.title")}
         </h2>
         <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
@@ -372,7 +374,7 @@ function AddBuyerPriceDialog({
               </p>
             ) : null}
           </div>
-          <div className="grid items-start gap-4 sm:grid-cols-2">
+          <div className="grid items-start gap-4 md:grid-cols-2">
             <TextField
               id="buyer-price-valid-from"
               type="date"
@@ -443,6 +445,8 @@ function DeleteBuyerPriceDialog({
   };
   const { submit, pending } = useActionSubmit(deleteBuyerPriceAction, {
     onSuccess() {
+      // The deleted row takes its „Obrišite" with it: focus goes to the section's heading.
+      focusAfterClose(() => byId("buyer-prices"));
       close();
       notify.success(
         t("products.prices.buyerPrices.deleteDialog.deleted", { buyer }),
