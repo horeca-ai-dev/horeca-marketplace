@@ -37,6 +37,7 @@ import {
   type UpdateOrgProfileInput,
 } from "@/lib/schemas/company";
 import { updateOrgProfileAction } from "@/server/actions/company";
+import { DETAIL_LIST, DETAIL_ROW, SECTION_HEADING_ROW } from "./layout";
 import type { CompanyProfileView } from "./profile-view";
 
 type FormValues = UpdateOrgProfileInput;
@@ -68,7 +69,7 @@ export function CompanyProfile({
 
   return (
     <section aria-labelledby="profile-heading" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className={SECTION_HEADING_ROW}>
         <h2 id="profile-heading" className="text-xl">
           {t("company.profile.heading")}
         </h2>
@@ -115,12 +116,9 @@ function ProfileDetails({ profile }: { profile: CompanyProfileView }) {
   ];
   return (
     // A two-column specification list (label left, value right, 1 px rows); stacked below `md`.
-    <dl className="max-w-3xl">
+    <dl className={DETAIL_LIST}>
       {rows.map(([label, value]) => (
-        <div
-          key={label}
-          className="grid gap-1 border-b border-border py-2 md:grid-cols-[14rem_1fr] md:gap-4"
-        >
+        <div key={label} className={DETAIL_ROW}>
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className="text-base break-words">{value}</dd>
         </div>
