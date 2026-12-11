@@ -192,6 +192,24 @@ No Redis: Better Auth's built-in limiter (defaults + one sign-in rule, client-IP
 - **Limit:** `AI_SEARCH_HOURLY_LIMIT` (default 60) per organization per hour, counted per kind (S3 suggestions keep `AI_HOURLY_LIMIT_PER_SUPPLIER`); the daily cost cap is shared. The matrix's earlier "20 / min per user, Redis" is replaced (no Redis). RLS tests: section 14.
 - **The job (part 2b, issue #333):** `interpretSearch` inserts the row (plain SQL, the allowed columns only) and enqueues `ai.search { requestId }` in one transaction; the worker (`src/server/jobs/ai-search.ts`) runs through the runner both AI jobs share (`src/server/jobs/ai-job.ts`: pending only, AI on, daily cap, one writer, last attempt → `failed`). The model gets the query (personal data removed, tags neutralised, inside `<search_query>`) and the catalogue's **vocabulary**: active categories whose every ancestor is active (path names), the filterable enum / boolean / number attributes each defines, up to 50 approved suppliers' legal names — all things every logged-in user may see. Ids are replaced by **handles** (`c1`, `s1`): the model never copies a uuid and cannot name one that exists. Its answer is untrusted: `checkInterpretation` keeps only known categories, suppliers, attributes (of the chosen category or one above it) and options; prices are written as text and read by `parseCents` (money.ts, rule 7); nothing kept → the plain search for the query; the result must pass `searchProductsSchema`. `getSearchInterpretation` checks the stored filters against it once more (else `failed` / INVALID_OUTPUT), and `searchProducts` checks them again as the buyer, like any URL. The platform reads only its own interpretations (authz-matrix deviation).
 
+### S5-B1 · request for quote (stretch S5, migration 0015, decided 11.12; ADR 019)
+- **Migration 0015** (generated, then edited before merge): `rfq_requests`, `rfq_invitations`, `rfq_quotes` from
+  `schema/stretch.ts` and the stretch section of `rls.sql`, with these changes — request statuses `open | closed`
+  (`closed_at`), quote statuses `submitted | accepted | rejected` (`decided_at`; no `withdrawn`, no stored `expired`);
+  `number` from the new `rfq_number_seq`; `quotes_due_on` instead of `deadline`; no `category_id`; copies of the
+  buyer's name and the delivery city on the request and of the supplier's name on the invitation (the other side may
+  not read the source under RLS); **composite foreign keys** instead of `EXISTS` in policies: invitation (request,
+  buyer) → `rfq_requests (id, buyer_org_id)` (new unique index, created FIRST in the file), quote (request, supplier) →
+  `rfq_invitations`, quote (request, buyer) → `rfq_requests`.
+- **Grants:** web SELECT + INSERT on all three, UPDATE only `rfq_requests (status, closed_at)` and `rfq_quotes (status,
+  decided_at)` — the buyer's; a supplier never updates its quote (the draft let it). Worker SELECT.
+- **Policies** as drafted, plus: a request only for the buyer's own location that is not archived, by the acting user,
+  starting `open`; an invitation only into an open request and only of an APPROVED supplier; a quote only by a supplier
+  that is not suspended, starting `submitted`, while the request is open and `quotes_due_on` has not passed (Podgorica).
+- **Orders:** FK `orders.rfq_quote_id → rfq_quotes(id)` (the draft's comment), unique partial index
+  `orders_rfq_quote_uq`, and `orders_insert` re-created to allow an `rfq_quote_id` only for the buyer's own ACCEPTED
+  quote (so the service accepts first, then orders). RLS tests: `rls_tests.sql` section 16.
+
 ### S1-B1 · price tiers and buyer prices (stretch S1, migration 0014, decided 10.12; ADR 017)
 - **Migration 0014** (generated, then edited before merge): `price_tiers` and `buyer_prices` as drafted in
   `schema/stretch.ts`, with these changes — both name (product, supplier) and a **composite foreign key onto
@@ -277,7 +295,8 @@ Source: [`docs/decisions/012-purchase-modes-payments-stock.md`](../decisions/012
   - The stretch RLS tests for payments (`tests/rls_stretch_tests.sql`, S6 part) move into the MVP test run.
 - **`product_stock`**: `product_id`, `available_qty`, `status` (`ok` | `unknown`), `fetched_at`; read policy for logged-in users; written only by `horeca_worker`.
 - **`app.system_cancel_sub_order(id, reason)`**: `SECURITY DEFINER`, `EXECUTE` granted **to `horeca_worker` only** (revoked from PUBLIC). Sets `cancelled` + reason, writes the `sub_order_events` row, books the reversals for the sub-order's mode, calls `app.recompute_order()`. Used by payment expiry and supplier-API rejection. RLS tests: `horeca_app` cannot execute it; reversals sum the sub-order to 0.
-- Stretch tables still later: `price_tiers`, `buyer_prices` (built in migration 0014, S1-B1 — see above), `rfq_*`.
+- Stretch tables still later: `price_tiers`, `buyer_prices` (built in migration 0014, S1-B1 — see above), `rfq_*` (built in
+  migration 0015, S5-B1 — see above).
 - **Decided in D5-B0 (27.11)** (migration `0006_agreements_payments_stock.sql`; RLS tests: section 9 of `tests/rls_tests.sql`; the S6 checks of `rls_stretch_tests.sql` moved there). **The ERD is frozen from here — a later change needs an ADR (G1).**
   - **Bug fixed in 0004's `order_payments`:** `payment_id` was `UNIQUE`, so a refund could never sit next to its receipt. Replaced by a partial unique index — one **receipt** per payment, any number of refunds (a refund per cancelled platform sub-order). Duplicate refund events are stopped by `payment_events.provider_event_id`.
   - **Contracts:** policies as in 012 §3. RLS cannot compare old / new values, so a **guard trigger** (`app.supplier_agreements_guard`, only for `horeca_app`) allows exactly `requested → active | rejected` (a member of the supplier, in its own name) and `active → ended` (the **owner** of either side); every update must be a status change, so the notes and the term are set together with the decision. A request is accepted only for an **approved** supplier. The platform only reads. `sub_orders_insert` (0005) was replaced: a `direct` sub-order needs an `active` agreement for exactly that buyer and supplier.

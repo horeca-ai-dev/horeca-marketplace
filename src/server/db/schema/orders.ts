@@ -47,6 +47,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth";
 import { products } from "./catalogue";
+import { rfqQuotes } from "./rfq";
 import { cents, createdAt, updatedAt } from "./shared";
 
 const orgRef = (name: string) =>
@@ -126,8 +127,8 @@ export const orders = pgTable(
     /** Hash of the checkout input; same key + different input → validation error. */
     requestHash: text("request_hash").notNull(),
     source: orderSource("source").notNull().default("cart"),
-    /** S5 seam: FK to rfq_quotes is added by the S5 migration. */
-    rfqQuoteId: uuid("rfq_quote_id"),
+    /** S5 (ADR 019, migration 0015): the accepted quote this order came from; at most one order per quote. */
+    rfqQuoteId: uuid("rfq_quote_id").references(() => rfqQuotes.id),
     currency: char("currency", { length: 3 }).notNull().default("EUR"),
     /** Legal name, PIB, VAT number, address of the buyer at checkout. */
     buyerSnapshot: jsonb("buyer_snapshot").notNull(),
@@ -153,6 +154,9 @@ export const orders = pgTable(
       t.buyerOrgId,
       t.idempotencyKey,
     ),
+    uniqueIndex("orders_rfq_quote_uq")
+      .on(t.rfqQuoteId)
+      .where(sql`${t.rfqQuoteId} IS NOT NULL`),
     index("orders_buyer_placed_idx").on(t.buyerOrgId, t.placedAt.desc()),
     index("orders_status_placed_idx").on(t.status, t.placedAt.desc()),
     check(
