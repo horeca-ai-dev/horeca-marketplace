@@ -191,7 +191,7 @@ export function ProductForm({
     setFocus,
     setError,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ProductFormValues, ProductFormContext>({
     resolver,
     context: { mode, complete, definitions },
@@ -569,11 +569,25 @@ export function ProductForm({
         </div>
         {productId ? (
           // Volume tiers and buyer prices have their own page (stretch S1): this form has the one green button.
-          <p className="text-sm">
-            <Link href={productPricesHref(productId)} className={TEXT_LINK}>
-              {t("products.form.pricesLink")}
-            </Link>
-          </p>
+          // Following the link would drop what was typed here, so with unsaved changes it is plain text with
+          // the reason under it (D19-A1); saving resets the form and brings the link back. The reason's line
+          // is always there, so nothing moves.
+          <div className="text-sm">
+            {isDirty ? (
+              <p className="text-muted-foreground">
+                {t("products.form.pricesLink")}
+              </p>
+            ) : (
+              <p>
+                <Link href={productPricesHref(productId)} className={TEXT_LINK}>
+                  {t("products.form.pricesLink")}
+                </Link>
+              </p>
+            )}
+            <p role="status" className="min-h-5 text-muted-foreground">
+              {isDirty ? t("products.form.pricesLinkUnsaved") : null}
+            </p>
+          </div>
         ) : null}
       </section>
 

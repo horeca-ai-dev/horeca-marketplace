@@ -715,7 +715,8 @@
           "invalid": "Vrijednost ovog atributa nije ispravna."
         }
       },
-      "pricesLink": "Količinske cijene i cijene za kupce"
+      "pricesLink": "Količinske cijene i cijene za kupce",
+      "pricesLinkUnsaved": "Sačuvajte izmjene da biste otvorili cijene."
     },
     "prices": {
       "title": "Cijene proizvoda",
