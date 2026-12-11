@@ -718,6 +718,7 @@ Set by the app itself, so they are the same in local, staging and production and
 - Media files (images, PDFs) live in a single-node Garage on the same server (replication factor 1) — no redundancy beyond the nightly S3 copy; moving them to an external S3 provider is a configuration change plus one `rclone sync` (decision 013).
 - Backups are stored on the same server — a disk failure loses data and backups together.
 - Staging and production share one server — a server outage takes down both.
+- Members page (S7-A1, ADR 020): buyers and suppliers only (`/kupac/firma/clanovi`, `/dobavljac/firma/clanovi`). The **platform organization has no members page** — the permission exists (`member.invite`: Po), but an invited platform member would get admin access, so the screen was left out on purpose. An expired invitation cannot be sent again: the owner cancels it and invites the person again. The invitation E2E test stops at cancelling; accepting (set password, sign in) is tested by hand, because an active member cannot be removed.
 - *(Add every stretch feature not finished by the feature freeze.)*
 
 ## Working with Claude
