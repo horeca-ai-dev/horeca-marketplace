@@ -17,6 +17,11 @@ import type {
   supplierSubmission,
 } from "@/server/db/schema";
 import type { MemberState } from "@/lib/schemas/member";
+import {
+  RFQ_STATUSES,
+  type RfqQuoteState,
+  type RfqStatus,
+} from "@/lib/schemas/rfq";
 import { STOCK_BADGES } from "@/lib/schemas/search";
 
 type EnumValue<T extends { enumValues: readonly string[] }> =
@@ -60,6 +65,19 @@ export const MEMBER_STATES = [
   "expired",
 ] as const satisfies readonly MemberState[];
 
+/** rfq_requests.status (stretch S5, ADR 019): the contract's own list. */
+export { RFQ_STATUSES };
+/**
+ * A quote as the screens show it (ADR 019): the three stored statuses plus `expired`, which is derived (a
+ * `submitted` quote past its last valid day) — so the contract's `RfqQuoteState` types the list, not the enum.
+ */
+export const RFQ_QUOTE_STATES = [
+  "submitted",
+  "accepted",
+  "rejected",
+  "expired",
+] as const satisfies readonly RfqQuoteState[];
+
 export const TONES = [
   "positive",
   "attention",
@@ -85,6 +103,8 @@ type Values = {
   stock: (typeof STOCK_STATUSES)[number];
   csvImport: EnumValue<typeof importStatus>;
   member: MemberState;
+  rfq: RfqStatus;
+  rfqQuote: RfqQuoteState;
 };
 
 export type StatusEntity = keyof Values;
@@ -167,6 +187,18 @@ export const STATUS_MAP = {
   member: {
     active: { tone: "positive" },
     invited: { tone: "attention" },
+    expired: { tone: "neutral" },
+  },
+  // Open = quotes may still come (progress); closed = nothing more happens here.
+  rfq: {
+    open: { tone: "progress" },
+    closed: { tone: "neutral" },
+  },
+  // Submitted waits for the buyer; an expired quote can no longer be accepted but was never refused (neutral).
+  rfqQuote: {
+    submitted: { tone: "progress" },
+    accepted: { tone: "positive" },
+    rejected: { tone: "negative" },
     expired: { tone: "neutral" },
   },
 } as const satisfies {
