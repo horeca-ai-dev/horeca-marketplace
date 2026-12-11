@@ -48,11 +48,13 @@ export function SuppliersTable({
     }),
     col.accessor("city", {
       header: t("columns.city"),
-      meta: { mobile: "hidden", priority: "low" },
+      // In stacked rows too: rows open nothing, so what is hidden there cannot be read anywhere (D20-A1).
+      meta: { mobile: "meta", priority: "low" },
     }),
     col.accessor("contactEmail", {
       header: t("columns.contactEmail"),
-      meta: { mobile: "hidden", priority: "medium" },
+      cell: ({ getValue }) => <span className="break-all">{getValue()}</span>,
+      meta: { mobile: "meta", priority: "medium" },
     }),
     col.accessor("status", {
       header: t("columns.status"),

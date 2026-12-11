@@ -14,7 +14,10 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
-import { DataTable } from "@/components/domain/data-table/data-table";
+import {
+  DataTable,
+  StackedLabel,
+} from "@/components/domain/data-table/data-table";
 import { TABLE_LINK } from "@/components/domain/data-table/table-url";
 import { EmptyState } from "@/components/domain/empty-state";
 import { useResetFilterHref } from "@/components/domain/rfq/rfqs-toolbar";
@@ -56,6 +59,12 @@ export function BuyerRfqsTable({
     }),
     col.accessor("dueDate", {
       header: t("rfq.list.columns.due"),
+      cell: ({ getValue }) => (
+        <>
+          <StackedLabel>{t("rfq.list.columns.due")}</StackedLabel>
+          {getValue()}
+        </>
+      ),
       meta: { align: "end", mobile: "meta" },
     }),
     col.accessor("status", {
@@ -74,6 +83,12 @@ export function BuyerRfqsTable({
     }),
     col.accessor("quoteCount", {
       header: t("rfq.list.columns.quotes"),
+      cell: ({ getValue }) => (
+        <>
+          <StackedLabel>{t("rfq.list.columns.quotes")}</StackedLabel>
+          {getValue()}
+        </>
+      ),
       meta: { align: "end", mobile: "meta" },
     }),
   ]);

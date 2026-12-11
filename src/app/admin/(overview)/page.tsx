@@ -23,6 +23,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ForbiddenPage } from "@/components/domain/errors/status-pages";
 import { MoneyText } from "@/components/domain/money-text";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/domain/shell/page-header";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import {
@@ -111,7 +112,7 @@ export default async function AdminOverviewPage() {
         <Link
           key="name"
           href={supplierLedgerHref(action.supplierId)}
-          className={`${OVERVIEW_ROW_LINK} ${OVERVIEW_NAME}`}
+          className={cn(OVERVIEW_ROW_LINK, OVERVIEW_NAME)}
         >
           {action.legalName}
         </Link>,
@@ -203,7 +204,7 @@ export default async function AdminOverviewPage() {
         <OverviewTable
           caption={t("adminOverview.money.caption")}
           columns={[
-            { header: t("adminOverview.money.columns.supplier") },
+            { header: t("adminOverview.money.columns.supplier"), name: true },
             { header: t("adminOverview.money.columns.payable"), align: "end" },
             { header: t("adminOverview.money.columns.owed"), align: "end" },
           ]}
@@ -271,8 +272,11 @@ export default async function AdminOverviewPage() {
         <OverviewTable
           caption={t("adminOverview.contracts.caption")}
           columns={[
-            { header: t("adminOverview.contracts.columns.buyer") },
-            { header: t("adminOverview.contracts.columns.supplier") },
+            { header: t("adminOverview.contracts.columns.buyer"), name: true },
+            {
+              header: t("adminOverview.contracts.columns.supplier"),
+              name: true,
+            },
             {
               header: t("adminOverview.contracts.columns.requested"),
               align: "end",

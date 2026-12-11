@@ -42,8 +42,9 @@ const FOOT = "mt-3 text-sm";
 /** A text link in the page flow. */
 export const OVERVIEW_LINK = TEXT_LINK;
 /** The link in a row's first cell (the DataTable's title link). */
+// As high as its row (the line height), so a finger has the whole row's height to hit — the row itself is not clickable.
 export const OVERVIEW_ROW_LINK =
-  "rounded-md font-medium text-foreground underline-offset-4 hover:underline";
+  "inline-block rounded-md leading-(--row-h-compact) font-medium text-foreground underline-offset-4 hover:underline";
 /** A name in a cell: one line, cut with an ellipsis — a wrapped name would make its row taller. */
 export const OVERVIEW_NAME = "block max-w-72 truncate";
 
@@ -90,6 +91,11 @@ export type OverviewColumn = {
   align?: "end";
   /** Leaves as the frame narrows: `low` below 1024 px, `medium` below 896 px. */
   priority?: "medium" | "low";
+  /**
+   * A column of names (OVERVIEW_NAME): in a narrow frame it takes what the other columns leave and its names are cut
+   * there — without this a cut name still asks for its full width and the table scrolls sideways on a phone.
+   */
+  name?: boolean;
 };
 
 export type OverviewRow = { id: string; cells: ReactNode[] };
@@ -119,6 +125,9 @@ export function OverviewTable({
     cn(
       column.align === "end" && "text-right tabular-nums",
       column.priority && PRIORITY[column.priority],
+      column.name && "@max-[48rem]:w-full @max-[48rem]:max-w-0",
+      // A narrow frame (a phone): less side padding, so three columns fit 328 px.
+      "@max-[48rem]:px-2",
     );
   return (
     <div className={FRAME}>
@@ -127,7 +136,14 @@ export function OverviewTable({
         <TableHeader>
           <TableRow>
             {columns.map((column) => (
-              <TableHead key={column.header} className={cellClass(column)}>
+              <TableHead
+                key={column.header}
+                // A two-word amount header wraps in a narrow frame (two 20 px lines = the header's 40 px).
+                className={cn(
+                  cellClass(column),
+                  "@max-[48rem]:whitespace-normal",
+                )}
+              >
                 {column.header}
               </TableHead>
             ))}

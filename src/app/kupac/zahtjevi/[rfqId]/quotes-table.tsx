@@ -18,7 +18,11 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
-import { DataTable } from "@/components/domain/data-table/data-table";
+import {
+  DataTable,
+  RESPONSIVE,
+  StackedLabel,
+} from "@/components/domain/data-table/data-table";
 import { EmptyState } from "@/components/domain/empty-state";
 import { MoneyText } from "@/components/domain/money-text";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
@@ -41,10 +45,11 @@ export function QuotesTable({
 
   /** A dash for a supplier without a quote, with the reason for screen readers. */
   const none = (
-    <>
+    // Only in the table: in stacked rows the „Bez ponude" badge says it once, not a dash per column.
+    <span className={RESPONSIVE.table}>
       <span aria-hidden="true">—</span>
       <span className="sr-only">{t("noValue")}</span>
-    </>
+    </span>
   );
   /** A quote cell's content, or the dash for a supplier that has not quoted. */
   const ofQuote = (
@@ -85,15 +90,25 @@ export function QuotesTable({
       id: "leadTime",
       header: t("columns.leadTime"),
       cell: ({ row }) =>
-        ofQuote(row.original, (quote) =>
-          t("leadTimeDays", { days: quote.leadTimeDays }),
-        ),
-      meta: { align: "end", mobile: "hidden", priority: "low" },
+        ofQuote(row.original, (quote) => (
+          <>
+            <StackedLabel>{t("columns.leadTime")}</StackedLabel>
+            {t("leadTimeDays", { days: quote.leadTimeDays })}
+          </>
+        )),
+      // Shown in stacked rows too: it is what the buyer compares, and it is nowhere else (D20-A1).
+      meta: { align: "end", mobile: "meta", priority: "low" },
     }),
     col.display({
       id: "validUntil",
       header: t("columns.validUntil"),
-      cell: ({ row }) => ofQuote(row.original, (quote) => quote.validUntil),
+      cell: ({ row }) =>
+        ofQuote(row.original, (quote) => (
+          <>
+            <StackedLabel>{t("columns.validUntil")}</StackedLabel>
+            {quote.validUntil}
+          </>
+        )),
       meta: { align: "end", mobile: "meta" },
     }),
     col.display({

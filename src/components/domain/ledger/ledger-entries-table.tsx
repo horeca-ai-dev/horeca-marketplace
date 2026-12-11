@@ -20,7 +20,9 @@
  *   number as text; the admin's order screen, /admin/porudzbine (D12-A2), is not linked from here); a platform entry
  *   (payout, adjustment, commission payment) shows its bank reference. "Napomena" is the platform's note on those
  *   entries; a sub-order entry has none (`entryNote`, ledger-view.ts).
- * - As the table narrows, the note goes first (`low`), then the reference (`medium`).
+ * - As the table narrows, the note's column goes first (`low`) — and the note moves under the entry's type, so it
+ *   can be read at every width, stacked rows included (D20-A1: it is the reason for an adjustment). The reference
+ *   stays.
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -30,6 +32,7 @@ import {
   RESPONSIVE,
 } from "@/components/domain/data-table/data-table";
 import { EmptyState } from "@/components/domain/empty-state";
+import { cn } from "@/lib/utils";
 import { MoneyText } from "@/components/domain/money-text";
 import { Button } from "@/components/ui/button";
 import {
@@ -99,7 +102,24 @@ export function LedgerEntriesTable({
     }),
     col.accessor("type", {
       header: t("columns.type"),
-      cell: ({ getValue }) => tType(getValue()),
+      cell: ({ row, getValue }) => {
+        const note = entryNote(row.original, tType(getValue()));
+        return (
+          <>
+            {tType(getValue())}
+            {note ? (
+              <span
+                className={cn(
+                  RESPONSIVE.withoutLow,
+                  "block text-xs font-normal text-muted-foreground",
+                )}
+              >
+                {note}
+              </span>
+            ) : null}
+          </>
+        );
+      },
       meta: { mobile: "title" },
     }),
     col.display({
@@ -116,7 +136,7 @@ export function LedgerEntriesTable({
         const text = subOrderId ? (subOrderNumber ?? reference) : reference;
         return text ?? <Dash />;
       },
-      meta: { mobile: "meta", priority: "medium" },
+      meta: { mobile: "meta" },
     }),
     col.display({
       id: "note",
