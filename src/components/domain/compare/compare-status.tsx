@@ -28,6 +28,9 @@ export function CompareStatus({ className }: { className?: string }) {
       data-slot="compare-status"
       className={cn(
         "flex min-h-(--control-h) flex-wrap items-center gap-x-4 gap-y-1 text-sm",
+        // Below `md` the sentence and „Poništite izbor" take two rows: both are reserved from the start, so the
+        // grid under the line does not move when the first product is ticked.
+        "max-md:min-h-[calc(var(--control-h)*2+0.25rem)] max-md:content-start",
         className,
       )}
     >
