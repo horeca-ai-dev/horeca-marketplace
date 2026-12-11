@@ -1,4 +1,4 @@
--- RLS integration tests for migrations 0005 (RLS), 0006 (D5-B0: contracts, payments, stock, system cancel), 0007 (member read of org_profiles), 0009 (contract parties read each other's profile), 0012 (the AI usage table, section 13) and 0013 (search interpretations, section 14); run after ALL migrations, as the superuser.
+-- RLS integration tests for migrations 0005 (RLS), 0006 (D5-B0: contracts, payments, stock, system cancel), 0007 (member read of org_profiles), 0009 (contract parties read each other's profile), 0012 (the AI usage table, section 13), 0013 (search interpretations, section 14), 0014 (price tables, section 15) and 0015 (request for quote, section 16); run after ALL migrations, as the superuser.
 -- Edited for D4-B2 exactly as docs/decisions-9-11/APPLIED.md lists (decision 012, invoice sequence, no thumb_key,
 -- checkout locking); run by scripts/test-rls.sh against the real migrations — never by run_db_tests.sh.
 -- Every block switches to the app (or worker) role and sets the actor context exactly like withTx() does.
@@ -1077,6 +1077,134 @@ ROLLBACK;
 BEGIN; SET LOCAL ROLE horeca_worker;
 SELECT expect_eq('the worker reads all prices', (SELECT count(*) FROM buyer_prices), 3::bigint);
 SELECT expect_fail('… and writes none', $$DELETE FROM price_tiers$$);
+ROLLBACK;
+
+-- ═════════════ 16. S5-B1 (stretch S5): request for quote (migration 0015, ADR 019) ═════════════
+-- Only INVITED suppliers see a request; a supplier sees only its own quote, writes it once (not suspended, request
+-- open, last day not passed) and never changes it; only the buyer decides quotes and closes its requests; an order
+-- from a quote needs the buyer's own ACCEPTED quote, and one quote gives at most one order.
+-- Seed (superuser): the cafe gets a location; four requests —
+--   R1 hotel, open, invites A (A has quoted: Q1) · R2 hotel, open but its last day has passed, invites B
+--   R3 cafe, closed, invites A · R4 hotel, open, invites A and B (no quote yet).
+INSERT INTO buyer_locations (id, organization_id, label, address_line, city, postal_code, is_default) VALUES
+ ('11111111-0000-0000-0000-000000000002', 'o-cafe', 'Cafe Luna', 'Trg 2', 'Kotor', '85330', true);
+INSERT INTO rfq_requests (id, number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city,
+                          title, quantity, unit, quotes_due_on, status, closed_at) VALUES
+ ('77777777-0000-0000-0000-000000000001', 'RFQ-T-1', 'o-hotel', 'u-hotel', 'Hotel Main d.o.o.', '11111111-0000-0000-0000-000000000001', 'Budva', 'Kolica', 10, 'piece', '2099-12-31', 'open', NULL),
+ ('77777777-0000-0000-0000-000000000002', 'RFQ-T-2', 'o-hotel', 'u-hotel', 'Hotel Main d.o.o.', '11111111-0000-0000-0000-000000000001', 'Budva', 'Stolice', 20, 'piece', '2020-01-01', 'open', NULL),
+ ('77777777-0000-0000-0000-000000000003', 'RFQ-T-3', 'o-cafe', 'u-cafe', 'Cafe Luna d.o.o.', '11111111-0000-0000-0000-000000000002', 'Kotor', 'Šolje', 50, 'piece', '2099-12-31', 'closed', now()),
+ ('77777777-0000-0000-0000-000000000004', 'RFQ-T-4', 'o-hotel', 'u-hotel', 'Hotel Main d.o.o.', '11111111-0000-0000-0000-000000000001', 'Budva', 'Peškiri', 100, 'piece', '2099-12-31', 'open', NULL);
+INSERT INTO rfq_invitations (rfq_id, supplier_org_id, buyer_org_id, supplier_name) VALUES
+ ('77777777-0000-0000-0000-000000000001', 'o-sup-a', 'o-hotel', 'Supplier A d.o.o.'),
+ ('77777777-0000-0000-0000-000000000002', 'o-sup-b', 'o-hotel', 'Supplier B d.o.o.'),
+ ('77777777-0000-0000-0000-000000000003', 'o-sup-a', 'o-cafe', 'Supplier A d.o.o.'),
+ ('77777777-0000-0000-0000-000000000004', 'o-sup-a', 'o-hotel', 'Supplier A d.o.o.'),
+ ('77777777-0000-0000-0000-000000000004', 'o-sup-b', 'o-hotel', 'Supplier B d.o.o.');
+INSERT INTO rfq_quotes (id, rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until) VALUES
+ ('88888888-0000-0000-0000-000000000001', '77777777-0000-0000-0000-000000000001', 'o-sup-a', 'o-hotel', 15900, 2100, 7, '2099-12-31');
+SELECT expect_fail('the database refuses a quote of a supplier that was not invited (composite foreign key)',
+  $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+    VALUES ('77777777-0000-0000-0000-000000000002', 'o-sup-a', 'o-hotel', 1, 2100, 1, '2099-12-31')$$);
+SELECT expect_fail('… a quote whose buyer is not the request''s buyer',
+  $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+    VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-b', 'o-cafe', 1, 2100, 1, '2099-12-31')$$);
+SELECT expect_fail('… an invitation whose buyer is not the request''s buyer',
+  $$INSERT INTO rfq_invitations (rfq_id, supplier_org_id, buyer_org_id, supplier_name)
+    VALUES ('77777777-0000-0000-0000-000000000003', 'o-sup-b', 'o-hotel', 'B')$$);
+SELECT expect_fail('… a closed request without its closing time (CHECK)',
+  $$UPDATE rfq_requests SET status = 'closed' WHERE id = '77777777-0000-0000-0000-000000000001'$$);
+SELECT expect_fail('… a decided quote without its decision time (CHECK)',
+  $$UPDATE rfq_quotes SET status = 'accepted' WHERE id = '88888888-0000-0000-0000-000000000001'$$);
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-a-member', 'o-sup-a', 'supplier', 'member');
+SELECT expect_eq('an invited supplier (a MEMBER) sees the requests it is invited to, and only those',
+  (SELECT string_agg(number, ',' ORDER BY number) FROM rfq_requests), 'RFQ-T-1,RFQ-T-3,RFQ-T-4');
+SELECT expect_eq('… only its own invitations (never which other suppliers were asked)',
+  (SELECT count(*) FROM rfq_invitations WHERE supplier_org_id <> 'o-sup-a'), 0::bigint);
+SELECT expect_eq('… quotes an open request it is invited to',
+  rows_affected($q$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+    VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-a', 'o-hotel', 900, 2100, 3, '2099-12-31')$q$), 1::bigint);
+SELECT expect_fail('… but not twice', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+  VALUES ('77777777-0000-0000-0000-000000000001', 'o-sup-a', 'o-hotel', 1, 2100, 1, '2099-12-31')$$);
+SELECT expect_fail('… not a closed request', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+  VALUES ('77777777-0000-0000-0000-000000000003', 'o-sup-a', 'o-cafe', 1, 2100, 1, '2099-12-31')$$);
+SELECT expect_fail('… not as an already accepted quote', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until, status, decided_at)
+  VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-a', 'o-hotel', 1, 2100, 1, '2099-12-31', 'accepted', now())$$);
+SELECT expect_fail('… not in another supplier''s name', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+  VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-b', 'o-hotel', 1, 2100, 1, '2099-12-31')$$);
+SELECT expect_eq('… never changes its quote', rows_affected($q$UPDATE rfq_quotes SET status = 'rejected', decided_at = now()$q$), 0::bigint);
+SELECT expect_fail('… nor its price (no grant)', $$UPDATE rfq_quotes SET unit_price_cents = 1$$);
+SELECT expect_fail('… and sends no request', $$INSERT INTO rfq_requests (number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city, title, quantity, unit, quotes_due_on)
+  VALUES ('RFQ-X', 'o-sup-a', 'u-a-member', 'A', '11111111-0000-0000-0000-000000000001', 'Budva', 'X', 1, 'piece', '2099-12-31')$$);
+SELECT expect_eq('… and closes none', rows_affected($q$UPDATE rfq_requests SET status = 'closed', closed_at = now()$q$), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-b-owner', 'o-sup-b', 'supplier', 'owner');
+SELECT expect_eq('supplier B sees its two requests, and not A''s quote', (SELECT count(*) FROM rfq_requests)::text || '/' || (SELECT count(*) FROM rfq_quotes)::text, '2/0');
+SELECT expect_fail('… cannot quote after the request''s last day', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+  VALUES ('77777777-0000-0000-0000-000000000002', 'o-sup-b', 'o-hotel', 1, 2100, 1, '2099-12-31')$$);
+ROLLBACK;
+
+BEGIN; UPDATE org_profiles SET status = 'suspended', status_changed_by = 'u-admin' WHERE organization_id = 'o-sup-b';
+SET LOCAL ROLE horeca_app; SELECT actor('u-b-owner', 'o-sup-b', 'supplier', 'owner');
+SELECT expect_fail('a suspended supplier sends no quote', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+  VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-b', 'o-hotel', 1, 2100, 1, '2099-12-31')$$);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-hotel', 'o-hotel', 'buyer', 'owner');
+SELECT expect_eq('the hotel sees its own three requests and the quote on them', (SELECT count(*) FROM rfq_requests)::text || '/' || (SELECT count(*) FROM rfq_quotes)::text, '3/1');
+SELECT expect_eq('… sends a request for its own location',
+  rows_affected($q$INSERT INTO rfq_requests (number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city, title, quantity, unit, quotes_due_on)
+    VALUES ('RFQ-2026-' || lpad(nextval('rfq_number_seq')::text, 6, '0'), 'o-hotel', 'u-hotel', 'Hotel Main d.o.o.', '11111111-0000-0000-0000-000000000001', 'Budva', 'Tanjiri', 5, 'box', '2099-12-31')$q$), 1::bigint);
+SELECT expect_fail('… not for the cafe''s location', $$INSERT INTO rfq_requests (number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city, title, quantity, unit, quotes_due_on)
+  VALUES ('RFQ-X1', 'o-hotel', 'u-hotel', 'H', '11111111-0000-0000-0000-000000000002', 'Kotor', 'X', 1, 'piece', '2099-12-31')$$);
+SELECT expect_fail('… not in the cafe''s name', $$INSERT INTO rfq_requests (number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city, title, quantity, unit, quotes_due_on)
+  VALUES ('RFQ-X2', 'o-cafe', 'u-hotel', 'H', '11111111-0000-0000-0000-000000000002', 'Kotor', 'X', 1, 'piece', '2099-12-31')$$);
+SELECT expect_fail('… not as another user', $$INSERT INTO rfq_requests (number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city, title, quantity, unit, quotes_due_on)
+  VALUES ('RFQ-X3', 'o-hotel', 'u-cafe', 'H', '11111111-0000-0000-0000-000000000001', 'Budva', 'X', 1, 'piece', '2099-12-31')$$);
+SELECT expect_eq('… invites an approved supplier into its open request',
+  rows_affected($q$INSERT INTO rfq_invitations (rfq_id, supplier_org_id, buyer_org_id, supplier_name)
+    VALUES ('77777777-0000-0000-0000-000000000001', 'o-sup-b', 'o-hotel', 'Supplier B d.o.o.')$q$), 1::bigint);
+SELECT expect_fail('… not a pending supplier', $$INSERT INTO rfq_invitations (rfq_id, supplier_org_id, buyer_org_id, supplier_name)
+  VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-p', 'o-hotel', 'P')$$);
+SELECT expect_fail('… not into the cafe''s request', $$INSERT INTO rfq_invitations (rfq_id, supplier_org_id, buyer_org_id, supplier_name)
+  VALUES ('77777777-0000-0000-0000-000000000003', 'o-sup-b', 'o-cafe', 'B')$$);
+SELECT expect_fail('… writes no quote itself', $$INSERT INTO rfq_quotes (rfq_id, supplier_org_id, buyer_org_id, unit_price_cents, vat_rate_bps, lead_time_days, valid_until)
+  VALUES ('77777777-0000-0000-0000-000000000004', 'o-sup-b', 'o-hotel', 1, 2100, 1, '2099-12-31')$$);
+SELECT expect_fail('… orders nothing from a quote it has not accepted', $$INSERT INTO orders (number, buyer_org_id, placed_by_user_id, idempotency_key, request_hash, buyer_snapshot, delivery_snapshot, net_cents, vat_cents, gross_cents, source, rfq_quote_id)
+  VALUES ('ORD-R-0', 'o-hotel', 'u-hotel', 'rfq-quote:q1-early', 'h', '{}', '{}', 0, 0, 0, 'rfq', '88888888-0000-0000-0000-000000000001')$$);
+SELECT expect_fail('… changes no price of a quote (no grant)', $$UPDATE rfq_quotes SET unit_price_cents = 1$$);
+SELECT expect_eq('… accepts a quote of its request',
+  rows_affected($q$UPDATE rfq_quotes SET status = 'accepted', decided_at = now() WHERE id = '88888888-0000-0000-0000-000000000001'$q$), 1::bigint);
+SELECT expect_eq('… then orders it once',
+  rows_affected($q$INSERT INTO orders (number, buyer_org_id, placed_by_user_id, idempotency_key, request_hash, buyer_snapshot, delivery_snapshot, net_cents, vat_cents, gross_cents, source, rfq_quote_id)
+    VALUES ('ORD-R-1', 'o-hotel', 'u-hotel', 'rfq-quote:q1', 'h', '{}', '{}', 0, 0, 0, 'rfq', '88888888-0000-0000-0000-000000000001')$q$), 1::bigint);
+SELECT expect_fail('… but never twice (one order per quote)', $$INSERT INTO orders (number, buyer_org_id, placed_by_user_id, idempotency_key, request_hash, buyer_snapshot, delivery_snapshot, net_cents, vat_cents, gross_cents, source, rfq_quote_id)
+  VALUES ('ORD-R-2', 'o-hotel', 'u-hotel', 'rfq-quote:q1-again', 'h', '{}', '{}', 0, 0, 0, 'rfq', '88888888-0000-0000-0000-000000000001')$$);
+SELECT expect_eq('… and closes its request', rows_affected($q$UPDATE rfq_requests SET status = 'closed', closed_at = now() WHERE id = '77777777-0000-0000-0000-000000000001'$q$), 1::bigint);
+SELECT expect_fail('… but changes nothing else of it (no grant)', $$UPDATE rfq_requests SET quantity = 1$$);
+ROLLBACK;
+
+BEGIN; UPDATE rfq_quotes SET status = 'accepted', decided_at = now() WHERE id = '88888888-0000-0000-0000-000000000001';
+SET LOCAL ROLE horeca_app; SELECT actor('u-cafe', 'o-cafe', 'buyer', 'owner');
+SELECT expect_eq('the cafe sees only its own request and none of the hotel''s quotes',
+  (SELECT count(*) FROM rfq_requests)::text || '/' || (SELECT count(*) FROM rfq_quotes)::text, '1/0');
+SELECT expect_eq('… decides none of them', rows_affected($q$UPDATE rfq_quotes SET status = 'rejected', decided_at = now()$q$), 0::bigint);
+SELECT expect_fail('… and cannot order the hotel''s accepted quote', $$INSERT INTO orders (number, buyer_org_id, placed_by_user_id, idempotency_key, request_hash, buyer_snapshot, delivery_snapshot, net_cents, vat_cents, gross_cents, source, rfq_quote_id)
+  VALUES ('ORD-R-3', 'o-cafe', 'u-cafe', 'rfq-quote:q1', 'h', '{}', '{}', 0, 0, 0, 'rfq', '88888888-0000-0000-0000-000000000001')$$);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_app; SELECT actor('u-admin', 'o-platform', 'platform', 'owner');
+SELECT expect_eq('the platform reads every request, invitation and quote',
+  (SELECT count(*) FROM rfq_requests)::text || '/' || (SELECT count(*) FROM rfq_invitations)::text || '/' || (SELECT count(*) FROM rfq_quotes)::text, '4/5/1');
+SELECT expect_fail('… but sends no request', $$INSERT INTO rfq_requests (number, buyer_org_id, created_by_user_id, buyer_name, delivery_location_id, delivery_city, title, quantity, unit, quotes_due_on)
+  VALUES ('RFQ-X4', 'o-platform', 'u-admin', 'P', '11111111-0000-0000-0000-000000000001', 'Budva', 'X', 1, 'piece', '2099-12-31')$$);
+SELECT expect_eq('… and decides no quote', rows_affected($q$UPDATE rfq_quotes SET status = 'rejected', decided_at = now()$q$), 0::bigint);
+ROLLBACK;
+
+BEGIN; SET LOCAL ROLE horeca_worker;
+SELECT expect_eq('the worker reads the requests', (SELECT count(*) FROM rfq_requests), 4::bigint);
+SELECT expect_fail('… and writes none', $$UPDATE rfq_requests SET status = 'closed', closed_at = now()$$);
 ROLLBACK;
 
 SELECT 'ALL RLS TESTS PASSED' AS result;
