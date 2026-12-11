@@ -11,11 +11,13 @@ import {
   ClipboardList,
   FileText,
   FolderTree,
+  Inbox,
   LayoutDashboard,
   LayoutGrid,
   type LucideIcon,
   Package,
   Percent,
+  Send,
   Truck,
   Upload,
   Wallet,
@@ -64,6 +66,12 @@ export const AREAS: Record<
         labelKey: "nav.buyer.contracts",
         icon: FileText,
       },
+      // Requests for quote (stretch S5). A short label: the header row must not wrap at 1024 px (D19-A1).
+      {
+        href: "/kupac/zahtjevi",
+        labelKey: "nav.buyer.rfqs",
+        icon: Send,
+      },
       {
         href: "/kupac/firma",
         labelKey: "nav.buyer.company",
@@ -94,6 +102,12 @@ export const AREAS: Record<
         href: "/dobavljac/ugovori",
         labelKey: "nav.supplier.contracts",
         icon: FileText,
+      },
+      // The inbox of requests for quote (stretch S5).
+      {
+        href: "/dobavljac/zahtjevi",
+        labelKey: "nav.supplier.rfqs",
+        icon: Inbox,
       },
       {
         href: "/dobavljac/finansije",
