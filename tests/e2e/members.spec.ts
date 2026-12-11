@@ -8,7 +8,7 @@
  * cannot be removed, so every run would leave one more in the seed company (manual test script instead).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS, pageAs } from "./helpers";
+import { ACCOUNTS, pageAs, toast } from "./helpers";
 
 const INVITED_NAME = "E2E Pozvani Član";
 const INVITED_EMAIL = "e2e-pozivnica@demo.local";
@@ -35,7 +35,7 @@ async function cancelInvitation(page: Page) {
     .getByRole("button", { name: "Otkažite pozivnicu", exact: true })
     .click();
   await expect(
-    page.getByText(`Pozivnica je otkazana: ${INVITED_NAME}.`),
+    toast(page, `Pozivnica je otkazana: ${INVITED_NAME}.`),
   ).toBeVisible();
   await expect(invitedRow(page)).toHaveCount(0);
 }
