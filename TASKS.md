@@ -265,7 +265,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 
 ### D19 · Fri 11.12 — Stretch finish · **G4 freeze (EOD)**
 - [x] **D19-B1** (B · 2h) E2E for finished stretch features.
-- [ ] **D19-A1** (A · 3h) Stretch UI polish; production deploy.
+- [x] **D19-A1** (A · 3h) Stretch UI polish; production deploy.
 - [ ] **D19-AB1** (A+B · 0.5h) **Feature freeze.** Unfinished stretch → Known limitations.
 - *A ≈ 3.5h, B ≈ 2.5h.*
 

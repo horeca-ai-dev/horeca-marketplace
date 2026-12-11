@@ -36,10 +36,10 @@ The platform splits the checkout into **per-supplier sub-orders** with independe
 
 **Stretch (after the MVP gate — the brief's stretch goals, in this order; see `TASKS.md`)**
 Realistically 1–2 of them:
-- [ ] S3 AI attribute normalisation
-- [ ] S4 AI natural-language search
-- [ ] S1 Volume pricing tiers · buyer-specific prices
-- [ ] S5 Request for quote (RFQ)
+- [x] S3 AI attribute normalisation
+- [x] S4 AI natural-language search
+- [x] S1 Volume pricing tiers · buyer-specific prices
+- [x] S5 Request for quote (RFQ)
 
 *Only if time:* S2 product compare · S7 member invitations by e-mail · English UI
 
