@@ -729,6 +729,13 @@ const NOT_BUILT: Record<string, string> = {
   "auditLog.view": "no service yet (no audit screen)",
   "jobs.view": "no service yet (no jobs screen)",
   "jobs.retry": "no service yet (no jobs screen)",
+  // Stretch S5: stub services until migration 0015 (S5-B1 part 2); their cases come with the real ones (part 3).
+  "rfq.create": "stub service until S5-B1 part 3",
+  "rfq.close": "stub service until S5-B1 part 3",
+  "rfq.view": "stub service until S5-B1 part 3",
+  "rfqQuote.submit": "stub service until S5-B1 part 3",
+  "rfqQuote.accept":
+    "stub until S5-B2 (acceptRfqQuote takes the actor, like placeOrder)",
 };
 
 /** Tested elsewhere at the service level, with a reason it is not repeated here. */

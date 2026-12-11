@@ -297,7 +297,12 @@
         "AI_RATE_LIMITED": "Zatražili ste previše AI prijedloga u posljednjih sat vremena. Popunite atribute ručno ili pokušajte kasnije.",
         "AI_DAILY_CAP_REACHED": "AI prijedlozi za danas više nisu dostupni. Popunite atribute ručno ili pokušajte sjutra.",
         "BUYER_PRICE_AGREEMENT_REQUIRED": "Cijenu za kupca možete odrediti samo kupcu sa kojim imate aktivan ugovor.",
-        "BUYER_PRICE_OVERLAP": "Za ovog kupca i ovaj proizvod već postoji cijena u tom periodu. Promijenite datume ili prvo obrišite tu cijenu."
+        "BUYER_PRICE_OVERLAP": "Za ovog kupca i ovaj proizvod već postoji cijena u tom periodu. Promijenite datume ili prvo obrišite tu cijenu.",
+        "RFQ_CLOSED": "Ovaj zahtjev za ponudu je zatvoren, pa više ne prima ponude niti se ponuda može prihvatiti.",
+        "RFQ_QUOTES_DUE_PASSED": "Rok za slanje ponuda na ovaj zahtjev je istekao.",
+        "RFQ_QUOTE_ALREADY_SUBMITTED": "Već ste poslali ponudu na ovaj zahtjev. Poslata ponuda se ne može mijenjati.",
+        "RFQ_QUOTE_NOT_OPEN": "Ova ponuda je već prihvaćena ili odbijena. Osvježite stranicu.",
+        "RFQ_QUOTE_EXPIRED": "Ova ponuda je istekla i više se ne može prihvatiti."
       }
     },
     "validation": {

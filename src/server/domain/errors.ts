@@ -114,6 +114,16 @@ export const CONFLICT_REASONS = [
   "BUYER_PRICE_AGREEMENT_REQUIRED",
   /** The new buyer price's period overlaps another one of the same product and buyer (stretch S1). */
   "BUYER_PRICE_OVERLAP",
+  /** The RFQ is closed: no more quotes, none can be accepted (stretch S5, ADR 019). */
+  "RFQ_CLOSED",
+  /** The RFQ's last day for quotes has passed (stretch S5). */
+  "RFQ_QUOTES_DUE_PASSED",
+  /** This supplier has already quoted this RFQ — one quote per supplier, never edited (stretch S5). */
+  "RFQ_QUOTE_ALREADY_SUBMITTED",
+  /** The quote is no longer `submitted`: accepted already (a second click) or rejected (stretch S5). */
+  "RFQ_QUOTE_NOT_OPEN",
+  /** The quote's `validUntil` has passed (stretch S5). */
+  "RFQ_QUOTE_EXPIRED",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 

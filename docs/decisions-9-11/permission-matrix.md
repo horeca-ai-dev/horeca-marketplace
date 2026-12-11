@@ -74,8 +74,8 @@ Legend: ✅ allowed · `own` = own organization's data only · — denied (404, 
 | S2 compare | ✅ | ✅ | ✅ | ✅ | ✅ |
 | S3 AI attribute suggestions | — | — | own (rate-limited) | own (rate-limited) | — |
 | S4 natural-language search | ✅ | ✅ | ✅ | ✅ | ✅ |
-| S5 create RFQ / invite / accept quote | own | own | — | — | read |
-| S5 see RFQ / submit quote | — | — | only if invited | only if invited | read |
+| S5 create / close RFQ, accept quote (invites with the RFQ, ADR 019) | own | own | — | — | read |
+| S5 see RFQ / submit quote | own | own | only if invited | only if invited | read |
 | S7 invite / remove members | own | — | own | — | own |
 
 **Status rules (unchanged from the planning session):** a pending supplier builds its catalogue, invisible to buyers ·
@@ -148,6 +148,11 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `agreement.view` | B\*, S\*, P | `buyer_org_id` or `supplier_org_id`; P all | — | — |
 | `payment.payByCard` | B\* | own order | order `unpaid` (a non-cancelled `platform` sub-order, not paid yet), else 409 NOTHING_TO_PAY; an open attempt with the same amount is picked up again, never a second one (D11-B2, decided 03.12.2026) | — |
 | `payment.view` | B\*, P | `buyer_org_id`; P all | — | — |
+| `rfq.create` (stretch S5, S5-B1, ADR 019: send an RFQ; `listRfqSuppliers`) | B\* | own (`buyer_org_id`); own delivery location | `quotesDueOn` today … +60 days; location not archived (409 `DELIVERY_LOCATION_ARCHIVED`); 1–5 suppliers, each `approved` (else 422) and not the buyer's own company (409 `SAME_COMPANY`) | — |
+| `rfq.close` (stretch S5) | B\* | own (`buyer_org_id`) | `open`, else 409 `RFQ_CLOSED`; its `submitted` quotes → `rejected` | — |
+| `rfq.view` (stretch S5: `listRfqs`, `getRfq`) | B\*, S\*, P | buyer: `buyer_org_id` · supplier: **only if invited** (`rfq_invitations`), and only its own quote · P all (read only) | — | — |
+| `rfqQuote.submit` (stretch S5) | S\* | invited to the RFQ | supplier not `suspended`; RFQ `open` (409 `RFQ_CLOSED`) and `quotesDueOn` not passed (409 `RFQ_QUOTES_DUE_PASSED`); one quote per supplier (409 `RFQ_QUOTE_ALREADY_SUBMITTED`); VAT rate from `settings`; `validUntil` today … +90 days | — |
+| `rfqQuote.accept` (stretch S5, S5-B2) | B\* | own RFQ | RFQ `open` (409 `RFQ_CLOSED`); quote `submitted` (409 `RFQ_QUOTE_NOT_OPEN`) and not past `validUntil` (409 `RFQ_QUOTE_EXPIRED`) → `createOrder(source = rfq)` with the rules of every order (`direct` only under an active contract); the other quotes → `rejected`, the RFQ → `closed` | — |
 | `ledger.view` | So, P | supplier_org_id | — | — |
 | `ledger.recordPayout` / `.recordAdjustment` / `.recordCommissionPayment` | P | — | supplier exists (404); payout ≤ the supplier's balance, else 409 `PAYOUT_EXCEEDS_BALANCE` (D11-B1, decided 02.12.2026); commission payment ≤ what the supplier owes (−balance), else 409 `COMMISSION_PAYMENT_EXCEEDS_DEBT` (#256); adjustment: reason required, never 0 | ✓ |
 | `commission.report` | P | — | — | — |
@@ -158,10 +163,6 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | Action | Allowed | Ownership | Status preconditions | Audited |
 |---|---|---|---|---|
 | `compare.view` | B\*, S\*, P | visible products — *S2-A1 (10.12): not a policy of its own yet; the compare page reads each product through `product.view` (`getProductDetail`), which has the same audience and ownership rule* | — | — |
-| `rfq.create` / `.invite` / `.close` | B\* | own | `open` / `quoted` | — |
-| `rfq.view` | B\*, S\* (invited), P | buyer_org_id or invitation | — | — |
-| `rfqQuote.submit` / `.withdraw` | S\* | invited | RFQ `open`/`quoted`; before deadline | — |
-| `rfqQuote.accept` | B\* | own RFQ | quote `submitted`, not expired → `createOrder(source = rfq)` | — |
 | `member.invite` / `member.remove` | Bo, So, Po | own org | — | ✓ |
 
 ## 3. Table coverage (every table → owner, RLS, actions)
