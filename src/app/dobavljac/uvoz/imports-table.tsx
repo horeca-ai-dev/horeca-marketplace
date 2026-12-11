@@ -6,6 +6,9 @@
  *
  * Compact rows (supplier screen), server-side paging in the URL (`?page=`). A row opens the side panel (`?open=<id>`)
  * with its report, read-only: the actions live on the latest import above, so a view never has two green buttons.
+ *
+ * No imports yet: the next step is the "Novi uvoz" block above — a secondary link that moves the focus to its
+ * heading (NEW_IMPORT_ID). A suspended supplier cannot upload, so they get the sentence without the link.
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -18,16 +21,20 @@ import { ImportReport } from "@/components/domain/import-report";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { Button } from "@/components/ui/button";
 import type { ImportView } from "@/lib/csv-import/view";
+import { NEW_IMPORT_ID } from "./import-upload";
 
 export function ImportsTable({
   rows,
   open,
   pagination,
+  readOnly,
 }: {
   rows: ImportView[];
   /** The import whose panel is open (`?open=`), if it is one of the supplier's. */
   open: ImportView | null;
   pagination: { page: number; pageSize: number; total: number };
+  /** A suspended supplier: nothing can be uploaded, so the empty state offers no next step. */
+  readOnly: boolean;
 }) {
   const t = useTranslations("imports.history");
   const panel = usePanelNavigation();
@@ -90,7 +97,19 @@ export function ImportsTable({
             <Link {...panel.linkProps(row.id)}>{t("open")}</Link>
           </Button>
         )}
-        empty={<EmptyState message={t("empty")} />}
+        empty={
+          <EmptyState
+            message={t("empty")}
+            action={
+              readOnly ? undefined : (
+                <Button asChild variant="secondary">
+                  {/* In the page: the heading takes the focus (tabIndex -1), so the keyboard continues there. */}
+                  <a href={`#${NEW_IMPORT_ID}`}>{t("emptyAction")}</a>
+                </Button>
+              )
+            }
+          />
+        }
         pagination={pagination}
       />
       {open ? (

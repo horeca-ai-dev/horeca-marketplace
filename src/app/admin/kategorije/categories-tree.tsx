@@ -9,11 +9,14 @@
  * - Every action is in the row's "⋯" menu, whose accessible name carries the category: "Dodajte potkategoriju"
  *   (only where the tree allows one — `canAddChild`), "Preimenujte", and "Deaktivirajte" or "Aktivirajte".
  * - Add and rename open the one-field dialog; its submit is the view's one green button, so "Dodajte kategoriju" in
- *   the header is secondary. Deactivate asks first (DeactivateCategoryDialog); reactivate is one click.
+ *   the header is secondary. It stays there when the tree is empty, and the empty state repeats it as the next
+ *   step: that second button is gone once the first category exists, so it hands the focus to the header's button
+ *   before the dialog opens — the dialog gives the focus back to what had it.
+ * - Deactivate asks first (DeactivateCategoryDialog); reactivate is one click.
  * - After every change the page is read again (`router.refresh()`): the tree on screen is always the stored one.
  *   A failed (de)activation is a toast, and the tree is read again too — it may be out of date (another tab).
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
@@ -61,6 +64,7 @@ export function CategoriesTree({ rows }: { rows: CategoryTableRow[] }) {
     null,
   );
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
 
   function openName(target: CategoryNameTarget) {
     setNameTarget(target);
@@ -140,6 +144,7 @@ export function CategoriesTree({ rows }: { rows: CategoryTableRow[] }) {
         description={t("adminCategories.description")}
         action={
           <Button
+            ref={addButton}
             type="button"
             onClick={() => openName({ mode: "create", parent: null })}
           >
@@ -193,7 +198,23 @@ export function CategoriesTree({ rows }: { rows: CategoryTableRow[] }) {
             </>
           );
         }}
-        empty={<EmptyState message={t("adminCategories.empty")} />}
+        empty={
+          <EmptyState
+            message={t("adminCategories.empty")}
+            action={
+              <Button
+                type="button"
+                onClick={() => {
+                  // This button disappears with the empty state: the focus returns to the header's one.
+                  addButton.current?.focus();
+                  openName({ mode: "create", parent: null });
+                }}
+              >
+                {t("adminCategories.add")}
+              </Button>
+            }
+          />
+        }
       />
       {nameTarget ? (
         <CategoryNameDialog

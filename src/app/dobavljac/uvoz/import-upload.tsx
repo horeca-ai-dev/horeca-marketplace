@@ -41,6 +41,9 @@ import {
 } from "@/lib/csv-import/upload";
 import { MAX_CSV_ROWS } from "@/lib/schemas/csv-import";
 
+/** The id of the block's heading: the empty history's "Pokrenite prvi uvoz" links to it (imports-table.tsx). */
+export const NEW_IMPORT_ID = "import-new";
+
 type Upload =
   | { name: string; status: "uploading"; progress: number }
   | { name: string; status: "error"; errorKey: CsvUploadErrorKey };
@@ -100,10 +103,11 @@ export function ImportUpload({
 
   return (
     <section
-      aria-labelledby="import-new"
+      aria-labelledby={NEW_IMPORT_ID}
       className="flex max-w-3xl flex-col gap-4"
     >
-      <h2 id="import-new" className="text-xl">
+      {/* tabIndex -1: the target of an in-page link takes the focus; scroll-mt keeps it clear of the top edge. */}
+      <h2 id={NEW_IMPORT_ID} tabIndex={-1} className="scroll-mt-4 text-xl">
         {t("imports.new.heading")}
       </h2>
       <p className="max-w-[70ch] text-sm text-muted-foreground">
@@ -234,10 +238,7 @@ export function ImportUpload({
                   />
                 </div>
                 {/* Not read out: in the live region every progress event would repeat it; the progressbar has the value. */}
-                <p
-                  aria-hidden="true"
-                  className="text-muted-foreground tabular-nums"
-                >
+                <p aria-hidden="true" className="text-muted-foreground">
                   {t("imports.new.uploading", { percent: upload.progress })}
                 </p>
               </>

@@ -917,7 +917,8 @@
         "uploaded": "Otpremljeno"
       },
       "open": "Izvještaj",
-      "empty": "Još niste uvozili proizvode. Prvi uvoz pokrenite iznad."
+      "empty": "Još niste uvozili proizvode. Ovdje će se pojaviti svaki uvoz sa svojim izvještajem.",
+      "emptyAction": "Pokrenite prvi uvoz"
     }
   },
   "agreements": {
@@ -1258,7 +1259,7 @@
         "status": "Status",
         "created": "Kreiran"
       },
-      "empty": "Još nema dobavljača. Prvog dodajete dugmetom „Kreirajte dobavljača“."
+      "empty": "Još nema dobavljača. Ovdje će se pojaviti svaka firma koju kreirate."
     },
     "new": {
       "title": "Novi dobavljač",
@@ -1311,7 +1312,7 @@
       "deactivate": "Deaktivirajte",
       "reactivate": "Aktivirajte"
     },
-    "empty": "Još nema kategorija. Prvu dodajete dugmetom „Dodajte kategoriju”.",
+    "empty": "Još nema kategorija. Ovdje će se pojaviti stablo kategorija kataloga.",
     "nameDialog": {
       "createRoot": {
         "title": "Nova kategorija",

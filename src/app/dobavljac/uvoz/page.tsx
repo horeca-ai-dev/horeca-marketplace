@@ -109,6 +109,7 @@ export default async function SupplierImportPage({
         <ImportsTable
           rows={rows}
           open={open}
+          readOnly={readOnly}
           pagination={{
             page: imports.page,
             pageSize: imports.pageSize,
