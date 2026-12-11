@@ -83,7 +83,11 @@ import {
   setDefaultCommissionRate,
 } from "@/server/domain/ledger";
 import { listMyOrganizations } from "@/server/domain/my-organizations";
-import { listMembers } from "@/server/domain/members";
+import {
+  cancelInvitation,
+  inviteMember,
+  listMembers,
+} from "@/server/domain/members";
 import {
   closeRfq,
   createRfq,
@@ -226,6 +230,7 @@ const w = {
   aiRequestA: "", // supplier A's pending AI suggestion request
   aiSearchA: "", // buyer A's pending AI search interpretation
   rfqA: "", // buyer A's open RFQ; supplier A is invited
+  invitedA: `u_azInv_${run}`, // a colleague buyer A's owner invited (no password yet)
 };
 
 // ── The cases ───────────────────────────────────────────────────────────────────────────────────
@@ -724,6 +729,32 @@ const CASES: Case[] = [
     call: (tx, a) => listMembers(tx, a),
   },
   {
+    action: "member.invite",
+    label: "into the actor's own company (inviteMember)",
+    target: "context",
+    call: (tx, a) =>
+      inviteMember(tx, a, {
+        name: "Nova Koleginica",
+        email: `az-invite-${run}@example.test`,
+      }),
+  },
+  {
+    action: "member.cancelInvitation",
+    label: "buyer A's open invitation",
+    target: { owners: [ORG.buyerA] },
+    call: (tx, a) => cancelInvitation(tx, a, { userId: w.invitedA }),
+    deviations: {
+      platform: {
+        outcome: "not_found",
+        why: "an invitation belongs to one company: the platform's owner manages the platform's own members only (ADR 020; Better Auth's tables have no RLS, the service filters by the actor's company)",
+      },
+      supplierAMember: {
+        outcome: "forbidden",
+        why: "the role (owner only) is checked before the user is looked up: a member gets 403 for ANY id, existing or not, so nothing about another company's users leaks",
+      },
+    },
+  },
+  {
     action: "rfq.create",
     label: "send an RFQ for buyer A's location (createRfq)",
     target: { owners: [ORG.buyerA] },
@@ -801,8 +832,6 @@ const NOT_BUILT: Record<string, string> = {
   "rfqQuote.accept":
     "stub until S5-B2 (acceptRfqQuote takes the actor, like placeOrder)",
   // S7: stub services until S7-B1 part 2; their cases come with the real ones.
-  "member.invite": "stub service until S7-B1 part 2",
-  "member.cancelInvitation": "stub service until S7-B1 part 2",
 };
 
 /** Tested elsewhere at the service level, with a reason it is not repeated here. */
@@ -1153,6 +1182,19 @@ beforeAll(async () => {
     buyerOrgId: ORG.buyerA,
     supplierName: `Firma ${ORG.supplierA}`,
   });
+  // An invited colleague of buyer A: a user without a password and a `member` row (S7-B1).
+  await owner.insert(schema.user).values({
+    id: w.invitedA,
+    name: "Pozvana Koleginica",
+    email: `az-invited-${run}@example.test`,
+  });
+  await owner.insert(schema.member).values({
+    id: `m_${w.invitedA}`,
+    organizationId: ORG.buyerA,
+    userId: w.invitedA,
+    role: "member",
+    createdAt: now,
+  });
 });
 
 afterAll(async () => {
@@ -1211,12 +1253,14 @@ afterAll(async () => {
   await owner
     .delete(schema.organization)
     .where(inArray(schema.organization.id, orgIds));
-  await owner.delete(schema.user).where(
-    inArray(
-      schema.user.id,
-      Object.values(WHO).map((p) => p.userId),
-    ),
-  );
+  await owner
+    .delete(schema.user)
+    .where(
+      inArray(schema.user.id, [
+        ...Object.values(WHO).map((p) => p.userId),
+        w.invitedA,
+      ]),
+    );
   await ownerPool.end();
   await stopWebBoss(); // the services enqueue jobs (rolled back with their transaction)
   await closeDb();

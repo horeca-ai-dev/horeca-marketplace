@@ -1938,6 +1938,17 @@
       "validity": "Link važi {days} dana i može se iskoristiti samo jednom. Ako istekne, na stranici za prijavu izaberite „Zaboravili ste lozinku?“.",
       "loginHint": "Poslije toga se prijavljujete sa adresom {email}."
     },
+    "memberInvite": {
+      "subject": "Pozivnica za tim firme {company} na HoReCa Marketplace-u",
+      "preview": "Postavite lozinku i pridružite se firmi {company}.",
+      "greeting": "Zdravo, {name},",
+      "intro": "pozvani ste da radite u nalogu firme {company} na platformi HoReCa Marketplace.",
+      "action": "Da biste se prijavili, prvo postavite svoju lozinku:",
+      "button": "Postavite lozinku",
+      "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
+      "validity": "Link važi {days} dana i može se iskoristiti samo jednom. Ako istekne, zamolite vlasnika naloga firme da Vas ponovo pozove.",
+      "loginHint": "Poslije toga se prijavljujete sa adresom {email}."
+    },
     "agreement": {
       "greeting": "Poštovani,",
       "linkHelp": "Ako dugme ne radi, kopirajte ovu adresu u pretraživač:",
