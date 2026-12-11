@@ -127,6 +127,85 @@ describe("runAttributeEval", () => {
   });
 });
 
+describe("the pause between calls (--delay-ms)", () => {
+  /** A sleep that only records what it was asked for, and how many calls had been made by then. */
+  function fakeSleep(calls: () => number) {
+    const waits: { ms: number; callsBefore: number }[] = [];
+    const sleep = (ms: number) => {
+      waits.push({ ms, callsBefore: calls() });
+      return Promise.resolve();
+    };
+    return { sleep, waits };
+  }
+  const three = ATTRIBUTE_CASES.slice(0, 3);
+
+  it("waits between the calls, never before the first or after the last", async () => {
+    const { api, calls } = fakeApi(perfect);
+    const { sleep, waits } = fakeSleep(calls);
+    await runAttributeEval({
+      api,
+      cases: three,
+      maxCostMicroUsd: NO_LIMIT,
+      delayMs: 10_000,
+      sleep,
+    });
+    expect(calls()).toBe(3);
+    expect(waits).toEqual([
+      { ms: 10_000, callsBefore: 1 },
+      { ms: 10_000, callsBefore: 2 },
+    ]);
+  });
+
+  it.each([
+    ["by default", undefined],
+    ["with 0", 0],
+  ])("does not wait at all %s", async (_name, delayMs) => {
+    const { api, calls } = fakeApi(perfect);
+    const { sleep, waits } = fakeSleep(calls);
+    await runAttributeEval({
+      api,
+      cases: three,
+      maxCostMicroUsd: NO_LIMIT,
+      delayMs,
+      sleep,
+    });
+    expect(calls()).toBe(3);
+    expect(waits).toEqual([]);
+  });
+
+  it("does not wait before stopping at a limit", async () => {
+    const { api, calls } = fakeApi(perfect);
+    const { sleep, waits } = fakeSleep(calls);
+    const run = await runAttributeEval({
+      api,
+      maxCases: 2,
+      maxCostMicroUsd: NO_LIMIT,
+      delayMs: 10_000,
+      sleep,
+    });
+    expect(run.stoppedBy).toBe("max_cases");
+    expect(waits).toHaveLength(1);
+  });
+
+  it("keeps the pause out of a call's latency", async () => {
+    const { api } = fakeApi(perfect);
+    let clock = 0;
+    const run = await runAttributeEval({
+      api,
+      cases: three,
+      maxCostMicroUsd: NO_LIMIT,
+      delayMs: 10_000,
+      sleep: (ms) => {
+        clock += ms;
+        return Promise.resolve();
+      },
+      // Every reading of the clock is 5 ms after the one before: each call "takes" 5 ms.
+      now: () => (clock += 5),
+    });
+    expect(run.results.map((r) => r.latencyMs)).toEqual([5, 5, 5]);
+  });
+});
+
 describe("renderReport", () => {
   it("shows the numbers and no description", async () => {
     const { api } = fakeApi([

@@ -5,7 +5,9 @@
  *
  * No database: a run writes no `ai_requests` row, so the platform's hourly limit and daily cap do not see it. It has
  * its own guard instead — calls go one after another, and before each one the run stops when the number of cases or
- * the money spent so far has reached its limit. The spend can pass the limit by at most one call.
+ * the money spent so far has reached its limit. The spend can pass the limit by at most one call. `delayMs` puts a
+ * pause between two calls (never before the first, never after the last) for a provider with a requests-per-minute
+ * limit; the pause is not part of a call's latency.
  *
  * Tests pass a fake `api`, like the client's own tests; only the CLI (run.ts) calls the real API.
  */
@@ -83,9 +85,16 @@ export type EvalOptions = {
   api?: MessagesApi;
   maxCases?: number;
   maxCostMicroUsd: number;
+  /** Milliseconds to wait between two calls (default 0: back to back). Never before the first call. */
+  delayMs?: number;
+  /** Waits that long (tests pass a fake, so nothing really waits). */
+  sleep?: (ms: number) => Promise<void>;
   /** Milliseconds, for the latency (tests pass their own clock). */
   now?: () => number;
 };
+
+const realSleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function median(sorted: number[]): number {
   const mid = Math.floor(sorted.length / 2);
@@ -98,6 +107,8 @@ export async function runAttributeEval(options: EvalOptions): Promise<EvalRun> {
   const cases = options.cases ?? ATTRIBUTE_CASES;
   const maxCases = options.maxCases ?? cases.length;
   const now = options.now ?? (() => performance.now());
+  const delayMs = options.delayMs ?? 0;
+  const sleep = options.sleep ?? realSleep;
   const flat = flattenCategories();
 
   const results: CaseResult[] = [];
@@ -112,6 +123,8 @@ export async function runAttributeEval(options: EvalOptions): Promise<EvalRun> {
       stoppedBy = "max_cost";
       break;
     }
+    // After the limits: a run that stops here does not wait first.
+    if (delayMs > 0 && results.length > 0) await sleep(delayMs);
     const started = now();
     const outcome = await suggestAttributes(
       seedDefinitionsOf(evalCase.categoryPath, flat),
