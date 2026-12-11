@@ -27,7 +27,8 @@ import {
 } from "@/components/ui/select";
 import { ADMIN_ORDER_FILTER_PARAMS } from "@/lib/orders/admin-order-list-query";
 import { ORDER_PAYMENT_STATUSES, ORDER_STATUSES } from "@/lib/schemas/order";
-import { TOOLBAR_WIDTH } from "./toolbar-layout";
+import { cn } from "@/lib/utils";
+import { TOOLBAR_FIELD, TOOLBAR_WIDTH } from "./toolbar-layout";
 
 /** Radix Select has no empty value: this one means "no filter". */
 const ALL = "all";
@@ -79,7 +80,7 @@ export function OrdersToolbar({ filtered }: { filtered: boolean }) {
 
   return (
     <div className={FILTER_BAR}>
-      <div className={FILTER_FIELD}>
+      <div className={cn(FILTER_FIELD, TOOLBAR_FIELD)}>
         <Label htmlFor={ids.status}>{t("status")}</Label>
         <Select
           value={current.status}
@@ -99,7 +100,7 @@ export function OrdersToolbar({ filtered }: { filtered: boolean }) {
         </Select>
       </div>
 
-      <div className={FILTER_FIELD}>
+      <div className={cn(FILTER_FIELD, TOOLBAR_FIELD)}>
         <Label htmlFor={ids.paymentStatus}>{t("paymentStatus")}</Label>
         <Select
           value={current.paymentStatus}

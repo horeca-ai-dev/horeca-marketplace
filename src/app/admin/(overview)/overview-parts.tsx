@@ -11,7 +11,11 @@
  */
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/domain/empty-state";
-import { ROW_HEIGHT, TABLE_FRAME } from "@/components/domain/page-skeleton";
+import {
+  LINK_LINE,
+  ROW_HEIGHT,
+  TABLE_FRAME,
+} from "@/components/domain/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -173,11 +177,26 @@ export function OverviewTable({
 }
 
 /** A section while loading: the same lines and the same frame, so nothing moves when the page arrives. */
-export function OverviewSectionSkeleton({ foot = true }: { foot?: boolean }) {
+export function OverviewSectionSkeleton({
+  foot = true,
+  leadLinks = 0,
+}: {
+  foot?: boolean;
+  /** The lead is this many text links (the orders' counts) instead of a sentence: they wrap like the links. */
+  leadLinks?: number;
+}) {
   return (
     <div className={SECTION}>
       <Skeleton className="w-full max-w-56 text-xl">&nbsp;</Skeleton>
-      <Skeleton className={cn(LEAD, "w-full max-w-xl")}>&nbsp;</Skeleton>
+      {leadLinks > 0 ? (
+        <div className={cn(LEAD, "flex flex-wrap gap-x-6 gap-y-1")}>
+          {Array.from({ length: leadLinks }, (_, i) => (
+            <Skeleton key={i} className={cn(LINK_LINE, "w-40")} />
+          ))}
+        </div>
+      ) : (
+        <Skeleton className={cn(LEAD, "w-full max-w-xl")}>&nbsp;</Skeleton>
+      )}
       <div className={cn(FRAME, "mt-4")}>
         <div className="h-10 border-b border-border bg-surface" />
         {Array.from({ length: OVERVIEW_ROWS }, (_, i) => (
@@ -193,7 +212,8 @@ export function OverviewSectionSkeleton({ foot = true }: { foot?: boolean }) {
           </div>
         ))}
       </div>
-      {foot ? <Skeleton className={cn(FOOT, "w-40")}>&nbsp;</Skeleton> : null}
+      {/* The link under the table: a text link's line. */}
+      {foot ? <Skeleton className={cn(FOOT, LINK_LINE, "w-40")} /> : null}
     </div>
   );
 }

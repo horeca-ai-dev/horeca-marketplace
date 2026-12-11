@@ -1,7 +1,8 @@
 /**
  * Loading state of /admin: the header and the three sections at their final sizes (overview-parts.tsx: the same
- * lines and the same fixed frame as the page), so nothing moves when the page arrives. The third section has no
- * line of links under its table.
+ * lines and the same fixed frame as the page), so nothing moves when the page arrives. The orders' lead is three
+ * links, which wrap on a phone; a link's line is 24 px (44 px on touch). The third section has no link under its
+ * table.
  *
  * In the `(overview)` route group, so it is the loading state of /admin only: a loading.tsx directly in admin/ would
  * also show this skeleton for every admin route without its own.
@@ -21,7 +22,8 @@ export default function Loading() {
         <Skeleton className="mt-1 h-5 w-full max-w-96" />
       </div>
       <OverviewSectionSkeleton />
-      <OverviewSectionSkeleton />
+      {/* Orders: three count links instead of a sentence. */}
+      <OverviewSectionSkeleton leadLinks={3} />
       <OverviewSectionSkeleton foot={false} />
     </div>
   );

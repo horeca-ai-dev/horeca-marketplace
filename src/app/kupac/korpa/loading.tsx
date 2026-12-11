@@ -19,11 +19,18 @@ function GroupSkeleton() {
         {[0, 1].map((i) => (
           <div key={i} className="flex gap-3 py-4">
             <Skeleton className="size-16 shrink-0" />
-            <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-5 w-1/3" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              {/* The name and the SKU line are one block; then the price, then the controls. */}
+              <div>
+                <Skeleton className="h-6 w-2/3" />
+                <Skeleton className="h-5 w-1/3" />
+              </div>
               <Skeleton className="h-6 w-24" />
-              <Skeleton className="h-(--control-h) w-52" />
+              {/* The stepper and „Uklonite": on a phone the button wraps under the stepper. */}
+              <div className="flex flex-wrap items-start gap-2">
+                <Skeleton className="h-(--control-h) w-52" />
+                <Skeleton className="h-(--control-h) w-24" />
+              </div>
             </div>
           </div>
         ))}
