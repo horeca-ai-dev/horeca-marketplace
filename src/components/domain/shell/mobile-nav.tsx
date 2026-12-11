@@ -4,6 +4,9 @@
  * Navigation on small screens: a menu button in the header opens the same links in a sheet
  * (Radix Dialog: focus moves in, Tab stays inside, Esc closes, focus returns to the button).
  * Following a link closes the sheet.
+ *
+ * Under its title the sheet says who the user acts as — "Kupac · Hotel Primorje" — in full: in a narrow header
+ * the organization badge is cut to a few letters, and this is where the name can be read (D20-A1, F18).
  */
 import { useState } from "react";
 import { Menu } from "lucide-react";
@@ -23,9 +26,12 @@ import { NavList } from "./nav-list";
 
 export function MobileNav({
   area,
+  orgName,
   className,
 }: {
   area: Area;
+  /** The active organization's name; omitted for the platform, which shows its type only. */
+  orgName?: string;
   className?: string;
 }) {
   const t = useTranslations();
@@ -43,9 +49,13 @@ export function MobileNav({
         </Button>
       </SheetTrigger>
       <SheetContent side="left" closeLabel={t("shell.closeMenu")}>
-        <SheetHeader>
+        {/* Room for the close button at the end, and for a company name that takes a second line. */}
+        <SheetHeader className="py-1 pr-14">
           <SheetTitle>{t("shell.menuTitle")}</SheetTitle>
-          <SheetDescription>{t(AREAS[area].orgTypeKey)}</SheetDescription>
+          <SheetDescription className="[overflow-wrap:anywhere]">
+            {t(AREAS[area].orgTypeKey)}
+            {orgName ? ` · ${orgName}` : null}
+          </SheetDescription>
         </SheetHeader>
         <nav
           aria-label={t("shell.mainNavigation")}

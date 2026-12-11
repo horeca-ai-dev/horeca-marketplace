@@ -11,7 +11,9 @@
  *   main     the page, max 1200 px
  *
  * Below `lg` the navigation moves into a sheet opened from the header — in every area. The buyer's row
- * never wraps or shrinks; the company name next to it is what gets cut.
+ * never wraps or shrinks; the company name next to it is what gets cut. So that it is readable somewhere at
+ * every width, the sheet states "type · company" under its title, and the buyer's wordmark is the short one
+ * until `xl` (D20-A1, F18).
  *
  * A Server Component that reads nothing: no session, no database — the area layout passes the company
  * name and the user's organizations (for the organization switcher). Who may enter an area is decided by the layout's route guard (requireArea, D5-A2) and, for
@@ -53,14 +55,25 @@ export async function AppShell({
 
   const firstRow = (
     <>
-      <MobileNav area={area} className="lg:hidden" />
+      <MobileNav
+        area={area}
+        // The platform shows its type only, as in OrgSlot.
+        orgName={area === "admin" ? undefined : orgName}
+        className="lg:hidden"
+      />
       <Link
         href={AREAS[area].home}
         aria-label={t("shell.home", { appName })}
         className="shrink-0 rounded-md text-base font-semibold text-foreground"
       >
-        <span className="md:hidden">{t("app.shortName")}</span>
-        <span className="hidden md:inline">{appName}</span>
+        {/* The buyer's row also holds the navigation and the cart: the short name until `xl`, so the company
+            name next to them is not cut to a few letters at 1024 px (D20-A1, F18). */}
+        <span className={hasSidebar ? "md:hidden" : "xl:hidden"}>
+          {t("app.shortName")}
+        </span>
+        <span className={hasSidebar ? "hidden md:inline" : "hidden xl:inline"}>
+          {appName}
+        </span>
       </Link>
       {hasSidebar ? null : (
         <nav
