@@ -39,6 +39,11 @@
  *   they own. No token (already used, expired) → nothing sent. A forged payload can only mail a user a link to their
  *   OWN valid token.
  *
+ * member-invite (`id` = the invited member's user id; S7-B1, ADR 020):
+ *   `inviteMember` wrote the token in the same transaction as the membership. Read like supplier-invite: the user, their
+ *   newest unexpired token, and the company they are a `member` of. A forged payload can only mail a user a link to
+ *   their OWN valid token.
+ *
  * Sending twice (a retry after the SMTP server answered but the worker crashed) gives the same mail twice — accepted.
  */
 import { and, asc, desc, eq, gt, inArray, like, sql } from "drizzle-orm";
@@ -79,6 +84,7 @@ import {
 } from "@/server/email/templates/order";
 import { renderPasswordReset } from "@/server/email/templates/password-reset";
 import { renderSupplierInvite } from "@/server/email/templates/supplier-invite";
+import { renderMemberInvite } from "@/server/email/templates/member-invite";
 import {
   renderSubOrderStatusChanged,
   type SubOrderStatusChangedInput,
@@ -118,6 +124,10 @@ export async function processEmailSend(
   }
   if (data.template === "supplier-invite") {
     await sendSupplierInvite(data.id);
+    return;
+  }
+  if (data.template === "member-invite") {
+    await sendMemberInvite(data.id);
     return;
   }
   // Every template has its branch: a new one in queues.ts fails to compile here until it gets one.
@@ -202,6 +212,38 @@ async function sendSupplierInvite(userId: string): Promise<void> {
   });
   await sendEmail({ to: target.email, subject, text, html });
   log.info({ userId }, "supplier invite e-mail sent");
+}
+
+async function sendMemberInvite(userId: string): Promise<void> {
+  const target = await withSystemTx(async (tx) => {
+    const found = await loadTokenTarget(tx, userId);
+    if (!found) return null;
+    const [company] = await tx
+      .select({ legalName: orgProfiles.legalName })
+      .from(member)
+      .innerJoin(
+        orgProfiles,
+        eq(orgProfiles.organizationId, member.organizationId),
+      )
+      .where(and(eq(member.userId, userId), eq(member.role, "member")))
+      .limit(1);
+    return company ? { ...found, company: company.legalName } : null;
+  });
+  if (!target) {
+    log.info({ userId }, "no invited member with a valid token; nothing sent");
+    return;
+  }
+
+  // Outside the transaction: SMTP is an external call (rule 11).
+  const { subject, html, text } = await renderMemberInvite({
+    name: target.name,
+    company: target.company,
+    email: target.email,
+    url: passwordResetLink(target.token),
+    days: SET_PASSWORD_LINK_DAYS,
+  });
+  await sendEmail({ to: target.email, subject, text, html });
+  log.info({ userId }, "member invite e-mail sent");
 }
 
 // ───────────────────────── contracts (D8-B4) ─────────────────────────

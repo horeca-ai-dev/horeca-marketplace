@@ -33,6 +33,8 @@ export const queues = {
       "sub-order-status-changed",
       // D16-B0: `id` = the new supplier owner's user id (the set-password link is read from `verification`).
       "supplier-invite",
+      // S7-B1: `id` = the invited member's user id (the set-password link is read from `verification`).
+      "member-invite",
     ]),
     id: z.string().min(1).max(64),
   }),
