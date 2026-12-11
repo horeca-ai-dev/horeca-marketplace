@@ -106,6 +106,8 @@ export function CatalogueView({
         <section
           id={RESULTS_ID}
           aria-labelledby={RESULTS_TITLE_ID}
+          // A focus target after „clear search" removed itself (ClearSearchLink).
+          tabIndex={-1}
           className="scroll-mt-4"
         >
           {/* The tiles' names are h3: without this heading a phone (no filter rail) goes h1 → h3. */}

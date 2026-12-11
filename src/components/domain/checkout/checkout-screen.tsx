@@ -38,6 +38,7 @@ import {
   CART_SUMMARY,
 } from "@/components/domain/cart/cart-page-view";
 import { ModeOptions } from "@/components/domain/cart/mode-options";
+import { focusIfLost } from "@/components/domain/focus-targets";
 import { useActionSubmit } from "@/components/domain/form/use-action-submit";
 import { MoneyText } from "@/components/domain/money-text";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
@@ -144,7 +145,18 @@ function Group({
   const router = useRouter();
   const titleId = useId();
   const [checking, startChecking] = useTransition();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
   const { group, state } = selected;
+
+  // „Provjerite ponovo" goes when the stock answer came (and loses focus while it is disabled): when the page
+  // is there again, focus returns to the button if it is still needed, else to the supplier's name (D20-A1).
+  useEffect(() => {
+    if (checking || !refocus.current) return;
+    refocus.current = false;
+    focusIfLost(() => retry.current ?? heading.current);
+  }, [checking]);
   return (
     <section
       aria-labelledby={titleId}
@@ -152,7 +164,7 @@ function Group({
       data-state={state}
       className={CART_CARD}
     >
-      <h2 id={titleId} className="text-lg">
+      <h2 ref={heading} id={titleId} tabIndex={-1} className="text-lg">
         {group.supplierName}
       </h2>
       {state === "ordered" ? null : (
@@ -164,10 +176,14 @@ function Group({
           </p>
           {state === "stock_unknown" ? (
             <Button
+              ref={retry}
               type="button"
               disabled={checking}
               // Renders the page again: every supplier's stock API is asked again.
-              onClick={() => startChecking(() => router.refresh())}
+              onClick={() => {
+                refocus.current = true;
+                startChecking(() => router.refresh());
+              }}
             >
               {checking ? <ButtonSpinner /> : null}
               {checking

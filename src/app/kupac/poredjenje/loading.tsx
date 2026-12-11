@@ -5,6 +5,7 @@
  */
 import { useTranslations } from "next-intl";
 import {
+  COMPARE_CELL_X,
   COMPARE_LABEL_COLUMN,
   COMPARE_PRODUCT_COLUMN,
 } from "@/components/domain/compare/compare-table";
@@ -30,23 +31,38 @@ export default function Loading() {
           {COLUMNS.map((column) => (
             <div
               key={column}
-              className={cn(COMPARE_PRODUCT_COLUMN, "flex-1 px-3 py-3")}
+              className={cn(
+                COMPARE_PRODUCT_COLUMN,
+                COMPARE_CELL_X,
+                "flex-1 py-3",
+              )}
             >
               <Skeleton className="mb-2 aspect-square w-24" />
               <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="mt-3 h-(--control-h) w-32" />
+              {/* „Uklonite iz poređenja": two lines below `md` (40 px of text + 16 px). */}
+              <Skeleton className="mt-3 h-(--control-h) w-full max-w-32 max-md:h-14" />
             </div>
           ))}
         </div>
         {Array.from({ length: ROWS }, (_, row) => (
           <div key={row} className="flex border-t border-border">
-            <div className={cn(COMPARE_LABEL_COLUMN, "shrink-0 px-3 py-3")}>
+            <div
+              className={cn(
+                COMPARE_LABEL_COLUMN,
+                COMPARE_CELL_X,
+                "shrink-0 py-3",
+              )}
+            >
               <Skeleton className="h-5 w-16" />
             </div>
             {COLUMNS.map((column) => (
               <div
                 key={column}
-                className={cn(COMPARE_PRODUCT_COLUMN, "flex-1 px-3 py-3")}
+                className={cn(
+                  COMPARE_PRODUCT_COLUMN,
+                  COMPARE_CELL_X,
+                  "flex-1 py-3",
+                )}
               >
                 <Skeleton className="h-5 w-2/3" />
               </div>
