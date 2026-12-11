@@ -59,7 +59,7 @@ export function SetPasswordLinkOnce({
       <h2 id="created-heading" ref={heading} tabIndex={-1} className="text-xl">
         {t("title")}
       </h2>
-      <p className="text-base">
+      <p className="text-base wrap-anywhere">
         {t("summary", { company, email: ownerEmail })}
       </p>
       <p className="flex items-start gap-2 rounded-md bg-attention-bg p-3 text-sm text-attention-text">
@@ -87,7 +87,7 @@ export function SetPasswordLinkOnce({
           {copy === "failed" ? t("copyFailed") : null}
         </p>
       </div>
-      <p className="max-w-[70ch] text-sm text-muted-foreground">
+      <p className="max-w-[70ch] text-sm wrap-anywhere text-muted-foreground">
         {t("validity", { date: formatDate(new Date(setPasswordExpiresAt)) })}{" "}
         {t("emailed", { email: ownerEmail })} {t("expiredHint")}
       </p>

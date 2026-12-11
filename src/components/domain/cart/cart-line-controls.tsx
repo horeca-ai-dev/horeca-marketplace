@@ -49,7 +49,8 @@ export function CartLineControls({
           onChange={line.change}
           rules={rules}
           unitLabel={unitLabel}
-          className="w-44"
+          // 208 px: with two 44 px buttons (touch) and the unit, a narrower one cut a two-digit quantity.
+          className="w-52"
         />
         <Button
           type="button"

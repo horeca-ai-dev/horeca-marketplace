@@ -36,6 +36,18 @@ import {
 } from "@/lib/products/quantity";
 import { cn } from "@/lib/utils";
 
+/** The classes that differ between the roomy and the dense stepper; written out in full for Tailwind. */
+const DENSITY = {
+  normal: { group: "gap-2", label: "px-3", input: "text-right", unit: "" },
+  dense: { group: "gap-1", label: "px-0", input: "text-center", unit: "" },
+  "below-lg": {
+    group: "gap-1 lg:gap-2",
+    label: "px-0 lg:px-3",
+    input: "text-center lg:text-right",
+    unit: "max-lg:hidden",
+  },
+} as const;
+
 export function QuantityStepper({
   value,
   onChange,
@@ -52,11 +64,15 @@ export function QuantityStepper({
   unitLabel: string;
   /** In the cart: at the minimum, − takes the product out instead of being switched off. */
   onRemove?: () => void;
-  /** Narrow places (the catalogue tile): no visible unit, less padding. */
-  dense?: boolean;
+  /**
+   * Narrow places: no visible unit, less padding. `true` — always (the catalogue tile); `"below-lg"` — only below
+   * `lg` (the product page: a 176 px stepper in the phone's bottom bar, the full column from `lg`).
+   */
+  dense?: boolean | "below-lg";
   className?: string;
 }) {
   const t = useTranslations("catalogue.product.quantity");
+  const density = dense === true ? "dense" : dense || "normal";
   const messageId = useId();
   const limitId = useId();
   // What is being typed; null = the field shows `value`.
@@ -103,7 +119,12 @@ export function QuantityStepper({
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <div role="group" aria-label={t("label")} className="flex gap-2">
+      <div
+        role="group"
+        aria-label={t("label")}
+        // Dense: every pixel goes to the number — in a 156 px tile two 44 px buttons leave it little room.
+        className={cn("flex", DENSITY[density].group)}
+      >
         <Button
           type="button"
           size="icon"
@@ -119,7 +140,7 @@ export function QuantityStepper({
         <label
           className={cn(
             "flex h-(--control-h) min-w-0 flex-1 items-center gap-1 rounded-md border border-input bg-background text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
-            dense ? "px-1" : "px-3",
+            DENSITY[density].label,
           )}
         >
           <span className="sr-only">{t("input", { unit: unitLabel })}</span>
@@ -138,11 +159,17 @@ export function QuantityStepper({
             }}
             className={cn(
               "w-full min-w-0 bg-transparent font-medium outline-none",
-              dense ? "text-center" : "text-right",
+              DENSITY[density].input,
             )}
           />
-          {dense ? null : (
-            <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+          {dense === true ? null : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "shrink-0 text-muted-foreground",
+                DENSITY[density].unit,
+              )}
+            >
               {unitLabel}
             </span>
           )}

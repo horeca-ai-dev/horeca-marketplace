@@ -722,7 +722,7 @@ export function ProductForm({
           </Button>
         ) : (
           <>
-            <div className="w-full sm:w-56">
+            <div className="w-full md:w-56">
               <SubmitButton
                 pending={pending}
                 label={
@@ -734,11 +734,11 @@ export function ProductForm({
               />
             </div>
             {pending ? (
-              <Button variant="secondary" disabled className="w-full sm:w-auto">
+              <Button variant="secondary" disabled className="w-full md:w-auto">
                 {t("products.form.cancel")}
               </Button>
             ) : (
-              <Button asChild variant="secondary" className="w-full sm:w-auto">
+              <Button asChild variant="secondary" className="w-full md:w-auto">
                 <Link href={PRODUCTS_HREF}>{t("products.form.cancel")}</Link>
               </Button>
             )}

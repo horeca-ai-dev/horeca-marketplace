@@ -227,7 +227,7 @@ export function RegisterForm() {
       {accountCreated ? (
         <p
           role="status"
-          className="rounded-md bg-attention-bg p-3 text-sm text-attention-text"
+          className="rounded-md bg-attention-bg p-3 text-sm wrap-anywhere text-attention-text"
         >
           {t("auth.register.accountCreated", {
             email: getValues("account.email"),

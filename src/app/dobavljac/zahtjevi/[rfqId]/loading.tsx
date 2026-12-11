@@ -12,7 +12,7 @@ export default function Loading() {
       <div className="flex max-w-xl flex-col gap-4">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-5 w-full" />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((field) => (
             <div key={field} className="flex flex-col gap-1">
               <Skeleton className="h-5 w-32" />

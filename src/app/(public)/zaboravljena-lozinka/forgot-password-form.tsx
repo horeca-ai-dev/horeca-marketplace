@@ -86,7 +86,7 @@ export function ForgotPasswordForm() {
         <h1 ref={sentHeading} tabIndex={-1} className="text-2xl">
           {t("auth.forgotPassword.sentTitle")}
         </h1>
-        <p className="text-sm">
+        <p className="text-sm wrap-anywhere">
           {t("auth.forgotPassword.sent", { email: sentTo })}
         </p>
         <p className="text-sm text-muted-foreground">

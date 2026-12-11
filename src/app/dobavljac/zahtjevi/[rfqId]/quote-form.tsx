@@ -120,7 +120,7 @@ export function QuoteForm({
       className="flex max-w-xl flex-col gap-4"
     >
       <p className="max-w-[70ch] text-sm text-muted-foreground">{intro}</p>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         <TextField
           id="quote-price"
           label={t("rfq.quote.fields.price.label")}

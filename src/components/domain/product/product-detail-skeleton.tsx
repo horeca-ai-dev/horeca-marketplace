@@ -16,7 +16,7 @@ const SPECIFICATION_ROWS = 4;
 export function ProductDetailSkeleton() {
   const t = useTranslations("common");
   return (
-    <div aria-busy="true" data-slot="product-skeleton" className="max-lg:pb-24">
+    <div aria-busy="true" data-slot="product-skeleton" className="max-lg:pb-44">
       <span className="sr-only">{t("loading")}</span>
       {/* Breadcrumb: 14 px text, 20 px line. */}
       <div className="pt-6 pb-4">
