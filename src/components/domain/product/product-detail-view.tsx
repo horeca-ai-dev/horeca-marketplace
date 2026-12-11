@@ -27,7 +27,8 @@ export function ProductDetailView({
 }) {
   const t = useTranslations("catalogue.product");
   return (
-    <article className="max-lg:pb-24">
+    // max-lg:pb-44: room for the fixed add bar at its tallest (two-line limit, out-of-stock note, "U korpi").
+    <article className="max-lg:pb-44">
       <Breadcrumb path={product.categoryPath} />
       <div className="grid gap-8 lg:grid-cols-2">
         <ProductGallery images={product.images} productName={product.name} />

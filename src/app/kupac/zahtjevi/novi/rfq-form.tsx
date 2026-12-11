@@ -58,6 +58,28 @@ import { createRfqAction } from "@/server/actions/rfq";
 
 const COMPANY_HREF = "/kupac/firma";
 
+/** The form's fields in page order, with the element that takes the focus when the field has an error. */
+const ERROR_TARGETS = [
+  ["title", "rfq-title"],
+  ["description", "rfq-description"],
+  ["quantity", "rfq-quantity"],
+  ["quotesDueOn", "rfq-due"],
+  ["deliveryLocationId", "rfq-location"],
+  ["supplierOrgIds", "rfq-suppliers"],
+] as const satisfies readonly (readonly [keyof RfqFieldErrors, string])[];
+
+/**
+ * After a failed submit: focus the first field with an error (D20-A1). The submit button is at the end of a long
+ * form — on a phone the errors appeared off screen and the button seemed to do nothing. The field's error text is
+ * tied to it (`aria-describedby`) and sits in a live region, so it is read too.
+ */
+function focusFirstError(
+  errors: Partial<Record<keyof RfqFieldErrors, unknown>>,
+) {
+  const first = ERROR_TARGETS.find(([field]) => errors[field]);
+  if (first) document.getElementById(first[1])?.focus();
+}
+
 type LocationOption = { id: string; label: string; city: string };
 
 export function RfqForm({
@@ -113,6 +135,7 @@ export function RfqForm({
         quotesDueOn: fields.quotesDueOn,
         supplierOrgIds: fields.supplierOrgIds,
       });
+      focusFirstError(fields);
       setFormError(key);
       // The suppliers or the locations on the page are no longer what the server has: read them again.
       if (stale || fields.supplierOrgIds) router.refresh();
@@ -126,6 +149,7 @@ export function RfqForm({
     const result = validateRfqForm(values, window);
     if (!result.ok) {
       setErrors(result.errors);
+      focusFirstError(result.errors);
       return;
     }
     setErrors({});
@@ -168,7 +192,8 @@ export function RfqForm({
           />
         )}
       </Field>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      {/* A pair only from `md`: at 360 px two 156 px columns wrap one label and not the other. */}
+      <div className="grid items-start gap-4 md:grid-cols-2">
         <TextField
           id="rfq-quantity"
           label={t("rfq.form.fields.quantity.label")}
@@ -200,53 +225,61 @@ export function RfqForm({
             </Select>
           )}
         </Field>
-        <TextField
-          id="rfq-due"
-          type="date"
-          label={t("rfq.form.fields.quotesDueOn.label")}
-          help={t("rfq.form.fields.quotesDueOn.help", { last: lastDay })}
-          value={values.quotesDueOn}
-          min={window.today}
-          max={window.last}
-          onChange={(event) => set("quotesDueOn", event.target.value)}
-          error={errors.quotesDueOn ? t(errors.quotesDueOn) : undefined}
-          required
-          disabled={pending}
-        />
-        <Field
-          id="rfq-location"
-          label={t("rfq.form.fields.location.label")}
-          help={t("rfq.form.fields.location.help")}
-          error={
-            errors.deliveryLocationId ? t(errors.deliveryLocationId) : undefined
-          }
-          required
-        >
-          {(control) => (
-            <Select
-              value={values.deliveryLocationId}
-              onValueChange={(value) => set("deliveryLocationId", value)}
-              disabled={pending || noLocations}
-            >
-              <SelectTrigger {...control}>
-                <SelectValue
-                  placeholder={t("rfq.form.fields.location.placeholder")}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {locations.map((location) => (
-                  <SelectItem key={location.id} value={location.id}>
-                    {location.label} · {location.city}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </Field>
       </div>
+      {/* Full width: their help texts differ in length, so side by side the two controls did not line up. */}
+      <TextField
+        id="rfq-due"
+        type="date"
+        label={t("rfq.form.fields.quotesDueOn.label")}
+        help={t("rfq.form.fields.quotesDueOn.help", { last: lastDay })}
+        value={values.quotesDueOn}
+        min={window.today}
+        max={window.last}
+        onChange={(event) => set("quotesDueOn", event.target.value)}
+        error={errors.quotesDueOn ? t(errors.quotesDueOn) : undefined}
+        required
+        disabled={pending}
+      />
+      <Field
+        id="rfq-location"
+        label={t("rfq.form.fields.location.label")}
+        help={t("rfq.form.fields.location.help")}
+        error={
+          errors.deliveryLocationId ? t(errors.deliveryLocationId) : undefined
+        }
+        required
+      >
+        {(control) => (
+          <Select
+            value={values.deliveryLocationId}
+            onValueChange={(value) => set("deliveryLocationId", value)}
+            disabled={pending || noLocations}
+          >
+            <SelectTrigger {...control}>
+              <SelectValue
+                placeholder={t("rfq.form.fields.location.placeholder")}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {locations.map((location) => (
+                <SelectItem key={location.id} value={location.id}>
+                  {location.label} · {location.city}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </Field>
 
       <fieldset
-        aria-describedby="rfq-suppliers-help rfq-suppliers-count"
+        id="rfq-suppliers"
+        // Focusable from code: a failed submit moves the focus to the first field with an error.
+        tabIndex={-1}
+        aria-describedby={
+          errors.supplierOrgIds
+            ? "rfq-suppliers-help rfq-suppliers-count rfq-suppliers-error"
+            : "rfq-suppliers-help rfq-suppliers-count"
+        }
         className="flex flex-col gap-1"
       >
         <legend className="text-sm font-medium">
@@ -312,7 +345,10 @@ export function RfqForm({
         </p>
         <div aria-live="polite">
           {errors.supplierOrgIds ? (
-            <p className="flex items-start gap-1 text-sm text-negative-text">
+            <p
+              id="rfq-suppliers-error"
+              className="flex items-start gap-1 text-sm text-negative-text"
+            >
               <Icon icon={CircleAlert} size={16} className="mt-0.5" />
               {t(errors.supplierOrgIds)}
             </p>

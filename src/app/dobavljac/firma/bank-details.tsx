@@ -170,7 +170,7 @@ export function IbanForm({
         required
         requiredMark={false}
       />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 md:grid-cols-2">
         <SubmitButton
           pending={pending}
           label={t("company.bank.submit")}

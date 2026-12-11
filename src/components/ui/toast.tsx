@@ -26,6 +26,8 @@ function ToastViewport({
       data-slot="toast-viewport"
       className={cn(
         "fixed right-0 bottom-0 z-[60] flex w-full flex-col gap-2 p-4 md:max-w-sm",
+        // The product page's add bar is fixed to the bottom below `lg`: toasts stand above it, not on it.
+        "max-lg:[body:has([data-slot=add-to-cart])_&]:bottom-30",
         className,
       )}
       {...props}

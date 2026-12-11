@@ -24,7 +24,7 @@ export default function Loading() {
         </div>
         <div className="flex flex-col gap-4">
           <Skeleton className="h-7 w-48" />
-          <div className="grid gap-4 sm:grid-cols-[10rem_12rem]">
+          <div className="grid gap-4 md:grid-cols-[10rem_12rem]">
             {[0, 1].map((field) => (
               <div key={field} className="flex flex-col gap-1">
                 <Skeleton className="h-5 w-24" />

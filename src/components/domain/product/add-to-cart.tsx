@@ -65,6 +65,10 @@ export function AddToCart({
           onChange={setQuantity}
           rules={rules}
           unitLabel={unitLabel}
+          // Dense below `lg` only (no unit inside the box): in the 176 px of the phone's bottom bar the unit left
+          // the number about 15 px. The unit is in the limit line under the stepper and in the field's accessible
+          // name. From `lg` the stepper has the column's width and shows the unit as before.
+          dense="below-lg"
           className="w-44 shrink-0 lg:w-full"
         />
         <Button

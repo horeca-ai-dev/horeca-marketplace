@@ -142,7 +142,7 @@ export function TierEditor({
               <legend className="mb-2 text-base font-medium">
                 {t("products.prices.tiers.level", { n })}
               </legend>
-              <div className="grid items-start gap-4 sm:grid-cols-[10rem_12rem_auto]">
+              <div className="grid items-start gap-4 md:grid-cols-[10rem_12rem_auto]">
                 <TextField
                   id={quantityId}
                   label={t("products.prices.tiers.minQuantity")}
@@ -198,7 +198,7 @@ export function TierEditor({
                       // Row errors are kept by index: after a removal they would point at other rows.
                       setErrors({});
                     }}
-                    className="justify-self-start sm:mt-6"
+                    className="justify-self-start md:mt-6"
                   >
                     {t("products.prices.tiers.remove")}
                   </Button>

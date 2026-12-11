@@ -15,7 +15,7 @@ function Line({ line }: { line: OrderLine }) {
   const unitKey = `catalogue.units.${line.unit}` as Parameters<typeof t>[0];
   return (
     <li className="flex items-start justify-between gap-4 py-3">
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
         <p>{line.name}</p>
         <p className="text-sm text-muted-foreground">
           {line.sku} ·{" "}

@@ -62,7 +62,9 @@ export function InvitedLinkOnce({
         <DialogTitle ref={heading} tabIndex={-1}>
           {t("title")}
         </DialogTitle>
-        <DialogDescription>{t("summary", { name, email })}</DialogDescription>
+        <DialogDescription className="wrap-anywhere">
+          {t("summary", { name, email })}
+        </DialogDescription>
       </DialogHeader>
       <p className="flex items-start gap-2 rounded-md bg-attention-bg p-3 text-sm text-attention-text">
         <Icon icon={TriangleAlert} size={16} className="mt-0.5" />
@@ -79,7 +81,7 @@ export function InvitedLinkOnce({
         spellCheck={false}
         onFocus={(event) => event.currentTarget.select()}
       />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm wrap-anywhere text-muted-foreground">
         {t("validity", { date: formatDate(new Date(setPasswordExpiresAt)) })}{" "}
         {t("emailed", { email })}
       </p>

@@ -33,8 +33,12 @@ import type { OrderDetail } from "@/lib/schemas/order";
 
 const ORDERS_HREF = "/kupac/porudzbine";
 
-/** Six lines at 360 px, three from `sm` up: the longest text (insufficient funds). */
-const MESSAGE = "flex min-h-36 flex-col gap-4 sm:min-h-18";
+/**
+ * Room for the longest result (insufficient funds + the expiry line): about 176 px at 360 px, about 128 px from
+ * `md`, so nothing moves when a waiting state gets its result. (`sm` is 360 px here — it was used as if it were
+ * a tablet width, which left a phone with the short block; D20-A1.)
+ */
+const MESSAGE = "flex min-h-44 flex-col gap-4 md:min-h-32";
 
 export function PaymentReturnView({
   order,
