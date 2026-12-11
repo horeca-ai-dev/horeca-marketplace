@@ -100,6 +100,13 @@ export const PERMISSIONS = {
   // Card payment of the platform part (decision 012 §6; was stretch S6).
   "payment.payByCard": buyerSide,
   "payment.view": { buyer: "any", platform: "any" },
+  // Stretch S5 (S5-B1, ADR 019): request for quote. The buyer asks the suppliers it names; only they see the RFQ
+  // (ownership: the buyer, or an invitation); accepting a quote places an order.
+  "rfq.create": buyerSide,
+  "rfq.close": buyerSide,
+  "rfq.view": everyone,
+  "rfqQuote.submit": supplierSide,
+  "rfqQuote.accept": buyerSide,
   "ledger.view": { supplier: "owner", platform: "any" },
   "ledger.recordPayout": platformOnly,
   "ledger.recordAdjustment": platformOnly,
