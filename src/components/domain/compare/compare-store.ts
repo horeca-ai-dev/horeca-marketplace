@@ -8,29 +8,39 @@
  * page would have to carry the selection too. Why not a cookie: the server needs the selection only on the
  * compare page, and there it is in that page's own URL.
  *
- * Only ids are stored, and what is read back is untrusted (`parseStoredCompare`); the compare page shows only
- * what the server lets this organization see. Without sessionStorage (blocked site data) the selection lives in
- * memory until the page is reloaded.
+ * The selection belongs to ONE organization (D19-A1): it is stored with the id of the organization acted for,
+ * which the buyer layout hands over through `CompareOwner` → `bindCompareOwner`. Until that has happened
+ * nothing is read from the storage, and what was stored for another organization is removed
+ * (`readStoredCompare`) — so after an organization switch or another sign-in in the same tab the next one
+ * starts empty. Sign-out removes it too (`forgetCompareSelection`).
+ *
+ * Only ids are stored, and what is read back is untrusted; the compare page shows only what the server lets
+ * this organization see. Without sessionStorage (blocked site data) or without an owner (/dev/style) the
+ * selection lives in memory until the page is reloaded.
  *
  * Every component reads it through `useCompareSelection()`; on the server and during hydration that is the
  * empty selection, so the markup the server sent is the one React expects.
  */
 import { useSyncExternalStore } from "react";
 import {
-  COMPARE_STORAGE_KEY,
-  normalizeCompareIds,
-  parseStoredCompare,
-  toggleCompare,
+  type CompareStorage,
   type CompareToggle,
+  clearStoredCompare,
+  normalizeCompareIds,
+  readStoredCompare,
+  toggleCompare,
+  writeStoredCompare,
 } from "@/lib/products/compare";
 
 const EMPTY: string[] = [];
 
-/** `null` until the storage has been read (the first read in the browser). */
+/** The organization the selection belongs to; `null` until the buyer layout has said (`bindCompareOwner`). */
+let owner: string | null = null;
+/** `null` until the storage has been read for `owner`. */
 let current: string[] | null = null;
 const listeners = new Set<() => void>();
 
-function tabStorage(): Storage | null {
+function tabStorage(): CompareStorage | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;
   } catch {
@@ -40,32 +50,40 @@ function tabStorage(): Storage | null {
 
 function snapshot(): string[] {
   if (current === null) {
-    let raw: string | null = null;
-    try {
-      raw = tabStorage()?.getItem(COMPARE_STORAGE_KEY) ?? null;
-    } catch {
-      // Unreadable storage is an empty selection.
-    }
-    current = parseStoredCompare(raw);
+    if (owner === null) return EMPTY;
+    current = readStoredCompare(tabStorage(), owner);
   }
   return current;
 }
 
+function emit() {
+  for (const listener of listeners) listener();
+}
+
 function write(ids: string[]) {
   current = ids;
-  try {
-    const storage = tabStorage();
-    if (ids.length === 0) storage?.removeItem(COMPARE_STORAGE_KEY);
-    else storage?.setItem(COMPARE_STORAGE_KEY, JSON.stringify(ids));
-  } catch {
-    // The selection still works in memory.
-  }
-  for (const listener of listeners) listener();
+  if (owner !== null) writeStoredCompare(tabStorage(), owner, ids);
+  emit();
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** Says whose selection this tab holds; another organization than before starts from its own stored one. */
+export function bindCompareOwner(organizationId: string) {
+  if (owner === organizationId) return;
+  owner = organizationId;
+  current = null;
+  emit();
+}
+
+/** Sign-out: nothing of the selection stays, in memory or in the storage, whoever it belonged to. */
+export function forgetCompareSelection() {
+  current = EMPTY;
+  clearStoredCompare(tabStorage());
+  emit();
 }
 
 /** The selected product ids, in the order they were chosen. */

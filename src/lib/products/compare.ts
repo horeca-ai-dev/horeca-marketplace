@@ -16,8 +16,13 @@ export const COMPARE_MAX = 4;
 export const COMPARE_HREF = "/kupac/poredjenje";
 export const COMPARE_PARAM = "p";
 
-/** The selection in the tab's sessionStorage: a JSON array of ids. */
+/** The selection in the tab's sessionStorage: `{ organizationId, ids }` as JSON (see `readStoredCompare`). */
 export const COMPARE_STORAGE_KEY = "horeca.compare";
+
+export type CompareStorage = Pick<
+  Storage,
+  "getItem" | "setItem" | "removeItem"
+>;
 
 const productId = z.uuid();
 
@@ -59,14 +64,69 @@ export function toggleCompare(
   return { selected: [...selected, id], change: "added" };
 }
 
-/** What the storage holds → a selection. Untrusted (anybody can edit it): anything unexpected is dropped. */
-export function parseStoredCompare(raw: string | null): string[] {
-  if (raw === null) return [];
+/** What is stored: whose selection it is + the ids. Strict: unknown keys make it invalid. */
+const storedCompareSchema = z.strictObject({
+  organizationId: z.string().min(1),
+  ids: z.array(z.unknown()),
+});
+
+/**
+ * The stored selection, if it belongs to `organizationId` (the organization acted for, from the server).
+ * A selection belongs to ONE organization, as the company draft belongs to one user (company-draft.ts): after
+ * an organization switch or another user's sign-in in the same tab the next one starts empty — and what was
+ * stored for somebody else, or is not a selection at all, is removed. Untrusted (anybody can edit the
+ * storage): the ids are normalised again.
+ */
+export function readStoredCompare(
+  storage: CompareStorage | null,
+  organizationId: string,
+): string[] {
+  if (!storage) return [];
+  let raw: string | null;
   try {
-    const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? normalizeCompareIds(value) : [];
+    raw = storage.getItem(COMPARE_STORAGE_KEY);
   } catch {
     return [];
+  }
+  if (raw === null) return [];
+
+  let stored: unknown;
+  try {
+    stored = JSON.parse(raw);
+  } catch {
+    stored = undefined;
+  }
+  const parsed = storedCompareSchema.safeParse(stored);
+  if (!parsed.success || parsed.data.organizationId !== organizationId) {
+    clearStoredCompare(storage);
+    return [];
+  }
+  return normalizeCompareIds(parsed.data.ids);
+}
+
+/** Stores the selection for `organizationId`; an empty one removes the entry. */
+export function writeStoredCompare(
+  storage: CompareStorage | null,
+  organizationId: string,
+  ids: readonly string[],
+): void {
+  if (ids.length === 0) return clearStoredCompare(storage);
+  try {
+    storage?.setItem(
+      COMPARE_STORAGE_KEY,
+      JSON.stringify({ organizationId, ids }),
+    );
+  } catch {
+    // Not stored is not an error: the selection still works in memory.
+  }
+}
+
+/** Removes the stored selection, whoever it belongs to (sign-out). */
+export function clearStoredCompare(storage: CompareStorage | null): void {
+  try {
+    storage?.removeItem(COMPARE_STORAGE_KEY);
+  } catch {
+    // Nothing to do: sessionStorage empties itself when the tab closes.
   }
 }
 

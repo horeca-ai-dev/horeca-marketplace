@@ -3,16 +3,49 @@ import {
   COMPARE_MAX,
   buildAttributeRows,
   compareHref,
+  COMPARE_STORAGE_KEY,
+  type CompareStorage,
+  clearStoredCompare,
   normalizeCompareIds,
-  parseStoredCompare,
   readCompareParam,
+  readStoredCompare,
   toggleCompare,
   valuesDiffer,
+  writeStoredCompare,
 } from "./compare";
 
 // Low-entropy ids on purpose (the secret scanner reads test files too).
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const [A, B, C, D, E] = [id(1), id(2), id(3), id(4), id(5)];
+const HOTEL = "org-hotel";
+const CAFE = "org-cafe";
+
+/** A sessionStorage stand-in holding at most the one entry. */
+function fakeStorage(raw: string | null = null) {
+  const items = new Map<string, string>();
+  if (raw !== null) items.set(COMPARE_STORAGE_KEY, raw);
+  const storage: CompareStorage = {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, value),
+    removeItem: (key) => void items.delete(key),
+  };
+  return { storage, raw: () => items.get(COMPARE_STORAGE_KEY) ?? null };
+}
+
+const stored = (organizationId: string, ids: unknown[]) =>
+  JSON.stringify({ organizationId, ids });
+
+const broken: CompareStorage = {
+  getItem: () => {
+    throw new Error("blocked");
+  },
+  setItem: () => {
+    throw new Error("blocked");
+  },
+  removeItem: () => {
+    throw new Error("blocked");
+  },
+};
 
 describe("toggleCompare", () => {
   it("adds a product at the end", () => {
@@ -62,24 +95,65 @@ describe("normalizeCompareIds", () => {
   });
 });
 
-describe("parseStoredCompare", () => {
-  it("reads a stored selection", () => {
-    expect(parseStoredCompare(JSON.stringify([A, B]))).toEqual([A, B]);
+describe("the stored selection", () => {
+  it("reads back what was written for the same organization", () => {
+    const { storage } = fakeStorage();
+    writeStoredCompare(storage, HOTEL, [A, B]);
+    expect(readStoredCompare(storage, HOTEL)).toEqual([A, B]);
+  });
+
+  it("gives another organization an empty selection and removes the foreign one", () => {
+    const { storage, raw } = fakeStorage(stored(HOTEL, [A, B]));
+    expect(readStoredCompare(storage, CAFE)).toEqual([]);
+    expect(raw()).toBeNull();
+    // Switching back does not bring it back either.
+    expect(readStoredCompare(storage, HOTEL)).toEqual([]);
   });
 
   it.each([
-    ["nothing stored", null],
     ["not JSON", "{"],
-    ["not a list", JSON.stringify({ ids: [A] })],
-    ["a list of other things", JSON.stringify(["<script>", 1])],
-  ])("answers an empty selection for %s", (_name, raw) => {
-    expect(parseStoredCompare(raw)).toEqual([]);
+    ["the list without an owner (the first format)", JSON.stringify([A, B])],
+    ["an owner without a list", JSON.stringify({ organizationId: HOTEL })],
+    ["an empty owner", stored("", [A])],
+    [
+      "an unknown key",
+      JSON.stringify({ organizationId: HOTEL, ids: [A], x: 1 }),
+    ],
+  ])("answers an empty selection for %s and removes it", (_name, value) => {
+    const { storage, raw } = fakeStorage(value);
+    expect(readStoredCompare(storage, HOTEL)).toEqual([]);
+    expect(raw()).toBeNull();
   });
 
-  it("cuts an edited list down to the limit", () => {
-    expect(parseStoredCompare(JSON.stringify([A, B, C, D, E]))).toHaveLength(
-      COMPARE_MAX,
+  it("answers an empty selection when nothing is stored", () => {
+    expect(readStoredCompare(fakeStorage().storage, HOTEL)).toEqual([]);
+  });
+
+  it("drops junk ids and cuts an edited list down to the limit", () => {
+    const { storage } = fakeStorage(
+      stored(HOTEL, ["<script>", 1, A, B, C, D, E]),
     );
+    expect(readStoredCompare(storage, HOTEL)).toEqual([A, B, C, D]);
+  });
+
+  it("removes the entry when the selection becomes empty", () => {
+    const { storage, raw } = fakeStorage(stored(HOTEL, [A]));
+    writeStoredCompare(storage, HOTEL, []);
+    expect(raw()).toBeNull();
+  });
+
+  it("clears whoever's selection it is (sign-out)", () => {
+    const { storage, raw } = fakeStorage(stored(HOTEL, [A]));
+    clearStoredCompare(storage);
+    expect(raw()).toBeNull();
+  });
+
+  it("works without a storage and with one that throws", () => {
+    for (const storage of [null, broken]) {
+      expect(readStoredCompare(storage, HOTEL)).toEqual([]);
+      expect(() => writeStoredCompare(storage, HOTEL, [A])).not.toThrow();
+      expect(() => clearStoredCompare(storage)).not.toThrow();
+    }
   });
 });
 

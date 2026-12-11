@@ -9,6 +9,7 @@
  * rendered for the signed-in user stays in memory.
  */
 import { useState } from "react";
+import { forgetCompareSelection } from "@/components/domain/compare/compare-store";
 import { authClient } from "@/lib/auth-client";
 import {
   browserDraftStorage,
@@ -25,6 +26,8 @@ export function useSignOut() {
     // A half-finished registration may have left company data in this tab (company-draft.ts):
     // it must not outlive the session, whether or not the sign-out request succeeds.
     clearCompanyDraft(browserDraftStorage());
+    // The same for a buyer's compare selection (compare-store.ts).
+    forgetCompareSelection();
     const { error } = await authClient.signOut().catch(() => ({ error: true }));
     if (error) {
       setStatus("failed");
