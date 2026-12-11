@@ -302,7 +302,8 @@
         "RFQ_QUOTES_DUE_PASSED": "Rok za slanje ponuda na ovaj zahtjev je istekao.",
         "RFQ_QUOTE_ALREADY_SUBMITTED": "Već ste poslali ponudu na ovaj zahtjev. Poslata ponuda se ne može mijenjati.",
         "RFQ_QUOTE_NOT_OPEN": "Ova ponuda je već prihvaćena ili odbijena. Osvježite stranicu.",
-        "RFQ_QUOTE_EXPIRED": "Ova ponuda je istekla i više se ne može prihvatiti."
+        "RFQ_QUOTE_EXPIRED": "Ova ponuda je istekla i više se ne može prihvatiti.",
+        "MEMBER_ALREADY_ACTIVE": "Ova osoba je već prihvatila pozivnicu i aktivan je član firme, pa se pozivnica ne može otkazati."
       }
     },
     "validation": {

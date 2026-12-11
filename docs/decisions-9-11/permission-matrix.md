@@ -76,7 +76,7 @@ Legend: ✅ allowed · `own` = own organization's data only · — denied (404, 
 | S4 natural-language search | ✅ | ✅ | ✅ | ✅ | ✅ |
 | S5 create / close RFQ, accept quote (invites with the RFQ, ADR 019) | own | own | — | — | read |
 | S5 see RFQ / submit quote | own | own | only if invited | only if invited | read |
-| S7 invite / remove members | own | — | own | — | own |
+| S7 invite members / cancel an invitation (ADR 020); remove members (not built) | own | — | own | — | own |
 
 **Status rules (unchanged from the planning session):** a pending supplier builds its catalogue, invisible to buyers ·
 a rejected supplier edits its profile and re-applies (→ pending) · a suspended supplier's products disappear
@@ -108,6 +108,9 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | `supplier.setCommissionOverride` | P | — | — | ✓ |
 | `buyerLocation.list` | B\*, P | own | — | — |
 | `buyerLocation.create` / `.update` / `.archive` | B\* | own | the default location cannot be archived (409 `DEFAULT_LOCATION_ARCHIVE`); an archived location cannot be edited; never deleted | — |
+| `member.list` (S7, S7-B1, ADR 020: the members page) | B\*, S\*, P | own organization (`member.organization_id`; Better Auth tables have no RLS — the service filters) | — | — |
+| `member.invite` (S7, ADR 020) | Bo, So, Po | own organization | like `supplier.create`'s owner: a user without a password + `member` (role `member`) + a set-password link valid 7 days, shown once and e-mailed; e-mail free (409 `EMAIL_TAKEN`) | ✓ |
+| `member.cancelInvitation` (S7, ADR 020) | Bo, So, Po | own organization's user; not the owner itself (404) | not accepted yet (no password), else 409 `MEMBER_ALREADY_ACTIVE`; deletes the user, its membership and its link | ✓ |
 
 ### Catalogue
 | Action | Allowed | Ownership | Status preconditions | Audited |
@@ -163,7 +166,7 @@ foreign-key must equal `actor.orgId`. Every row becomes at least two tests: allo
 | Action | Allowed | Ownership | Status preconditions | Audited |
 |---|---|---|---|---|
 | `compare.view` | B\*, S\*, P | visible products — *S2-A1 (10.12): not a policy of its own yet; the compare page reads each product through `product.view` (`getProductDetail`), which has the same audience and ownership rule* | — | — |
-| `member.invite` / `member.remove` | Bo, So, Po | own org | — | ✓ |
+| `member.remove` (S7: an active member; not built, ADR 020) | Bo, So, Po | own org | — | ✓ |
 
 ## 3. Table coverage (every table → owner, RLS, actions)
 | Table | Owner org type | RLS policies (rls.sql) | Actions that touch it |

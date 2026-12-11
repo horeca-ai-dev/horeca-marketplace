@@ -47,6 +47,7 @@ export const SCOPES = [
   "ledger",
   "lint",
   "logging",
+  "members",
   "mock-services",
   "money",
   "nginx",

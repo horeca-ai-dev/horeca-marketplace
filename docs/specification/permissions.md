@@ -90,7 +90,7 @@ Columns: **Bo** buyer owner · **Bm** buyer member · **So** supplier owner · *
 sub-orders and see its ledger, but cannot edit products or import. A wrong-org-type route → not found.
 Platform: no owner / member difference. Stretch rows (S1–S5, S7) stay as in the original matrix; the built ones
 (S3, S4, S1 — ADR 017) have their named policies in `permission-matrix.md` §2 → Catalogue, S5 (request for quote,
-ADR 019) in §2 → Orders & money.
+ADR 019) in §2 → Orders & money, S7 (member invitations, ADR 020) in §2 → Account & organization.
 
 ## 3. Named policies (= `policy.can` actions)
 

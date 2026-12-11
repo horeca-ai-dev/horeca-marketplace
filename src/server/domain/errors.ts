@@ -124,6 +124,8 @@ export const CONFLICT_REASONS = [
   "RFQ_QUOTE_NOT_OPEN",
   /** The quote's `validUntil` has passed (stretch S5). */
   "RFQ_QUOTE_EXPIRED",
+  /** The invited person has set a password already: an active member, not an invitation (S7, ADR 020). */
+  "MEMBER_ALREADY_ACTIVE",
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
