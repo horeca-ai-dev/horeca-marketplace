@@ -16,6 +16,7 @@ export default function Loading() {
   return (
     <PageSkeleton
       density="comfortable"
+      action="w-32"
       toolbar={<FilterBarSkeleton fields={[{ width: TOOLBAR_WIDTH.status }]} />}
     />
   );

@@ -110,11 +110,11 @@ export default async function AdminSupplierLedgerPage({
           awaitingCardPaymentCents={ledger.totals.awaitingCardPaymentCents}
           view="admin"
         />
-        <div className="mb-8 flex flex-col items-end gap-2">
+        <div className="mb-8 flex flex-col items-start gap-2 md:items-end">
           <div
             role="group"
             aria-label={t("record.label")}
-            className="flex flex-wrap justify-end gap-2"
+            className="flex flex-wrap justify-start gap-2 md:justify-end"
           >
             <RecordAmount
               kind="payout"

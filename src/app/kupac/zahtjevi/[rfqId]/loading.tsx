@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <RfqDetailSkeleton facts={5} wide>
+    <RfqDetailSkeleton facts={5} wide action="w-40">
       <div className="flex flex-col gap-4">
         <div>
           <Skeleton className="h-7 w-64" />

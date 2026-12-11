@@ -5,27 +5,28 @@
  */
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { PageHeaderSkeleton } from "@/components/domain/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function RfqDetailSkeleton({
   facts,
   wide = false,
+  action,
   children,
 }: {
   /** How many fact lines the page shows. */
   facts: number;
   /** The buyer's page is as wide as the container (its table); the supplier's is a column. */
   wide?: boolean;
+  /** The width class of the header's button (the buyer's „Zatvorite zahtjev"). */
+  action?: string;
   children: ReactNode;
 }) {
   const t = useTranslations("common");
   return (
     <div aria-busy="true">
       <span className="sr-only">{t("loading")}</span>
-      <div className="pt-8 pb-8">
-        <Skeleton className="h-9 w-full max-w-96" />
-        <Skeleton className="mt-1 h-5 w-full max-w-64" />
-      </div>
+      <PageHeaderSkeleton action={action} />
       <div
         className={
           wide ? "flex flex-col gap-8" : "flex max-w-3xl flex-col gap-8"

@@ -5,5 +5,5 @@
 import { PageSkeleton } from "@/components/domain/page-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton density="compact" />;
+  return <PageSkeleton density="compact" action="w-44" />;
 }

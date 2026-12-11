@@ -5,7 +5,9 @@
  *   export default function Loading() { return <PageSkeleton density="compact" />; }
  *
  * A page with filters above its table passes their skeleton as `toolbar` (FilterBarSkeleton), built
- * from the same layout classes as the real filter bar (FILTER_BAR, FILTER_FIELD).
+ * from the same layout classes as the real filter bar (FILTER_BAR, FILTER_FIELD). A page with a button in
+ * its header passes the button's width as `action`: on a narrow screen the real button wraps under the
+ * title, and without its skeleton everything below would drop by its height when the page arrives.
  *
  * No spinner (spinners are only for pending buttons) and no pulse. The region is `aria-busy` with a
  * screen-reader-only "Učitavamo…", since the grey blocks themselves are hidden from assistive tech.
@@ -62,12 +64,36 @@ export const ROW_HEIGHT: Record<Density, string> = {
   compact: "h-(--row-h-compact)",
 };
 
+/**
+ * PageHeader's layout (page-header.tsx), for skeletons: the title block and, when the page has a header
+ * button, a block of its size (`action` = its width class) that wraps under the title like the button does.
+ */
+export function PageHeaderSkeleton({
+  withDescription = true,
+  action,
+}: {
+  withDescription?: boolean;
+  action?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-4 pt-8 pb-8">
+      {/* H1 (36 px line) and the optional sentence under it (14 px, 20 px line). */}
+      <div className="w-full max-w-96">
+        <Skeleton className="h-9 w-full max-w-64" />
+        {withDescription ? <Skeleton className="mt-1 h-5 w-full" /> : null}
+      </div>
+      {action ? <Skeleton className={cn("h-(--control-h)", action)} /> : null}
+    </div>
+  );
+}
+
 export function PageSkeleton({
   density = "comfortable",
   rows = 8,
   withDescription = true,
   withFooter = true,
   toolbar,
+  action,
 }: {
   density?: Density;
   rows?: number;
@@ -76,18 +102,14 @@ export function PageSkeleton({
   withFooter?: boolean;
   /** The filter bar between the header and the table (a FilterBarSkeleton). */
   toolbar?: ReactNode;
+  /** The width class of the header's button (`w-32`), for a page that has one. */
+  action?: string;
 }) {
   const t = useTranslations("common");
   return (
     <div aria-busy="true" data-slot="page-skeleton">
       <span className="sr-only">{t("loading")}</span>
-      {/* PageHeader: 32 px above and below; H1 (36 px line) and the optional sentence under it (14 px, 20 px line). */}
-      <div className="pt-8 pb-8">
-        <Skeleton className="h-9 w-full max-w-64" />
-        {withDescription ? (
-          <Skeleton className="mt-1 h-5 w-full max-w-96" />
-        ) : null}
-      </div>
+      <PageHeaderSkeleton withDescription={withDescription} action={action} />
       {toolbar}
       {/* The framed table: header (40 px), rows, footer. */}
       <div className={TABLE_FRAME}>
