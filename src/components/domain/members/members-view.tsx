@@ -15,7 +15,11 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { dataTableColumns } from "@/components/domain/data-table/columns";
-import { DataTable } from "@/components/domain/data-table/data-table";
+import {
+  DataTable,
+  RESPONSIVE,
+  StackedLabel,
+} from "@/components/domain/data-table/data-table";
 import { EmptyState } from "@/components/domain/empty-state";
 import { StatusBadge } from "@/components/domain/status-badge/status-badge";
 import { Button } from "@/components/ui/button";
@@ -55,7 +59,9 @@ export function MembersView({
     }),
     col.accessor("email", {
       header: t("columns.email"),
-      meta: { mobile: "meta", priority: "medium" },
+      // Never hidden: rows open nothing, so a hidden column could not be read anywhere (D20-A1).
+      cell: ({ getValue }) => <span className="break-all">{getValue()}</span>,
+      meta: { mobile: "meta" },
     }),
     col.accessor("role", {
       header: t("columns.role"),
@@ -75,10 +81,11 @@ export function MembersView({
         const { state, linkExpires } = row.original;
         if (state === "active") {
           return (
-            <>
+            // Only in the table: a stacked row of an active member simply has no link line.
+            <span className={RESPONSIVE.table}>
               <span aria-hidden="true">—</span>
               <span className="sr-only">{t("link.none")}</span>
-            </>
+            </span>
           );
         }
         if (state === "expired") {
@@ -86,9 +93,14 @@ export function MembersView({
             ? t("link.expiredOn", { date: linkExpires })
             : t("link.expired");
         }
-        return linkExpires;
+        return (
+          <>
+            <StackedLabel>{t("columns.link")}</StackedLabel>
+            {linkExpires}
+          </>
+        );
       },
-      meta: { align: "end", mobile: "hidden", priority: "low" },
+      meta: { align: "end", mobile: "meta" },
     }),
   ]);
 

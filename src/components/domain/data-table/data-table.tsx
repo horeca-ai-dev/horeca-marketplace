@@ -120,6 +120,8 @@ export const RESPONSIVE = {
   table: "hidden @min-[48rem]:block",
   /** The stacked rows: below that. */
   stacked: "@min-[48rem]:hidden",
+  /** Inside a cell: shown only while the `low` columns are hidden (a note that moves under the row's title). */
+  withoutLow: "@min-[64rem]:hidden",
   /** A cell of a column with this priority. */
   cell: {
     high: undefined,
@@ -130,6 +132,18 @@ export const RESPONSIVE = {
 
 const priorityClass = (meta: DataTableColumnMeta) =>
   RESPONSIVE.cell[meta.priority ?? "high"];
+
+/**
+ * A column's name before its value in stacked rows, where there are no column headers: a bare date or count
+ * says nothing there („Rok za ponude: 12.12.2026."). Put it first in the cell; the table itself never shows it.
+ */
+export function StackedLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className={cn(RESPONSIVE.stacked, "text-muted-foreground")}>
+      {children}:{" "}
+    </span>
+  );
+}
 
 function metaOf(column: { columnDef: { meta?: DataTableColumnMeta } }) {
   return column.columnDef.meta ?? {};
@@ -232,6 +246,7 @@ export function DataTable<TData extends RowData>({
     rowHref ? (
       <Link
         href={rowHref(row)}
+        data-row-link={id}
         className="rounded-md font-medium text-foreground underline-offset-4 hover:underline"
       >
         {content}
