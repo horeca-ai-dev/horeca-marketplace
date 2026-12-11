@@ -99,7 +99,7 @@ Staging shows a thin full-width banner at the top in the attention tone: "STAGIN
 - **Figures — two rules, no third case:**
   - **Tabular (`tabular-nums`) only where values stack in a column:** amount, quantity, date and number columns of tables (orders, sub-orders, ledger, import report), cart and checkout line amounts and totals, the invoice. These amounts are right-aligned.
   - **Proportional (the font's default) everywhere else:** catalogue tiles, the product page price, prices and numbers inside a sentence, badges, headings, the quantity stepper, the ledger balance sentence.
-  - `MoneyText` is proportional by default and takes a `tabular` prop; `DataTable` amount columns and the cart / checkout summary set it. Nobody writes `tabular-nums` by hand outside those components.
+  - `MoneyText` is proportional by default and takes a `tabular` prop; `DataTable` amount columns and the cart / checkout summary set it; a `DataTable` column of digits that stays left-aligned (a tax ID) is marked `numeric` instead. A number that does not stack in a column — a count next to other counts, an upload percentage — stays proportional. Nobody writes `tabular-nums` by hand outside those components.
 - Max prose line length ≈ 70 characters.
 
 ## Spacing, shape, borders, shadows, motion
@@ -185,7 +185,7 @@ The side panel becomes a **full-screen sheet**; tables collapse to **stacked row
 | **OrgBadge / OrgSwitcher** | type label + icon + company name, no type colour; current org always visible |
 | **MoneyText** | formats `1.234,56 €`; proportional figures by default, `tabular` prop (tabular figures, right-aligned) for amount columns and totals; "neto" / "PDV" / "ukupno" labels when ambiguous; formatting only — never calculates |
 | **StatusBadge** | from the badge table; one component for every status in every area |
-| DataTable (TanStack Table) | densities `comfortable` / `compact`; sticky header; sortable columns; row click → side panel; one visible action + menu; pagination; designed empty state; skeleton rows of the same height; column `priority` (low / medium columns hide as the table narrows) and stacked rows below 768 px of its own width; `scope` attributes; sort / page / filter / open row in the URL |
+| DataTable (TanStack Table) | densities `comfortable` / `compact`; sticky header; sortable columns; row click → side panel; one visible action + menu; pagination; designed empty state; skeleton rows of the same height; column `align: "end"` (right-aligned, tabular) or `numeric` (tabular only); column `priority` (low / medium columns hide as the table narrows) and stacked rows below 768 px of its own width; `scope` attributes; sort / page / filter / open row in the URL |
 | **SidePanel** | detail of the selected row; floating; Esc closes, focus returns; full-screen sheet on mobile |
 | **ProductCard** | the tile above: square image on `--well` (lazy, `srcset` with the 3 WebP sizes), name (2 lines max), supplier, stock badge, price (net + "bez PDV-a"), add button → QuantityStepper |
 | **FilterRail / FilterSheet** | category tree, price range, supplier checkboxes, attribute filters generated from the category schema, facet counts; price filter uses the base net price (S1 buyer-specific prices are shown but not filterable); active filters as removable chips above the grid; "Poništite sve" |
