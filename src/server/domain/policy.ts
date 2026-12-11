@@ -42,6 +42,14 @@ export const PERMISSIONS = {
   "buyerLocation.create": buyerSide,
   "buyerLocation.update": buyerSide,
   "buyerLocation.archive": buyerSide,
+  // S7 (S7-B1, ADR 020): members and invitations — every member sees the list, only the owner invites.
+  "member.list": everyone,
+  "member.invite": { buyer: "owner", supplier: "owner", platform: "owner" },
+  "member.cancelInvitation": {
+    buyer: "owner",
+    supplier: "owner",
+    platform: "owner",
+  },
 
   // ── Catalogue
   "catalogue.search": everyone,

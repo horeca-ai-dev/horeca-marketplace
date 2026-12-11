@@ -83,6 +83,7 @@ import {
   setDefaultCommissionRate,
 } from "@/server/domain/ledger";
 import { listMyOrganizations } from "@/server/domain/my-organizations";
+import { listMembers } from "@/server/domain/members";
 import {
   getOrder,
   getSubOrder,
@@ -706,6 +707,11 @@ const CASES: Case[] = [
       }),
   },
   {
+    action: "member.list",
+    target: "context",
+    call: (tx, a) => listMembers(tx, a),
+  },
+  {
     action: "commission.report",
     target: "context",
     call: (tx, a) => listSupplierBalances(tx, a),
@@ -736,6 +742,9 @@ const NOT_BUILT: Record<string, string> = {
   "rfqQuote.submit": "stub service until S5-B1 part 3",
   "rfqQuote.accept":
     "stub until S5-B2 (acceptRfqQuote takes the actor, like placeOrder)",
+  // S7: stub services until S7-B1 part 2; their cases come with the real ones.
+  "member.invite": "stub service until S7-B1 part 2",
+  "member.cancelInvitation": "stub service until S7-B1 part 2",
 };
 
 /** Tested elsewhere at the service level, with a reason it is not repeated here. */
