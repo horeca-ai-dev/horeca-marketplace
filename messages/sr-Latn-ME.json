@@ -32,6 +32,7 @@
       "catalogue": "Katalog",
       "orders": "Porudžbine",
       "contracts": "Ugovori",
+      "rfqs": "Zahtjevi",
       "company": "Firma i lokacije"
     },
     "supplier": {
@@ -39,6 +40,7 @@
       "import": "Uvoz CSV-a",
       "orders": "Porudžbine",
       "contracts": "Ugovori",
+      "rfqs": "Zahtjevi",
       "ledger": "Finansije",
       "company": "Firma"
     },
@@ -252,6 +254,16 @@
       "completed": "Završeno",
       "failed": "Nije uspjelo",
       "cancelled": "Otkazano"
+    },
+    "rfq": {
+      "open": "Otvoren",
+      "closed": "Zatvoren"
+    },
+    "rfqQuote": {
+      "submitted": "Poslata",
+      "accepted": "Prihvaćena",
+      "rejected": "Odbijena",
+      "expired": "Istekla"
     }
   },
   "common": {
@@ -2232,6 +2244,237 @@
       "ownerOnly": "Samo vlasnik firme može pozivati članove i otkazivati pozivnice.",
       "notFound": "Ova pozivnica više ne postoji. Lista je osvježena.",
       "generic": "Nešto nije u redu. Pokušajte ponovo."
+    }
+  },
+  "rfq": {
+    "title": "Zahtjevi za ponudu",
+    "back": "Nazad na zahtjeve",
+    "quantity": "{quantity} {unit}",
+    "list": {
+      "buyerDescription": "Zahtjevi koje ste poslali dobavljačima i ponude koje ste na njih dobili, najnoviji prvi.",
+      "supplierDescription": "Zahtjevi za ponudu koje su Vam poslali kupci, najnoviji prvi.",
+      "buyerCaption": "Moji zahtjevi za ponudu",
+      "supplierCaption": "Zahtjevi za ponudu od kupaca",
+      "new": "Novi zahtjev",
+      "columns": {
+        "number": "Broj",
+        "title": "Naziv",
+        "buyer": "Kupac",
+        "quantity": "Količina",
+        "due": "Rok za ponude",
+        "status": "Status",
+        "quotes": "Ponude",
+        "ownQuote": "Vaša ponuda"
+      },
+      "duePassed": "Rok je istekao",
+      "ownQuote": {
+        "sent": "Poslata",
+        "none": "Nije poslata"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "Svi statusi",
+        "reset": "Poništite filter"
+      },
+      "empty": {
+        "buyerNone": "Još nemate zahtjeva za ponudu. Pošaljite ga kada Vam treba nešto čega nema u katalogu ili veća količina nego obično.",
+        "buyerNoneAction": "Pošaljite prvi zahtjev",
+        "supplierNone": "Još nemate zahtjeva za ponudu. Ovdje će se pojaviti kada Vas kupac pozove da pošaljete ponudu.",
+        "supplierNoneAction": "Otvorite proizvode",
+        "noResults": "Nijedan zahtjev nema izabrani status."
+      }
+    },
+    "detail": {
+      "description": "Zahtjev za ponudu {number}",
+      "facts": {
+        "status": "Status",
+        "buyer": "Kupac",
+        "quantity": "Količina",
+        "due": "Rok za ponude",
+        "city": "Mjesto isporuke",
+        "sent": "Poslato",
+        "order": "Porudžbina"
+      },
+      "duePassed": "Rok za ponude je istekao: dobavljači više ne mogu slati ponude.",
+      "descriptionTitle": "Opis",
+      "noDescription": "Bez opisa"
+    },
+    "quotes": {
+      "title": "Pozvani dobavljači i ponude",
+      "description": "Cijene su bez PDV-a, za jedinicu mjere iz zahtjeva. Ponudu možete prihvatiti dok je zahtjev otvoren i dok ponuda važi.",
+      "caption": "Pozvani dobavljači i njihove ponude",
+      "columns": {
+        "supplier": "Dobavljač",
+        "price": "Cijena bez PDV-a",
+        "vat": "PDV",
+        "leadTime": "Rok isporuke",
+        "validUntil": "Važi do",
+        "state": "Stanje"
+      },
+      "total": "Ukupno sa PDV-om: {amount}",
+      "vatRate": "{rate} %",
+      "leadTimeDays": "{days, plural, =0 {isti dan} one {# dan} few {# dana} other {# dana}}",
+      "noQuote": "Bez ponude",
+      "noValue": "Dobavljač nije poslao ponudu",
+      "accept": "Prihvatite",
+      "acceptLabel": "Prihvatite ponudu: {supplier}",
+      "notesTitle": "Napomene dobavljača"
+    },
+    "accept": {
+      "title": "Prihvatate ponudu: {supplier}",
+      "description": "Prihvatanjem nastaje porudžbina. Zahtjev se zatvara, a ostale ponude se odbijaju. Ovo se ne može poništiti.",
+      "unitPrice": "Cijena po jedinici bez PDV-a",
+      "quantity": "Količina",
+      "net": "Neto",
+      "vat": "PDV ({rate} %)",
+      "gross": "Ukupno",
+      "modeLabel": "Način kupovine",
+      "cancel": "Odustanite",
+      "submit": "Prihvatite ponudu i naručite",
+      "submitting": "Šaljemo porudžbinu…",
+      "done": "Ponuda je prihvaćena. Porudžbina {number} je kreirana."
+    },
+    "close": {
+      "open": "Zatvorite zahtjev",
+      "title": "Zatvarate zahtjev: {title}",
+      "description": "Dobavljači više neće moći da šalju ponude, a ponude koje niste prihvatili biće odbijene. Zatvoren zahtjev se ne može ponovo otvoriti.",
+      "cancel": "Odustanite",
+      "submit": "Zatvorite zahtjev",
+      "submitting": "Zatvaramo…",
+      "done": "Zahtjev je zatvoren."
+    },
+    "form": {
+      "title": "Novi zahtjev za ponudu",
+      "description": "Opišite šta Vam treba i izaberite dobavljače kojima šaljete zahtjev. Zahtjev vide samo oni.",
+      "fields": {
+        "title": {
+          "label": "Naziv",
+          "help": "Šta tražite, npr. „Salvete 33 × 33 cm, bijele“."
+        },
+        "description": {
+          "label": "Opis (neobavezno)",
+          "help": "Sve što dobavljaču treba za cijenu: kvalitet, pakovanje, rok."
+        },
+        "quantity": {
+          "label": "Količina"
+        },
+        "unit": {
+          "label": "Jedinica mjere"
+        },
+        "quotesDueOn": {
+          "label": "Rok za ponude",
+          "help": "Posljednji dan kada dobavljači mogu poslati ponudu, najkasnije {last}."
+        },
+        "location": {
+          "label": "Lokacija isporuke",
+          "placeholder": "Izaberite lokaciju",
+          "help": "Dobavljači vide samo grad."
+        },
+        "suppliers": {
+          "legend": "Dobavljači",
+          "help": "Izaberite najmanje jednog, a najviše {max} dobavljača.",
+          "count": "Izabrano: {count} od {max}.",
+          "max": "Najviše {max} dobavljača. Uklonite jednog iz izbora da biste dodali drugog.",
+          "contract": "Aktivan ugovor — moguća direktna kupovina"
+        }
+      },
+      "noLocations": "Nemate nijednu lokaciju isporuke, pa zahtjev još ne možete poslati.",
+      "noLocationsLink": "Dodajte lokaciju na stranici „Firma i lokacije“",
+      "noSuppliers": "Trenutno nema dobavljača kojima možete poslati zahtjev.",
+      "submit": "Pošaljite zahtjev",
+      "submitting": "Šaljemo zahtjev…",
+      "created": "Zahtjev {number} je poslat.",
+      "errors": {
+        "title": {
+          "required": "Unesite naziv onoga što tražite.",
+          "tooLong": "Naziv može imati najviše 120 znakova."
+        },
+        "description": {
+          "tooLong": "Opis može imati najviše 2.000 znakova."
+        },
+        "quantity": {
+          "invalid": "Unesite cijeli broj od 1 do 100.000."
+        },
+        "quotesDueOn": {
+          "required": "Izaberite rok za ponude.",
+          "range": "Rok za ponude može biti najranije danas, a najkasnije za 60 dana."
+        },
+        "location": {
+          "required": "Izaberite lokaciju isporuke."
+        },
+        "suppliers": {
+          "required": "Izaberite najmanje jednog dobavljača.",
+          "unavailable": "Neki od izabranih dobavljača više nije dostupan. Osvježite stranicu i izaberite ponovo."
+        }
+      }
+    },
+    "quote": {
+      "title": "Vaša ponuda",
+      "intro": "Ponuda važi za cijelu količinu iz zahtjeva: {quantity}. Poslata ponuda se ne može mijenjati ni povući.",
+      "fields": {
+        "price": {
+          "label": "Cijena po jedinici bez PDV-a",
+          "help": "Za 1 {unit}."
+        },
+        "vat": {
+          "label": "Stopa PDV-a",
+          "placeholder": "Izaberite stopu"
+        },
+        "leadTime": {
+          "label": "Rok isporuke (u danima)",
+          "help": "Broj dana od porudžbine do isporuke; 0 znači isti dan."
+        },
+        "validUntil": {
+          "label": "Ponuda važi do",
+          "help": "Najkasnije {last}."
+        },
+        "note": {
+          "label": "Napomena (neobavezno)"
+        }
+      },
+      "submit": "Pošaljite ponudu",
+      "submitting": "Šaljemo ponudu…",
+      "sent": "Ponuda je poslata.",
+      "closed": "Ovaj zahtjev je zatvoren, a ponudu niste poslali.",
+      "duePassed": "Rok za slanje ponuda na ovaj zahtjev je istekao, a ponudu niste poslali.",
+      "facts": {
+        "state": "Stanje",
+        "price": "Cijena po jedinici bez PDV-a",
+        "vatRate": "Stopa PDV-a",
+        "net": "Neto za cijelu količinu",
+        "vat": "PDV",
+        "gross": "Ukupno sa PDV-om",
+        "leadTime": "Rok isporuke",
+        "validUntil": "Važi do",
+        "sent": "Poslato"
+      },
+      "noteTitle": "Napomena",
+      "noNote": "Bez napomene",
+      "accepted": "Kupac je prihvatio Vašu ponudu. Porudžbinu ćete naći među porudžbinama.",
+      "ordersLink": "Otvorite porudžbine",
+      "errors": {
+        "vat": {
+          "required": "Izaberite stopu PDV-a.",
+          "invalid": "Ova stopa PDV-a nije dostupna. Izaberite drugu."
+        },
+        "leadTime": {
+          "invalid": "Unesite cijeli broj dana od 0 do 365."
+        },
+        "validUntil": {
+          "required": "Izaberite do kada ponuda važi.",
+          "range": "Ponuda može da važi najranije do danas, a najduže 90 dana."
+        },
+        "note": {
+          "tooLong": "Napomena može imati najviše 1.000 znakova."
+        }
+      }
+    },
+    "errors": {
+      "generic": "Nešto nije u redu. Pokušajte ponovo.",
+      "invalid": "Provjerite označena polja i pokušajte ponovo.",
+      "notFound": "Ovaj zahtjev ili ponuda više nije dostupna. Osvježite stranicu.",
+      "forbidden": "Vaša firma ne može izvršiti ovu radnju.",
+      "suspended": "Vaša firma je suspendovana, pa trenutno ne možete slati ponude."
     }
   }
 }
