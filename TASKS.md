@@ -292,6 +292,7 @@ Whatever is not finished at G4 goes into README → Known limitations. If someth
 - [ ] **D21-AB1** (A+B · 1h) Reset demo data on production; cut **`v1.0.0`**.
 - [ ] **D21-AB2** (A+B · 2h) Demo rehearsals with timer, incl. failure paths; backup screen recording.
 - [ ] **D21-AB3** (A+B · 0.3h) Weekly Progress Report (if the check-in is this week).
+- [x] **D21-A1** Favicon and app icons from the logo's square mark (`src/app/favicon.ico`, `icon.png`, `apple-icon.png`); same files as the landing page.
 - *A ≈ 3.3h, B ≈ 3.3h.*
 
 ---
